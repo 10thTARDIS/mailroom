@@ -639,7 +639,7 @@ components:
             is switched back on (ADR-028 A10), so this is the backlog to expect
             on resume. Changes withheld by ingest-only mode, and applied, dead
             or discarded ones, are not counted.
-        urn:mailroom:contacts: { type: object, description: Auto-derived contacts (spec §10a). No capability properties. }
+        urn:mailroom:contacts: { type: object, description: "Contacts (spec §10a). googleContacts (boolean): an address book can sign in with a connected Google mail account (ADR-081)." }
         urn:mailroom:rules:
           type: object
           description: |
@@ -1373,6 +1373,9 @@ components:
         typoTolerance: { type: boolean }
         prefixSearch: { type: boolean }
         phraseSearch: { type: boolean }
+        groupSearch:
+          type: boolean
+          description: "from:, to:, cc: and recipient: take group:NAME, a contact group (ADR-079)."
 
     PushCapability:
       type: object
@@ -1584,19 +1587,24 @@ components:
         (an address never filed still gets an entry with `filings: 0`). Each
         entry: `{sender, address: {areaId, filings, verdict, acting, reason,
         forgottenAt}, domain: {domain, areaId, filings, verdict, acting,
-        reason, forgottenAt}, decidedBy, trusted, trustUseful,
+        reason, forgottenAt}, decidedBy, kind, trusted, trustUseful,
         trustWouldHelp, forgottenAt}`.
         `trustUseful` is `false` when the address is at one of the user's own
         identity domains (mail claiming to be from there is always checked, so
         trusting it cannot help). An input that is not an address does not fail
         the batch: it gets an empty entry (`filings: 0`, verdict `none`).
         `verdict` is
-        `confident`, `thin`, `mixed`, `contradicted` or `none`; `decidedBy` is
+        `confident`, `thin`, `mixed`, `contradicted`, `other_kind` or `none`;
+        `decidedBy` is
         `address`, `domain` or `none`; `acting` means learned sorting would
         place the sender's next AUTHENTICATED message (the same decision as
         ingest, including the area's correction gate); `reason` says why not
         (`none`, `thin`, `mixed`, `contradicted`, `blocked`, `gated`, `off`,
-        `address_decides`). Without `messageId` it reads no message, so it
+        `address_decides`, `other_kind`). `kind` is the kind of mail the entry
+        is about: `bulk`, `code`, `event`, `person`, or null for all of the sender's
+        mail. What the user files teaches its own kind only, so with a
+        `messageId` the entry is about that message's kind, and `other_kind`
+        means that only other kinds were filed. Without `messageId` it reads no message, so it
         cannot say `unauthenticated`: `trusted` says whether unauthenticated
         mail would also be acted on. With the optional `messageId` of a
         message that belongs to the user and whose From address is one of
@@ -2090,6 +2098,12 @@ components:
             - unsupportedFilter
           description: The standard method-error types this server emits.
         description: { type: string }
+        nothingToCompare:
+          type: boolean
+          description: 'True when the message of a `like:` search can''t be compared: there is no such message, it is encrypted or has no text, or it came a moment ago (urn:mailroom:search revision 5).'
+        unknownGroup:
+          type: string
+          description: With invalidArguments, the contact group a search names and the user does not have (ADR-079).
 
     SetError:
       type: object

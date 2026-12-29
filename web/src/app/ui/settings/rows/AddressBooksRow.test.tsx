@@ -8,12 +8,13 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { AddressBook, AddressBookAccount, AddressBookPreview, AddressBookQuestion, AddressBookReport, Contact, SetError } from "@mailroom/client-core/jmap";
+import type { Account as MailAccount, AddressBook, AddressBookAccount, AddressBookPreview, AddressBookQuestion, AddressBookReport, Contact, SetError } from "@mailroom/client-core/jmap";
 import { setLocale } from "../../../i18n";
 import { axeViolations } from "../apikeys/axe.testdata";
 import { settle } from "../../../../testing/settle";
-import { AddressBooksBody, addressBookRefusal, addressBooksFacts, previewLines } from "./AddressBooksRow";
+import { AddressBooksBody, addressBookRefusal, addressBooksFacts, previewLines, useGoogleContactsReturn } from "./AddressBooksRow";
 import type { AddressBooksApi, AddressBooksReading } from "./AddressBooksRow";
+import { resetOAuthReturn } from "../../oauthReturn";
 
 const ACCOUNT: AddressBookAccount = {
   id: "A1",
@@ -49,6 +50,9 @@ const notify = vi.fn();
 const api = {
   hasAddressBooks: vi.fn(() => true),
   addressBooks: vi.fn(async () => null),
+  hasGoogleContacts: vi.fn(() => true),
+  connectGoogleContacts: vi.fn(async (): Promise<SetError | null> => null),
+  accountOAuthStart: vi.fn(async () => ({ authorizationUrl: "", expiresAt: "" })),
   connectAddressBooks: vi.fn(async (): Promise<SetError | null> => null),
   updateAddressBookAccount: vi.fn(async (): Promise<SetError | null> => null),
   disconnectAddressBooks: vi.fn(async (): Promise<SetError | null> => null),
@@ -76,12 +80,12 @@ afterEach(() => {
   setLocale("en");
 });
 
-function render(reading: AddressBooksReading): void {
+function render(reading: AddressBooksReading, mailAccounts: MailAccount[] = []): void {
   flushSync(() =>
     root.render(
       <section aria-label="Settings">
         <h3>Address books</h3>
-        <AddressBooksBody reading={reading} reload={reload} api={api} notify={notify} />
+        <AddressBooksBody reading={reading} reload={reload} api={api} notify={notify} mailAccounts={mailAccounts} />
       </section>,
     ),
   );
@@ -460,5 +464,111 @@ describe("cards that could belong to more than one person", () => {
       expect(api.addressBookQuestions).toHaveBeenLastCalledWith("B2", n);
     }
     expect(text()).not.toContain("Show more cards");
+  });
+});
+
+describe("Google contacts", () => {
+  const gmail = (over: Partial<MailAccount> = {}): MailAccount =>
+    ({ id: "M1", name: "Mail", authKind: "oauth2", authProvider: "google", authState: "active", authAddress: "ada@example.com", ...over }) as MailAccount;
+  const GOOGLE: AddressBookAccount = { ...ACCOUNT, id: "G1", name: "ada@example.com", username: "ada@example.com", serverUrl: "https://www.googleapis.com/.well-known/carddav", allowedHosts: [], mailAccountId: "M1" };
+  const add = "Add the contacts of ada@example.com";
+  const no = (reason: string): SetError => ({ type: "validationFailed", reason });
+  const leaving = vi.fn();
+
+  beforeEach(() => {
+    vi.stubGlobal("location", { ...window.location, assign: leaving });
+    leaving.mockClear();
+    api.hasGoogleContacts.mockReturnValue(true);
+    api.connectGoogleContacts.mockReset().mockResolvedValue(null);
+    api.accountOAuthStart.mockReset().mockResolvedValue({ authorizationUrl: "https://accounts.example/x", expiresAt: "" });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("offers the working Google accounts that are not here yet, and only where it is on", () => {
+    const others = [gmail({ id: "M2", authProvider: "microsoft" }), gmail({ id: "M3", authState: "needs_reauth" }), gmail({ id: "M4", authProvider: null })];
+    render(loaded([], []), others);
+    expect(text()).not.toContain("Google contacts");
+    render(loaded([], []), [gmail(), ...others]);
+    expect([...host.querySelectorAll("button")].filter((b) => b.textContent?.startsWith("Add the contacts of"))).toHaveLength(1);
+    render(loaded([GOOGLE], []), [gmail()]);
+    expect(text()).not.toContain(add);
+    api.hasGoogleContacts.mockReturnValue(false);
+    render(loaded([], []), [gmail()]);
+    expect(text()).not.toContain(add);
+  });
+
+  it("adds them without leaving when Google already allows it", async () => {
+    render(loaded([], []), [gmail()]);
+    await click(add);
+    expect(api.connectGoogleContacts).toHaveBeenCalledWith("M1");
+    expect(api.accountOAuthStart).not.toHaveBeenCalled();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("says what Google will ask before going there", async () => {
+    api.connectGoogleContacts.mockResolvedValue(no("permission"));
+    render(loaded([], []), [gmail()]);
+    await click(add);
+    expect(host.querySelector('[role="dialog"]')?.textContent).toContain("Mailroom only reads them");
+    expect(api.accountOAuthStart).not.toHaveBeenCalled();
+    expect(await axeViolations(host)).toEqual([]);
+    await click("Continue to Google");
+    expect(api.accountOAuthStart).toHaveBeenCalledWith("google", "M1", true);
+    expect(leaving).toHaveBeenCalledWith("https://accounts.example/x");
+  });
+
+  it("stays and says so when Google can't be reached or the sign-in can't start", async () => {
+    api.connectGoogleContacts.mockResolvedValueOnce(no("unreachable")).mockResolvedValueOnce(no("permission"));
+    api.accountOAuthStart.mockRejectedValue(new Error("off"));
+    render(loaded([], []), [gmail()]);
+    await click(add);
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("couldn't reach");
+    expect(host.querySelector('[role="dialog"]')).toBeNull();
+    await click(add);
+    await click("Continue to Google");
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("Couldn't start signing in with Google");
+    expect(leaving).not.toHaveBeenCalled();
+  });
+
+  it("has a sign-in in place of a password", async () => {
+    render(loaded([GOOGLE], []), [gmail()]);
+    expect(text()).toContain("Google contacts of ada@example.com. Mailroom only reads them.");
+    expect(text()).not.toContain("Change password");
+    expect(text()).not.toContain("Sign in again");
+    render(loaded([{ ...GOOGLE, state: "needsPassword" }], []), [gmail()]);
+    expect(text()).toContain("Google no longer accepts the sign-in");
+    await click("Sign in again");
+    expect(api.accountOAuthStart).toHaveBeenCalledWith("google", "M1", true);
+    render(loaded([{ ...GOOGLE, state: "needsPassword", mailAccountId: null }], []), []);
+    expect(text()).toContain("The mail account ada@example.com is no longer in Mailroom");
+    expect(text()).not.toContain("Sign in again");
+  });
+
+  it("finishes once after Google, however often Settings is opened", async () => {
+    const M = "01JEXAMP1EACC0VNT000000000";
+    const Back = ({ ready }: { ready: boolean }): null => {
+      useGoogleContactsReturn(api, ready, reload, notify);
+      return null;
+    };
+    const land = async (search: string): Promise<void> => {
+      resetOAuthReturn();
+      vi.stubGlobal("location", { ...window.location, pathname: "/", hash: "#/settings", search });
+      for (const ready of [false, true, false, true]) {
+        flushSync(() => root.render(<Back key={String(ready)} ready={ready} />));
+        await settle();
+      }
+    };
+    await land(`?oauth=reconnected&provider=google&account=${M}`);
+    await land("?oauth=contacts_allowed&provider=google");
+    expect(api.connectGoogleContacts).not.toHaveBeenCalled();
+    await land(`?oauth=contacts_allowed&provider=google&account=${M}`);
+    expect(api.connectGoogleContacts.mock.calls).toEqual([[M]]);
+    expect(notify).toHaveBeenLastCalledWith({ kind: "info", message: "Added. Choose which address books to sync." });
+    // Allowed, and Google still says no: words, and not the same question again.
+    api.connectGoogleContacts.mockResolvedValue(no("permission"));
+    await land(`?oauth=contacts_allowed&provider=google&account=${M}`);
+    expect(notify.mock.lastCall?.[0]).toMatchObject({ kind: "error" });
+    expect(notify.mock.lastCall?.[0].message).toContain("the person who runs this server");
+    resetOAuthReturn();
   });
 });

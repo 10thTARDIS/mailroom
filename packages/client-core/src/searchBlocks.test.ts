@@ -173,7 +173,7 @@ describe("what a block shows", () => {
     const store = new MailStore(null);
     const mail = [email("a", "t1", 9), email("b", "t1", 8), email("c", "t2", 7), email("d", "t3", 6), email("e", "t4", 5)];
     store.putEmails(mail);
-    store.putSearchBlock("s1", { query: "x", ids: mail.map((m) => m.id), total: 5, searchCapped: null, error: null, searchUnavailable: false, epoch: 0 });
+    store.putSearchBlock("s1", { query: "x", ids: mail.map((m) => m.id), total: 5, searchCapped: null, error: null, searchUnavailable: false, noGroup: null, epoch: 0 });
     expect(searchBlockRows(store.getState(), "s1").map((e) => e.id)).toEqual(["a", "c", "d"]);
     // Trashed: gone at once, and the next conversation takes its place.
     store.applyMove(["c"], "trash");

@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 
+import { JmapMethodError } from "./jmap/client";
 import type { Call, CallResult, JmapClient } from "./jmap/client";
 import type { Email } from "./jmap/types";
 import { MailStore } from "./store";
@@ -36,6 +37,7 @@ interface Pending {
   signal: AbortSignal | undefined;
   answer: (ids: string[], extra?: Record<string, unknown>) => void;
   fail: (err: Error) => void;
+  resolve: (results: CallResult[]) => void;
 }
 
 /** A client whose every request waits until the test answers it, in any order. */
@@ -54,6 +56,7 @@ function harness() {
       new Promise((resolve, reject) => {
         pending.push({
           fail: reject,
+          resolve,
           calls,
           signal,
           answer: (ids, extra = {}) =>
@@ -285,5 +288,22 @@ describe("an open search whose index was behind", () => {
     const stopped = await opened();
     stopped.engine.stop();
     expect(stopped.waits()).toEqual([]);
+  });
+});
+
+describe("a search for a contact group that is gone (#523)", () => {
+  it("is kept apart from other errors, until a search that works", async () => {
+    const h = harness();
+    const run = h.engine.loadView({ kind: "search", query: "from:group:Family" });
+    const calls = h.pending[0]?.calls ?? [];
+    const gone = new JmapMethodError("q0", { type: "invalidArguments", description: "there is no contact group", unknownGroup: "Family" });
+    h.pending[0]?.resolve(calls.map((c) => ({ id: c.id, name: c.name, value: null, error: c.name === "Email/query" ? gone : new JmapMethodError(c.id, { type: "invalidResultReference" }) })));
+    await run;
+    expect(h.store.getState().list).toMatchObject({ noGroup: "Family", error: gone.message, loading: false });
+
+    const next = h.engine.loadView(INVOICE);
+    h.pending[1]?.answer([]);
+    await next;
+    expect(h.store.getState().list).toMatchObject({ noGroup: null, error: null });
   });
 });

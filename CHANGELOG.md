@@ -10,6 +10,119 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+## [2.6.0] — 2026-12-29
+
+**Mailroom 2.6 is better at putting mail where you want it.** It learns the different kinds of mail one sender sends, so a newsletter no longer takes your sign-in codes along. It puts those codes where you can find them, and helps you sort old mail in one go. Search needs all of your words again, can look for everyone in a contact group, and you can bring in your Google contacts.
+
+### Sorting by kind of mail
+
+- **One sender, several kinds of mail.** Some addresses send both a newsletter and your sign-in codes. Until now, moving the newsletter to News took the codes along. Now each kind learns by itself: newsletters and advertising, sign-in codes, notices such as receipts, and mail a person wrote.
+- **Moving mail teaches more.** If you gave up on a sender because sorting could only go by the address, move one message of each kind to where it belongs. The next ones follow.
+- **The sender's card says which kind it's about,** for example "Files sign-in codes from this sender to Updates".
+
+### Sign-in codes are easy to find
+
+- **Codes go to Updates and are marked Important,** whoever sends them. This covers sign-in codes, sign-in links and password resets, also from an address that sends you a newsletter. If you'd rather have a sender's codes elsewhere, move one there and the next ones follow.
+- **Only when the sender is confirmed.** Faked codes are a common trick, so a code from a sender Mailroom couldn't confirm, or one with a sender warning, isn't marked Important. Neither is a link from an address that never wrote to you before.
+- **Alerts are not codes.** "New login to your account" is an ordinary notice, and is ranked like one.
+- **You can turn it down.** Mark a sender's code as Not important, and its next codes are ranked like other mail.
+- **Mailroom recognizes codes in English,** and the most common wordings in German, French and Spanish.
+
+### More like this
+
+- **Sort old mail in one go.** Open a message and choose **More like this** to see the messages closest in meaning. Check the list, select the ones that belong together, and move or label them at once. You can undo all of it.
+- **Nothing moves by itself.** There is always a closest message, so the list says so, and how many messages it compared. What you move counts as your own choice, and sorting learns from it.
+- It's there on servers where search by meaning is on.
+
+### Search finds what you typed
+
+- **Every word counts now.** A search for several words also found mail with only some of them, because a few shared letters in a subject were enough to count as a typo. Now a word is only treated as a typo when none of your messages has it.
+- **Quotes from a phone or a Mac work.** These devices often turn " into curly quotes, and Mailroom ignored those. Words in quotes are now found together and in order, whichever quotes you type.
+- **A phrase is marked as a whole in the results,** and you see the part of the message it's in.
+
+### Search by contact group
+
+- **Find the mail of everyone in a group:** type `from:group:Family` or `to:group:Family` in the search box. Mailroom suggests your groups as you type, and **See their mail** on a group's page does it for you.
+- **A saved search by group follows the group.** Add someone to "Family", and their mail is in it, old and new.
+- **If the group was renamed or deleted, the search says so.** It never just comes back empty.
+
+### Google contacts
+
+- **Add your Google contacts to Mailroom.** If you connected Gmail with **Connect Gmail**, choose **Add the contacts of…** under **Address books** in Settings. Google asks you to allow it, then you see what would be imported before anything is. There is no password to enter.
+- **Mailroom only reads them.** Google has no permission just for reading, so its page says that Mailroom can also edit and delete your contacts. It doesn't.
+- **We couldn't try this with a real Google account**, only with stand-ins built from Google's guide and from what other programs report. Labels, and birthdays without a year, may not come along. If something looks wrong, disconnect it under **Address books** and tell us.
+
+### For the person who runs the server
+
+- **Google contacts are off until you set `MAILROOM_GOOGLE_CONTACTS=true`,** after two steps in the Google console. The guide for connecting Gmail and Outlook explains them.
+- **Three new reports, which only read:** `mailroom-admin signin-report` counts the sign-in codes Mailroom recognizes. `filing-kind-report` shows how many senders send several kinds of mail. `filing-meaning-report` tries out sorting by meaning for senders whose mail goes to several areas, and says how often it would have been right. Mailroom doesn't sort by meaning yet: these numbers are to help decide whether it should.
+
+### Upgrading
+
+- One database migration runs by itself when the server starts. It adds to what is stored and changes no mail. Going back to 2.5 afterwards means restoring a backup from before the upgrade.
+- No settings need to change.
+- Mail that arrived before the upgrade keeps its category. To put old sign-in codes in Updates as well, run `mailroom-admin classify-tabs --user-id U`. It first only shows what it would change. Run it again with `--apply` to do it.
+
+## [2.6.0-beta.2] — 2026-12-29
+
+**This test version is about mail that belongs in different places although it comes from the same sender.** Mailroom learns each kind of mail by itself, puts sign-in codes where you can find them, and helps you sort old mail in one go. Search also finds what you typed again.
+
+### Upgrading
+
+- There is no database migration since the first beta. Coming from 2.5, there is one.
+- Mail that arrived before the upgrade keeps its category. To sort old sign-in codes into Updates as well, run `mailroom-admin classify-tabs --user-id U`, which first only shows what it would change, and then again with `--apply`.
+
+### Sorting by kind of mail
+
+- **One sender, several kinds of mail.** Some addresses send both a newsletter and your sign-in codes. Until now, moving the newsletter to News took the codes along. Now each kind learns by itself: newsletters and advertising, sign-in codes, notices such as receipts, and mail a person wrote.
+- **Moving mail teaches more.** If you gave up on a sender because sorting could only go by the address, move one message of each kind to where it belongs. The next ones follow.
+- **The sender's card says which kind it's about,** for example "Files sign-in codes from this sender to Updates".
+
+### Sign-in codes are easy to find
+
+- **Codes go to Updates and are marked Important,** whoever sends them. This covers sign-in codes, sign-in links and password resets, also from an address that sends you a newsletter. If you'd rather have a sender's codes elsewhere, move one there and the next ones follow.
+- **Only when the sender is confirmed.** Faked codes are a common trick, so a code from a sender Mailroom couldn't confirm, or one with a sender warning, isn't marked Important. Neither is a link from an address that never wrote to you before.
+- **You can turn it down.** Mark a sender's code as Not important, and its next codes are ranked like other mail.
+- **Mailroom recognizes codes in English,** and the most common wordings in German, French and Spanish.
+
+### More like this
+
+- **Sort old mail in one go.** Open a message and choose **More like this** to see the messages closest in meaning. Check the list, select the ones that belong together, and move or label them at once. You can undo all of it.
+- **Nothing moves by itself.** There is always a closest message, so the list says so, and how many messages it compared. What you move counts as your own choice, and sorting learns from it.
+- It's there on servers where search by meaning is on.
+
+### Search finds what you typed
+
+- **Every word counts now.** A search for several words also found mail with only some of them, because a few shared letters in a subject were enough to count as a typo. Now a word is only treated as a typo when none of your messages has it.
+- **Quotes from a phone or a Mac work.** These devices often turn " into curly quotes, and Mailroom ignored those. Words in quotes are now found together and in order, whichever quotes you type.
+- **A phrase is marked as a whole in the results,** and you see the part of the message it's in.
+
+### For people who run a server
+
+- `mailroom-admin filing-meaning-report` tries out sorting by meaning for senders whose mail goes to several areas. It says how often it would have been right and moves nothing. `signin-report` counts the sign-in codes Mailroom recognizes.
+
+## [2.6.0-beta.1] — 2026-12-29
+
+**Mailroom 2.6 searches the mail of a whole contact group, and can bring in your Google contacts.** This first test version is here so that people can try both.
+
+### Upgrading
+
+- One database migration runs by itself when the server starts. It adds to what is stored and changes no mail. Going back to 2.5 afterwards means restoring a backup from before the upgrade.
+- No settings need to change. Google contacts stay off until you set them up.
+
+### Search by contact group
+
+- **Find the mail of everyone in a group:** type `from:group:Family` or `to:group:Family` in the search box. Mailroom suggests your groups as you type, and **See their mail** on a group's page does it for you.
+- **A saved search by group follows the group.** Add someone to "Family", and their mail is in it, old and new.
+- **If the group was renamed or deleted, the search says so.** It never just comes back empty.
+
+### Google contacts
+
+- **Add your Google contacts to Mailroom.** If you connected Gmail with **Connect Gmail**, choose **Add the contacts of…** under **Address books** in Settings. Google asks you to allow it, then you see what would be imported before anything is. There is no password to enter.
+- **Mailroom only reads them.** Google has no permission just for reading, so its page says that Mailroom can also edit and delete your contacts. It doesn't.
+- **We couldn't try this with a real Google account**, only with stand-ins built from Google's guide and from what other programs report. Labels, and birthdays without a year, may not come along. If something looks wrong, disconnect it under **Address books** and tell us.
+- For the person who runs the server: this is off until you set `MAILROOM_GOOGLE_CONTACTS=true`, after two steps in the Google console. The guide for connecting Gmail and Outlook explains them.
+
 ## [2.5.0] — 2026-12-29
 
 **Mailroom 2.5 puts your saved searches at the top of your Inbox, lets you archive from a notification, tells other programs about your mail, and searches without a connection.** Search by meaning and AI help, both new in 2.4, give better results. Notification buttons and webhooks are off until you turn them on.

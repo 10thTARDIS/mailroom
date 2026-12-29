@@ -286,7 +286,25 @@ func (v *vectorStore) rank(ctx context.Context, x []float32) (*Ranking, error) {
 		best = append(best, s)
 	}
 	heap.Init(&best)
-	return &Ranking{rest: best}, nil
+	return &Ranking{rest: best, of: len(best)}, nil
+}
+
+// middle is the middle of a message's vectors, which is what the whole of it is about.
+// Its single pieces would find everything with the same footer. Nil when it has none.
+func (v *vectorStore) middle(id ulid.ULID) []float32 {
+	at := v.slots[id]
+	if len(at) == 0 {
+		return nil
+	}
+	out := make([]float32, v.dims)
+	for _, i := range at {
+		slot := v.slot(i)
+		scale := math.Float32frombits(binary.LittleEndian.Uint32(slot[20:]))
+		for j, n := range slot[slotHead:] {
+			out[j] += float32(int8(n)) * scale
+		}
+	}
+	return out
 }
 
 // dot multiplies number by number and adds up. b holds 8-bit numbers with a sign.
@@ -378,6 +396,10 @@ func removeVectors(dir string) error {
 // ErrNoVectors is returned for a search by meaning when the user's index has no
 // vectors of the current model: the feature is off, or the index is being rebuilt.
 var ErrNoVectors = errors.New("search: no vectors to compare with")
+
+// ErrNothingToCompare is returned for a message that has no vectors: there is no such
+// message, it is encrypted or empty, or it came a moment ago.
+var ErrNothingToCompare = errors.New("search: the message has nothing to compare")
 
 // WithEmbedder turns on the vectors that search by meaning needs. An index without
 // them, or with those of another model, is rebuilt; it serves full-text search
@@ -476,4 +498,23 @@ func (ix *Indexer) Rank(ctx context.Context, userID ulid.ULID, text string) (*Ra
 		return nil, ErrNoVectors
 	}
 	return ui.vectors.rank(ctx, x[0])
+}
+
+// RankLike orders all of the user's messages by how close in meaning they are to one of
+// them, which is most often first itself. The vectors it needs are there already.
+func (ix *Indexer) RankLike(ctx context.Context, userID, id ulid.ULID) (*Ranking, error) {
+	ui, err := ix.index(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	ui.mu.RLock()
+	defer ui.mu.RUnlock()
+	if ix.embedder == nil || ui.vectors == nil {
+		return nil, ErrNoVectors
+	}
+	x := ui.vectors.middle(id)
+	if x == nil {
+		return nil, ErrNothingToCompare
+	}
+	return ui.vectors.rank(ctx, x)
 }

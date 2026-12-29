@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/oklog/ulid/v2"
@@ -342,14 +343,7 @@ func (tx *UserTx) MessageTabFactsAfter(ctx context.Context, after ulid.ULID, lim
 		limit = 500
 	}
 	rows, err := tx.tx.Query(ctx, `
-		SELECT m.id,
-		       COALESCE(m.from_address, ''), COALESCE(m.subject, ''),
-		       COALESCE(m.list_id, ''), COALESCE(m.list_unsubscribe, ''),
-		       COALESCE(m.list_unsubscribe_post, ''), COALESCE(m.auto_submitted, ''),
-		       COALESCE(m.precedence, ''), COALESCE(m.feedback_id, ''),
-		       COALESCE(m.dkim_domains, '{}'::text[]), COALESCE(m.return_path, ''),
-		       COALESCE(m.recipient_count, 0),
-		       (m.in_reply_to IS NOT NULL AND m.in_reply_to <> '') AS is_reply,
+		SELECT m.id, `+kindFactColumns+`,
 		       count(ml.label_id)::int AS label_count,
 		       COALESCE(
 		         array_agg(DISTINCT l.tab::text) FILTER (WHERE l.tab IS NOT NULL),
@@ -376,14 +370,7 @@ func (tx *UserTx) MessageTabFactsAfter(ctx context.Context, after ulid.ULID, lim
 			m       MessageTabFacts
 			rawTabs []string
 		)
-		if err := rows.Scan(&id,
-			&m.Facts.FromAddress, &m.Facts.Subject,
-			&m.Facts.ListID, &m.Facts.ListUnsubscribe,
-			&m.Facts.ListUnsubscribePost, &m.Facts.AutoSubmitted,
-			&m.Facts.Precedence, &m.Facts.FeedbackID,
-			&m.Facts.DKIMDomains, &m.Facts.ReturnPath,
-			&m.Facts.RecipientCount, &m.Facts.IsReply,
-			&m.Labels, &rawTabs); err != nil {
+		if err := rows.Scan(slices.Concat([]any{&id}, kindFactScan(&m.Facts), []any{&m.Labels, &rawTabs})...); err != nil {
 			return nil, fmt.Errorf("store: scan message tab facts: %w", err)
 		}
 		parsed, err := ulid.Parse(id)

@@ -24,7 +24,17 @@ import (
 // closest in meaning, then those with nearly the words. It stands only beside other
 // clauses, never inside OR or NOT: every message is about everything to some degree,
 // so "not about X" has no edge.
-type About struct{ Text string }
+//
+// `like:<message id>` asks for the messages closest to one the user has (#629). It is
+// the same question with a message in place of the words, so it is an About as well.
+type About struct {
+	Text string
+	// Like is the message to compare with, when there is no Text.
+	Like ulid.ULID
+}
+
+// Asked reports whether there is anything to find by meaning.
+func (a About) Asked() bool { return a.Text != "" || a.Like != ulid.ULID{} }
 
 func (About) node() {}
 
@@ -37,6 +47,9 @@ var ErrAbout = errors.New("search: about: can only be answered by a mail query")
 var (
 	errAboutPlace = &SyntaxError{Operator: AboutOperator, Reason: "it can't be used with OR or with a minus sign"}
 	errAboutTwice = &SyntaxError{Operator: AboutOperator, Reason: "it can be used once in a search"}
+	errLikePlace  = &SyntaxError{Operator: LikeOperator, Reason: errAboutPlace.Reason}
+	errLikeTwice  = &SyntaxError{Operator: LikeOperator, Reason: "it can be used once in a search, and not with about:"}
+	errLikeID     = &SyntaxError{Operator: LikeOperator, Reason: "it needs the id of a message"}
 )
 
 // ContainsAbout reports whether there is an About anywhere in the tree.
@@ -62,35 +75,53 @@ func ContainsAbout(n Node) bool {
 	return false
 }
 
+func containsLike(n Node) bool {
+	switch v := n.(type) {
+	case About:
+		return v.Text == ""
+	case And:
+		return slices.ContainsFunc(v.Nodes, containsLike)
+	case Or:
+		return slices.ContainsFunc(v.Nodes, containsLike)
+	case Not:
+		return containsLike(v.Node)
+	}
+	return false
+}
+
 // checkAbout reports an About in a place where it has no meaning.
 func checkAbout(root Node) *SyntaxError {
 	if !ContainsAbout(root) {
 		return nil
 	}
 	n := 0
+	place, twice := errAboutPlace, errAboutTwice
+	if containsLike(root) {
+		place, twice = errLikePlace, errLikeTwice
+	}
 	for _, c := range flattenAnd(root) {
 		if _, ok := c.(About); ok {
 			n++
 		} else if ContainsAbout(c) {
-			return errAboutPlace
+			return place
 		}
 	}
 	if n > 1 {
-		return errAboutTwice
+		return twice
 	}
 	return nil
 }
 
-// SplitAbout takes the About out of a tree: its text, and the clauses beside it. A
+// SplitAbout takes the About out of a tree, and returns it and the clauses beside it. A
 // tree without one comes back as it is.
-func SplitAbout(root Node) (text string, rest Node) {
+func SplitAbout(root Node) (about About, rest Node) {
 	if !ContainsAbout(root) {
-		return "", root
+		return About{}, root
 	}
 	var others []Node
 	for _, c := range flattenAnd(root) {
-		if a, ok := c.(About); ok && text == "" {
-			text = a.Text
+		if a, ok := c.(About); ok && !about.Asked() {
+			about = a
 			continue
 		}
 		others = append(others, c)
@@ -98,7 +129,7 @@ func SplitAbout(root Node) (text string, rest Node) {
 	if rest = andOf(others); rest == nil {
 		rest = All{}
 	}
-	return text, rest
+	return about, rest
 }
 
 // AboutWords is the search for messages that have the words of an About, each
@@ -118,7 +149,13 @@ func AboutWords(text string) Node {
 
 // Ranking is a user's messages by how close they are in meaning to a text. It is a
 // copy: the index can change while it is read.
-type Ranking struct{ rest closest }
+type Ranking struct {
+	rest closest
+	of   int
+}
+
+// Of is how many messages were compared.
+func (r *Ranking) Of() int { return r.of }
 
 // Next returns the next n messages, closest first; fewer at the end.
 func (r *Ranking) Next(n int) []Similar {
@@ -175,6 +212,16 @@ func (s *Service) FindsByMeaning() bool { return s != nil && s.ix.embedder != ni
 func (s *Service) RankByMeaning(ctx context.Context, userID ulid.ULID, text string) (*Ranking, error) {
 	start := time.Now()
 	r, err := s.ix.Rank(ctx, userID, text)
+	if s.timing != nil {
+		s.timing(TimingMeaning, time.Since(start))
+	}
+	return r, err
+}
+
+// RankLike compares all of the user's messages with one of them.
+func (s *Service) RankLike(ctx context.Context, userID, id ulid.ULID) (*Ranking, error) {
+	start := time.Now()
+	r, err := s.ix.RankLike(ctx, userID, id)
 	if s.timing != nil {
 		s.timing(TimingMeaning, time.Since(start))
 	}

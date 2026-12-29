@@ -835,7 +835,11 @@ func (ix *Indexer) Search(ctx context.Context, userID ulid.ULID, q Query) (Resul
 		return Result{}, err
 	}
 	ui.mu.RLock()
-	res, err := ui.backend.Search(ctx, q)
+	q, err = SettleSpelling(ctx, ui.backend, q)
+	var res Result
+	if err == nil {
+		res, err = ui.backend.Search(ctx, q)
+	}
 	ui.mu.RUnlock()
 	if err != nil {
 		return Result{}, err

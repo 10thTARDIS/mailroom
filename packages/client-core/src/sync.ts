@@ -70,7 +70,7 @@ import type { OfflineMirror } from "./offlineMirror";
 import { listLocally } from "./localSearch";
 import { effectiveEmail } from "./store";
 import type { EffectiveEmail } from "./store";
-import { aboutOf } from "./searchQuery";
+import { isByMeaning } from "./searchQuery";
 import type { QueryPlan, View } from "./views";
 import { planFor, snippetFilter, viewKey } from "./views";
 import type { DeskSection, DeskTab } from "./desk";
@@ -171,7 +171,10 @@ interface ViewAnswer {
   searchCapped: number | null;
   searchBehind: boolean;
   foundByMeaning: Id[];
+  comparedByMeaning: number;
   searchUnavailable: boolean;
+  noGroup: string | null;
+  nothingToCompare: boolean;
   error: string | null;
   queryState: string | null;
 }
@@ -222,14 +225,19 @@ function readView(view: View, results: readonly CallResult[]): ViewAnswer {
     searchCapped: null,
     searchBehind: false,
     foundByMeaning: [],
+    comparedByMeaning: 0,
     searchUnavailable: false,
+    noGroup: null,
+    nothingToCompare: false,
     error: null,
     queryState: null,
   };
   for (const r of results) {
     if (r.error) {
+      out.noGroup ??= r.error.unknownGroup ?? null;
+      if (r.error.nothingToCompare) out.nothingToCompare = true;
       // Search by meaning can be off on a server that has a search index.
-      const byMeaning = view.kind === "search" && aboutOf(view.query) !== null;
+      const byMeaning = view.kind === "search" && isByMeaning(view.query);
       if (r.error.type === "unsupportedFilter" && !byMeaning) out.searchUnavailable = true;
       else if (r.error.type !== "invalidResultReference") out.error = r.error.message;
       continue;
@@ -245,6 +253,7 @@ function readView(view: View, results: readonly CallResult[]): ViewAnswer {
       if (typeof q.searchCapped === "number") out.searchCapped = Math.max(out.searchCapped ?? 0, q.searchCapped);
       if (q.searchBehind) out.searchBehind = true;
       out.foundByMeaning.push(...(q.foundByMeaning ?? []));
+      out.comparedByMeaning = Math.max(out.comparedByMeaning, q.comparedByMeaning ?? 0);
       out.queryState ??= q.queryState;
     } else if (r.name === "Email/get") {
       out.emails.push(...((r.value as unknown as GetResult<Email>).list ?? []));
@@ -1040,6 +1049,8 @@ export class SyncEngine {
         loading: false,
         error: null,
         searchUnavailable: false,
+        noGroup: null,
+        nothingToCompare: false,
         epoch: this.store.moveEpoch(),
       });
       return;
@@ -1063,6 +1074,7 @@ export class SyncEngine {
             total: prev.total,
             searchCapped: prev.searchCapped,
             foundByMeaning: prev.foundByMeaning,
+            comparedByMeaning: prev.comparedByMeaning,
             fromDevice: prev.fromDevice,
             onlyServer: prev.onlyServer,
             epoch: prev.epoch,
@@ -1103,7 +1115,7 @@ export class SyncEngine {
       if (stale()) return;
       answered = true;
       const answer = readView(view, results);
-      const { total, searchCapped, foundByMeaning, searchUnavailable, error } = answer;
+      const { total, searchCapped, foundByMeaning, comparedByMeaning, searchUnavailable, noGroup, nothingToCompare, error } = answer;
       // The Email cursor rides the query state: both are the Email change
       // sequence (internal/api/email.go), so the first list establishes it.
       const cursor = this.store.getState().cursor;
@@ -1121,8 +1133,11 @@ export class SyncEngine {
           loading: false,
           error,
           searchUnavailable,
+          noGroup,
+          nothingToCompare,
           searchCapped,
           foundByMeaning,
+          comparedByMeaning,
           fromDevice: false,
           onlyServer: [],
           epoch,
@@ -1192,6 +1207,7 @@ export class SyncEngine {
       error: null,
       searchCapped: null,
       foundByMeaning: [],
+      comparedByMeaning: 0,
       fromDevice: true,
       onlyServer: cannot ?? [],
       epoch: this.store.moveEpoch(),
@@ -1965,6 +1981,7 @@ export class SyncEngine {
       searchCapped: answer.searchCapped,
       error: answer.error,
       searchUnavailable: answer.searchUnavailable,
+      noGroup: answer.noGroup,
       epoch,
     });
     return answer.searchBehind ? "behind" : "done";

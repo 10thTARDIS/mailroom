@@ -127,6 +127,8 @@ export const en = {
   "list.fromDevice": "Couldn't reach the server. This is from the mail saved on this device, so there may be more.",
   "list.fromDevice.waiting":
     "The server hasn't answered yet. Until it does, this is from the mail saved on this device.",
+  // A search for from:group:NAME (#523). A saved search meets this when its group is renamed.
+  "search.noGroup": "There is no contact group named “{name}”. It may have been renamed or deleted.",
   "search.onlyServer": "Only the server can search with {parts}. Try again when Mailroom can reach it.",
   "search.help":
     "Operators: from: to: cc: alias: subject: body: label: area: list: is: has: in: filename: attachment: larger: smaller: account: before: after: on: date: newer_than: older_than: — prefix any with “-” to exclude; combine with OR and (brackets).",
@@ -185,6 +187,12 @@ export const en = {
   "search.sort.meaningNeedsWords": "Type a few words first. This doesn't work with OR or brackets.",
   "search.meaningNote":
     "These are the messages closest in meaning to your words. There is always a closest one, so many may be about something else.",
+  "search.likeNote":
+    "The messages closest in meaning to “{subject}”. There is always a closest one, so check the list before you move anything. Messages compared: {count}.",
+  "search.likeNote.noSubject":
+    "The messages closest in meaning to the one you chose. There is always a closest one, so check the list before you move anything. Messages compared: {count}.",
+  "search.nothingToCompare":
+    "Mailroom can't compare this message with others. It may be deleted, encrypted or without text, or it only just arrived.",
   "search.byMeaning": "By meaning",
   "search.byMeaningTitle": "Found by what it means, not by your words",
   "nav.smartFolders": "Smart folders",
@@ -3589,6 +3597,7 @@ export const en = {
   // View source (#43): the raw message as text, and its header block. The
   // ellipsis promises a dialog.
   "pane.menu.viewSource": "View source…",
+  "pane.menu.like": "More like this",
   "source.title": "Message source",
   "source.tabs": "What to show",
   "source.tab.source": "Source",
@@ -3666,6 +3675,24 @@ export const en = {
   "learnedSender.heading": "Learned sorting",
   "learnedSender.acting.address": "Files new mail from this sender to {area} (learned from {count} of your moves).",
   "learnedSender.acting.domain": "Files new mail from this sender's domain to {area} (learned from {count} of your moves).",
+  "learnedSender.acting.address.bulk":
+    "Files newsletters and other bulk mail from this sender to {area} (learned from {count} of your moves).",
+  "learnedSender.acting.address.code":
+    "Files sign-in codes from this sender to {area} (learned from {count} of your moves).",
+  "learnedSender.acting.address.event":
+    "Files notices from this sender, such as receipts, to {area} (learned from {count} of your moves).",
+  "learnedSender.acting.address.person":
+    "Files personal mail from this sender to {area} (learned from {count} of your moves).",
+  "learnedSender.acting.domain.bulk":
+    "Files newsletters and other bulk mail from this sender's domain to {area} (learned from {count} of your moves).",
+  "learnedSender.acting.domain.code":
+    "Files sign-in codes from this sender's domain to {area} (learned from {count} of your moves).",
+  "learnedSender.acting.domain.event":
+    "Files notices from this sender's domain, such as receipts, to {area} (learned from {count} of your moves).",
+  "learnedSender.acting.domain.person":
+    "Files personal mail from this sender's domain to {area} (learned from {count} of your moves).",
+  "learnedSender.otherKind":
+    "You've filed other mail from this sender, but none of this kind. Move this message to teach Mailroom where it goes.",
   "learnedSender.none": "Nothing learned about this sender yet.",
   "learnedSender.forgotten": "You asked Mailroom to forget this sender on {date}.",
   "learnedSender.thin.one": "Not sure yet: you've filed this sender once.",
@@ -4276,6 +4303,7 @@ export const en = {
   "contacts.groups.onlyHere.one": "1 person is in this group in Mailroom only.",
   "contacts.groups.onlyHere.other": "{count} people are in this group in Mailroom only.",
   "contacts.groups.empty": "Nobody is in this group yet. Go to Everyone, choose contacts, then “Add to group…”.",
+  "contacts.groups.mail": "See their mail",
   "contacts.groups.rename": "Rename…",
   "contacts.groups.rename.save": "Save name",
   "contacts.groups.renamed": "The group is called {name} now.",
@@ -4509,6 +4537,7 @@ export const en = {
   // The result the provider's sign-in came back with (?oauth=<code>).
   "oauth.result.connected": "Your {provider} account is connected.",
   "oauth.result.reconnected": "Your {provider} account is reconnected. Syncing and sending carry on where they stopped.",
+  "oauth.result.contacts_allowed": "Google now lets Mailroom read your contacts. Choose what to import under Address books.",
   "oauth.result.already_connected": "That {provider} account is already connected here. If it has stopped working, reconnect it.",
   "oauth.result.denied": "You canceled at {provider}, so Mailroom connected nothing.",
   "oauth.result.provider_error": "{provider} reported a problem, so nothing was connected. Try again in a few minutes.",
@@ -4519,6 +4548,7 @@ export const en = {
   "oauth.result.exchange_failed": "Mailroom could not finish signing in with {provider}. Try again; if it keeps failing, tell the person who runs this server.",
   "oauth.result.identity_invalid": "{provider} did not confirm the account's address, so nothing was connected.",
   "oauth.result.missing_scope": "Mailroom needs access to your mail to sync it. Start again and leave the mail permission ticked.",
+  "oauth.result.missing_contacts_scope": "Mailroom can't read your Google contacts without that permission. Your mail goes on as before. To add them, start again and leave the contacts permission ticked.",
   "oauth.result.no_refresh_token": "{provider} did not give lasting access, so Mailroom could not stay connected. Start again; if this happens again, first remove Mailroom from your {provider} account's app permissions.",
   "oauth.result.mailbox_refused":
     "{provider} signed you in, but its mail server refused the connection. For an Outlook.com account, turn on IMAP in Outlook on the web (Settings, Mail, Forwarding and IMAP) and try again.",
@@ -4577,7 +4607,7 @@ export const en = {
   // -- Address books on other servers (#339) ----------------------------------
   // "Address book" is a collection of contacts on another server, such as iCloud
   // or Nextcloud. Never "CardDAV" in what the reader sees, except in the search words.
-  "addressBooks.searchWords": "contacts CardDAV iCloud Nextcloud Fastmail phone",
+  "addressBooks.searchWords": "contacts CardDAV iCloud Nextcloud Fastmail Google Gmail phone",
   "addressBooks.unavailable": "not available on this server",
   "addressBooks.unavailableLong": "Connecting to an address book is not available on this server.",
   "addressBooks.asking": "Reading your address books…",
@@ -4716,11 +4746,29 @@ export const en = {
   "addressBooks.connected": "Connected. Choose which address books to sync.",
   // The server answered with an address on another host; the reader decides
   // whether their password may be used there.
+  "addressBooks.google": "Google contacts",
+  "addressBooks.google.hint":
+    "Add the contacts of a Gmail account that you connected with Google sign-in. Mailroom reads them and changes nothing at Google.",
+  "addressBooks.google.add": "Add the contacts of {address}",
+  "addressBooks.google.adding": "Asking Google for the address book…",
+  "addressBooks.google.added": "Added. Choose which address books to sync.",
+  "addressBooks.google.ask.title": "Allow Mailroom to read your Google contacts?",
+  "addressBooks.google.ask.body":
+    "Google asks you to sign in as {address} again. It has no permission just for reading, so its page says that Mailroom can see, edit and delete your contacts. Mailroom only reads them. Leave both the mail and the contacts permission ticked.",
+  "addressBooks.google.as": "Google contacts of {username}. Mailroom only reads them.",
+  "addressBooks.google.disconnect.body":
+    "Mailroom stops syncing these contacts. The mail account stays connected, and nothing is deleted at Google.",
+  "addressBooks.google.signIn": "Sign in again",
+  "addressBooks.google.signInFor": "Sign in to Google again for {name}",
+  "addressBooks.google.needsSignIn": "Google no longer accepts the sign-in. Sign in again.",
+  "addressBooks.google.noAccount": "The mail account {username} is no longer in Mailroom. Connect it again, then add its contacts here.",
   "addressBooks.host.title": "Sign in to {host}?",
   "addressBooks.host.body":
     "{server} sends you to another host, {host}. Mailroom hasn't sent your password there. Continue only if you know that {host} belongs to your provider.",
   "addressBooks.host.agree": "Sign in there",
   "addressBooks.failed.password": "The server refused the user name or password. Many providers need an app password here.",
+  "addressBooks.failed.permission":
+    "Google didn't let Mailroom read the contacts. If you allowed it, the person who runs this server may still have to turn it on at Google.",
   "addressBooks.failed.notFound": "No address books were found at that address. Check your provider's help pages for its CardDAV address.",
   "addressBooks.failed.privateAddress":
     "That server has a private network address. The administrator of this Mailroom can allow it with the setting MAILROOM_PRIVATE_ADDRESS_BOOK_HOSTS.",

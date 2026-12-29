@@ -15,7 +15,8 @@ import { MailStore, viewKey } from "@mailroom/client-core/sync";
 import type { View } from "@mailroom/client-core/sync";
 
 const store = new MailStore(null);
-const view: View = { kind: "search", query: 'about:"money I lent"' };
+const about: View = { kind: "search", query: 'about:"money I lent"' };
+let view: View = about;
 let on = true;
 const noop = new Proxy({}, { get: () => vi.fn(async () => true) });
 
@@ -59,6 +60,7 @@ describe("a list found by meaning", () => {
   };
   beforeEach(() => {
     on = true;
+    view = about;
     store.setSession({ capabilities: {} } as never, "U1");
     store.putEmails([email("words"), email("meaning")]);
     store.setList({ key: viewKey(view), ids: ["words", "meaning"], foundByMeaning: ["meaning"], total: 2, limit: 50, loading: false, error: null });
@@ -74,6 +76,13 @@ describe("a list found by meaning", () => {
     expect(document.querySelector(".search-meaning-note")).not.toBeNull();
   });
 
+  it("says when the contact group of a search is gone, and not that nothing was found", async () => {
+    store.setList({ key: viewKey(view), ids: [], total: 0, limit: 50, loading: false, error: "jmap: invalidArguments", noGroup: "Family" });
+    await render();
+    expect(document.querySelector('.empty[role="alert"]')?.textContent).toBe("There is no contact group named “Family”. It may have been renamed or deleted.");
+    expect(document.querySelectorAll(".empty")).toHaveLength(1);
+  });
+
   it("offers the choice by what the server says", async () => {
     const names = (): string[] => [...document.querySelectorAll(".search-sort button")].map((b) => b.textContent ?? "");
     await render();
@@ -83,5 +92,26 @@ describe("a list found by meaning", () => {
     flushSync(() => root.unmount());
     await render();
     expect(names()).toContain("By meaning");
+  });
+
+  it("says what a list of messages like another one is", async () => {
+    view = { kind: "search", query: "like:words" };
+    store.setList({ key: viewKey(view), ids: ["words", "meaning"], foundByMeaning: ["meaning"], comparedByMeaning: 1234, total: 2, limit: 50, loading: false, error: null });
+    await render();
+    const note = document.querySelector(".search-meaning-note")?.textContent ?? "";
+    expect(note).toContain("closest in meaning to “Message words”");
+    expect(note).toContain((1234).toLocaleString());
+    expect(document.querySelector(".search-sort")).toBeNull();
+    // The rows are the ordinary ones, to be checked and moved together.
+    expect(document.querySelectorAll('.messages input[type="checkbox"], .messages [role="checkbox"]').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("says why a message can't be compared", async () => {
+    view = { kind: "search", query: "like:gone" };
+    store.setList({ key: viewKey(view), ids: [], total: 0, limit: 50, loading: false, error: "jmap: invalidArguments", nothingToCompare: true });
+    await render();
+    expect(document.querySelector('.empty[role="alert"]')?.textContent).toContain("can't compare this message");
+    expect(document.querySelectorAll(".empty")).toHaveLength(1);
+    expect(document.querySelector(".search-meaning-note")).toBeNull();
   });
 });

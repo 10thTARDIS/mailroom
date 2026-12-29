@@ -200,19 +200,18 @@ func (tx *UserTx) placementKeyTally(ctx context.Context) (PlacementKeyTally, err
 		return out, err
 	}
 	out.Filings = len(filings)
-	byAddr, byDomain := aggregatePlacementEvidence(filings)
-	corrections, err := tx.placementCorrections(ctx, nil, time.Time{})
+	memory, err := tx.learnedMemoryOf(ctx, filings, nil, time.Time{})
 	if err != nil {
 		return out, err
 	}
-	own, err := tx.ownIdentityDomains(ctx)
-	if err != nil {
-		return out, err
-	}
-	tally := func(kind placement.KeyKind, m map[string]placement.Evidence) {
-		for k, e := range m {
-			corrections[placement.Key{Kind: kind, Value: k}].applyTo(&e)
-			if kind == placement.KeyDomain && placement.DomainFallbackBlocked(k, own) {
+	// Each kind of mail a key sends is judged by itself, as it is at ingest.
+	for _, s := range memoryStreams {
+		for k, e := range memory.streams[s] {
+			if e.Total() == 0 {
+				continue // corrections only
+			}
+			kind := k.Kind
+			if kind == placement.KeyDomain && placement.DomainFallbackBlocked(k.Value, memory.own) {
 				out.Reasons[kind][placement.DomainBlocked]++
 				continue
 			}
@@ -231,7 +230,5 @@ func (tx *UserTx) placementKeyTally(ctx context.Context) (PlacementKeyTally, err
 			out.ConfidentByArea[*v.Area] = n
 		}
 	}
-	tally(placement.KeyAddress, byAddr)
-	tally(placement.KeyDomain, byDomain)
 	return out, nil
 }

@@ -11,16 +11,18 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import { groupName, groupSize } from "@mailroom/client-core/mail";
+import { groupMailQuery, groupName, groupSize } from "@mailroom/client-core/mail";
 import type { AddressBook, Contact, ContactGroup, Id, JmapClient, SetError } from "@mailroom/client-core/jmap";
+import { formatRoute, viewRoute } from "../../../core/routes";
 import { t, tCount } from "../../i18n";
 import type { MessageKey } from "../../i18n";
+import { navigate } from "../../routing";
 import { ConfirmDialog } from "../desk/ConfirmDialog";
 import { bookName } from "./ContactBooks";
 
 export type ContactGroupsApi = Pick<
   JmapClient,
-  "contactGroups" | "createContactGroup" | "updateContactGroup" | "deleteContactGroup" | "addGroupToAddressBook"
+  "searchesGroups" | "contactGroups" | "createContactGroup" | "updateContactGroup" | "deleteContactGroup" | "addGroupToAddressBook"
 >;
 
 /** The server's limit on a name. */
@@ -188,6 +190,7 @@ export function GroupBar({
   const size = groupSize(group);
   const nameOf = (id: Id): string => bookName(books.find((b) => b.id === id));
   const places = group.addressBooks;
+  const mail = viewRoute({ kind: "search", query: groupMailQuery(group.name) });
   const open = books.filter((b) => b.syncEnabled && !b.isReadOnly && !places.some((p) => p.addressBookId === b.id));
   const to = open.find((b) => b.id === target) ?? open[0];
   const ask = (what: "rename" | "delete" | "add"): void => {
@@ -243,6 +246,20 @@ export function GroupBar({
       })}
       {places.length > 0 && !places.some((p) => p.isPending) && group.onlyInMailroom.length > 0 ? (
         <p className="field-hint">{tCount("contacts.groups.onlyHere", group.onlyInMailroom.length)}</p>
+      ) : null}
+      {size > 0 && api.searchesGroups() ? (
+        <p>
+          <a
+            href={formatRoute(mail)}
+            onClick={(ev) => {
+              if (ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+              ev.preventDefault();
+              navigate(mail);
+            }}
+          >
+            {t("contacts.groups.mail")}
+          </a>
+        </p>
       ) : null}
       {doing === "rename" ? (
         <NameForm

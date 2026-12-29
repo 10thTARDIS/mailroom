@@ -67,7 +67,7 @@ Where the user takes a card or an address book out of Mailroom and keeps the con
 
 ### 7. Search (Q164)
 
-**Not in 2.3.** `from:group:family` would be useful, and it needs the group's addresses resolved at query time, saved searches that change when the group does, and a rule for a group that is gone. That is a change of the search language, and has its own issue (#523).
+**Not in 2.3.** `from:group:family` would be useful, and it needs the group's addresses resolved at query time, saved searches that change when the group does, and a rule for a group that is gone. That is a change of the search language, and has its own issue (#523). Decided in [ADR-079](ADR-079-search-by-contact-group.md).
 
 ## Alternatives considered
 

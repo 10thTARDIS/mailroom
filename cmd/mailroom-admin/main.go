@@ -275,6 +275,12 @@
 //	                   (#376: how much of the user's filing the sender already explains, by
 //	                   area, what is left over and why, with the measurement's own controls.
 //	                   Counts and your area names only; read-only.)
+//	filing-kind-report --user-id [--days N]
+//	filing-meaning-report --user-id [--days N] [--samples N]
+//	signin-report --user-id [--days N] [--samples N]
+//	                   (#627: how many senders send several kinds of mail, and what
+//	                   sorting by sender AND kind would change for mail that is sorted
+//	                   by sender today. Counts and your area names only; read-only.)
 //	app-client-check   [--allow-custom-scheme] [--allow-private] <document URL>
 //	                   (#288: checks what somebody who publishes a Mailroom app has to put
 //	                   on a website: the document as the server reads it, the page behind
@@ -559,6 +565,9 @@ var subcommands = map[string]func(context.Context, []string) error{
 	"placement-explain":            runPlacementExplain,
 	"placement-measure":            runPlacementMeasure,
 	"filing-report":                runFilingReport,
+	"filing-kind-report":           runFilingKindReport,
+	"signin-report":                runSignInReport,
+	"filing-meaning-report":        runFilingMeaningReport,
 	"app-client-check":             runAppClientCheck,
 	"filing-content-report":        runFilingContentReport,
 	"plan-check":                   runPlanCheck,
@@ -1287,7 +1296,12 @@ func runRescore(ctx context.Context, args []string) error {
 				if e != nil {
 					return e
 				}
+				signIn, e := tx.SignInImportant(ctx, ref.ID)
+				if e != nil {
+					return e
+				}
 				score, version, top, e := scorer.ScoreMessage(ctx, userID, ml.MessageFacts{
+					SignInCode:         signIn,
 					SenderAddress:      store.NormalizeAddress(facts.FromAddress),
 					SenderDomain:       store.AddressDomain(store.NormalizeAddress(facts.FromAddress)),
 					HasCorresponded:    sent > 0,

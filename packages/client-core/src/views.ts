@@ -56,7 +56,7 @@ import type {
   MailboxRole,
 } from "./jmap/types";
 import { KEYWORD_FLAGGED, KEYWORD_SEEN } from "./jmap/types";
-import { aboutOf } from "./searchQuery";
+import { isByMeaning } from "./searchQuery";
 
 /**
  * The account scope a structured view can carry (#375).
@@ -649,7 +649,7 @@ export function planFor(
         snoozed: null,
         // By meaning, the order IS the answer: every message is somewhere in it, and by
         // date the closest one could be anywhere (ADR-067).
-        ...(view.sort === "relevance" || aboutOf(view.query) !== null
+        ...(view.sort === "relevance" || isByMeaning(view.query)
           ? { sort: [{ property: "relevance" as const }] }
           : {}),
       };

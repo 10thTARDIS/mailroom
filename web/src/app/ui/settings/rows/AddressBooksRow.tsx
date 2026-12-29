@@ -10,16 +10,23 @@
 // THAT QUESTION IS THE READER'S TO ANSWER. A server can send Mailroom to another
 // host; nothing has been sent there until they choose "Sign in there".
 //
+// GOOGLE CONTACTS (#344, ADR-081) have no form: they use the sign-in of a connected
+// Gmail account. When that doesn't cover the contacts, the person allows it at Google
+// and comes back here, and useGoogleContactsReturn finishes what they started.
+//
 // TURNING SYNC ON SHOWS WHAT IT WOULD DO FIRST, and Import is what turns it on.
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, JSX } from "react";
 
-import type { AddressBook, AddressBookAccount, AddressBookPreview, AddressBookQuestion, AddressBookReport, Contact, SetError } from "@mailroom/client-core/jmap";
+import type { Account as MailAccount, AddressBook, AddressBookAccount, AddressBookPreview, AddressBookQuestion, AddressBookReport, Contact, SetError } from "@mailroom/client-core/jmap";
 import type { JmapClient } from "@mailroom/client-core/jmap";
 import { t, tCount } from "../../../i18n";
 import type { MessageKey } from "../../../i18n";
 import { ConfirmDialog } from "../../desk/ConfirmDialog";
+import { startOAuth, takeOAuthReturn } from "../../oauthReturn";
+import type { OAuthReturn } from "../../../../core/oauth";
+import { startErrorText } from "../../oauthWords";
 import { DeletedCards } from "../../contacts/DeletedCards";
 import type { DeletedCardsApi } from "../../contacts/DeletedCards";
 import { LostEdits } from "../../contacts/LostEdits";
@@ -38,6 +45,9 @@ export type AddressBooksApi = Pick<
   | "removeMissingCards"
   | "addressBookQuestions"
   | "answerAddressBookQuestion"
+  | "hasGoogleContacts"
+  | "connectGoogleContacts"
+  | "accountOAuthStart"
 > &
   LostEditsApi &
   DeletedCardsApi;
@@ -84,6 +94,7 @@ export function addressBooksFacts(reading: AddressBooksReading): StateFact[] {
 
 const REASONS: Record<string, MessageKey> = {
   password: "addressBooks.failed.password",
+  permission: "addressBooks.failed.permission",
   notFound: "addressBooks.failed.notFound",
   privateAddress: "addressBooks.failed.privateAddress",
   authMethod: "addressBooks.failed.authMethod",
@@ -292,10 +303,13 @@ function PasswordForm({ account, api, onDone, onCancel }: { account: AddressBook
   );
 }
 
+const isGoogle = (a: AddressBookAccount): boolean => hostOf(a.serverUrl) === "www.googleapis.com";
+
 /** What is wrong with an account, or null. */
 function accountProblem(a: AddressBookAccount): string | null {
   switch (a.state) {
     case "needsPassword":
+      if (isGoogle(a)) return a.mailAccountId ? t("addressBooks.google.needsSignIn") : t("addressBooks.google.noAccount", { username: a.username });
       return t("addressBooks.needsPassword");
     case "needsHost":
       return t("addressBooks.needsHost", { host: a.stateDetail });
@@ -497,10 +511,19 @@ function Account({ account, books, api, reload, notify }: { account: AddressBook
   // that very host, so agreeing here needs no password.
   const signIn = useSignIn((allowedHosts) => api.updateAddressBookAccount(account.id, { allowedHosts }), reload);
   const problem = accountProblem(account);
+  const google = isGoogle(account);
+  const mailAccount = account.mailAccountId ?? null;
+  const signInToGoogle = async (id: string): Promise<void> => {
+    setBusy(true);
+    const no = await allowGoogleContacts(api, id);
+    if (no === null) return; // the page is leaving
+    setBusy(false);
+    notify({ kind: "error", message: no });
+  };
   return (
     <li className="own-key address-book-account">
       <p className="own-key-heading">{account.name}</p>
-      <p className="own-key-facts">{t("addressBooks.as", { server: hostOf(account.serverUrl), username: account.username })}</p>
+      <p className="own-key-facts">{google ? t("addressBooks.google.as", { username: account.username }) : t("addressBooks.as", { server: hostOf(account.serverUrl), username: account.username })}</p>
       {problem ? (
         <p className="own-key-facts">
           <span className="is-warn">{problem}</span>
@@ -577,9 +600,17 @@ function Account({ account, books, api, reload, notify }: { account: AddressBook
               {t("addressBooks.host.agree")}
             </button>
           ) : null}
-          <button type="button" className="button" aria-label={t("addressBooks.changePasswordFor", { name: account.name })} onClick={() => setForm(true)}>
-            {t("addressBooks.changePassword")}
-          </button>
+          {google ? (
+            problem !== null && mailAccount !== null ? (
+              <button type="button" className="button button-primary" disabled={busy} aria-label={t("addressBooks.google.signInFor", { name: account.name })} onClick={() => void signInToGoogle(mailAccount)}>
+                {t("addressBooks.google.signIn")}
+              </button>
+            ) : null
+          ) : (
+            <button type="button" className="button" aria-label={t("addressBooks.changePasswordFor", { name: account.name })} onClick={() => setForm(true)}>
+              {t("addressBooks.changePassword")}
+            </button>
+          )}
           <button type="button" className="button" aria-label={t("addressBooks.disconnectFor", { name: account.name })} onClick={() => {
             setRemoveImported(false);
             setConfirming(true);
@@ -591,7 +622,7 @@ function Account({ account, books, api, reload, notify }: { account: AddressBook
       {confirming ? (
         <ConfirmDialog
           title={t("addressBooks.disconnect.title", { name: account.name })}
-          body={t("addressBooks.disconnect.body")}
+          body={t(google ? "addressBooks.google.disconnect.body" : "addressBooks.disconnect.body")}
           confirmLabel={t("addressBooks.disconnect.confirm")}
           busy={busy}
           onConfirm={() => void change(api.disconnectAddressBooks(account.id, removeImported), t("addressBooks.disconnected", { name: account.name }))}
@@ -610,10 +641,97 @@ function Account({ account, books, api, reload, notify }: { account: AddressBook
   );
 }
 
-export function AddressBooksBody({ reading, reload, api, notify }: { reading: AddressBooksReading; reload: () => void; api: AddressBooksApi; notify: Notify }): JSX.Element {
+/** Leaves for Google to allow the contacts too; the sentence to show when it can't. */
+async function allowGoogleContacts(api: AddressBooksApi, mailAccount: string): Promise<string | null> {
+  const err = await startOAuth(api, "google", mailAccount, undefined, true);
+  return err === null ? null : startErrorText(err, "google");
+}
+
+/** The sign-in result that was acted on, so that coming back to Settings later in
+ * the same visit doesn't do it again. */
+let finished: OAuthReturn | null = null;
+
+/** Adds the contacts the person has just allowed at Google. */
+export function useGoogleContactsReturn(api: AddressBooksApi, sessionReady: boolean, reload: () => void, notify: Notify): void {
+  useEffect(() => {
+    if (!sessionReady) return;
+    const back = takeOAuthReturn();
+    if (back === null || back === finished || back.code !== "contacts_allowed" || back.account === null) return;
+    finished = back;
+    void api.connectGoogleContacts(back.account).then((no) => {
+      notify(no === null ? { kind: "info", message: t("addressBooks.google.added") } : { kind: "error", message: addressBookRefusal(no) });
+      reload();
+    });
+  }, [api, sessionReady, reload, notify]);
+}
+
+/** One button for each connected Google account whose contacts aren't here. */
+function GoogleContacts({ accounts, api, reload, notify }: { accounts: MailAccount[]; api: AddressBooksApi; reload: () => void; notify: Notify }): JSX.Element {
+  const [busy, setBusy] = useState(false);
+  const [ask, setAsk] = useState<MailAccount | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const address = (a: MailAccount): string => a.authAddress ?? a.name;
+  const add = async (a: MailAccount): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    const no = await api.connectGoogleContacts(a.id);
+    setBusy(false);
+    if (no === null) {
+      notify({ kind: "info", message: t("addressBooks.google.added") });
+      reload();
+    } else if (no.reason === "permission" || no.reason === "password") setAsk(a);
+    else setError(addressBookRefusal(no));
+  };
+  const allow = async (a: MailAccount): Promise<void> => {
+    setBusy(true);
+    const no = await allowGoogleContacts(api, a.id);
+    if (no === null) return; // the page is leaving
+    setBusy(false);
+    setAsk(null);
+    setError(no);
+  };
+  return (
+    <fieldset className="menu-group">
+      <legend>{t("addressBooks.google")}</legend>
+      <p className="field-hint">{t("addressBooks.google.hint")}</p>
+      {error !== null ? (
+        <p className="banner banner-warn" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {busy && ask === null ? (
+        <p className="field-hint" role="status">
+          {t("addressBooks.google.adding")}
+        </p>
+      ) : null}
+      <div className="own-key-actions">
+        {accounts.map((a) => (
+          <button key={a.id} type="button" className="button" disabled={busy} onClick={() => void add(a)}>
+            {t("addressBooks.google.add", { address: address(a) })}
+          </button>
+        ))}
+      </div>
+      {ask !== null ? (
+        <ConfirmDialog
+          title={t("addressBooks.google.ask.title")}
+          body={t("addressBooks.google.ask.body", { address: address(ask) })}
+          confirmLabel={t("oauth.dialog.continue", { provider: t("oauth.provider.google") })}
+          busy={busy}
+          onConfirm={() => void allow(ask)}
+          onCancel={() => setAsk(null)}
+        />
+      ) : null}
+    </fieldset>
+  );
+}
+
+export function AddressBooksBody({ reading, reload, api, notify, mailAccounts = [] }: { reading: AddressBooksReading; reload: () => void; api: AddressBooksApi; notify: Notify; mailAccounts?: MailAccount[] }): JSX.Element {
   if (reading.kind === "unavailable") return <p className="field-hint">{t("addressBooks.unavailableLong")}</p>;
   if (reading.kind === "asking") return <p className="field-hint">{t("addressBooks.asking")}</p>;
   if (reading.kind === "unread") return <p className="field-hint">{t("addressBooks.unread")}</p>;
+  const google = api.hasGoogleContacts()
+    ? mailAccounts.filter((m) => m.authProvider === "google" && m.authState === "active" && !reading.accounts.some((a) => a.mailAccountId === m.id))
+    : [];
   return (
     <div className="address-books">
       <p className="field-hint">{t("addressBooks.intro")}</p>
@@ -626,6 +744,7 @@ export function AddressBooksBody({ reading, reload, api, notify }: { reading: Ad
         </ul>
       ) : null}
       {reading.accounts.length > 0 ? <DeletedCards api={api} books={reading.books} onMessage={(message, kind) => notify({ kind: kind ?? "info", message })} /> : null}
+      {google.length > 0 ? <GoogleContacts accounts={google} api={api} reload={reload} notify={notify} /> : null}
       <ConnectForm
         api={api}
         onConnected={() => {

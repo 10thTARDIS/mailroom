@@ -765,6 +765,57 @@ here acts on a message a label already placed.
 - `placement-backfill` asks the same decision, so its report may find more
   mail to move; read it before `--apply`.
 
+## Amendment: each kind of mail learns by itself (2.6, #627)
+
+**Status:** Accepted, with the plan for 2.6.
+
+One address can send a newsletter and sign-in codes. Keyed on the address alone, filing
+the newsletter takes the codes along, and moving a code makes the sender mixed, so
+nothing of theirs is sorted. People then stop moving mail, because it can't teach the
+difference.
+
+1. **Streams.** `kind.StreamOf` groups the kinds of `internal/kind` into bulk, event and
+   person. Finer kinds are not used: the same newsletter is "list" one week and
+   "promotional" the next, because of a word in its subject.
+2. **Evidence.** A message goes by the filings of its own stream. When there are none, it
+   goes by filings of no known kind, and else learned sorting abstains
+   (`other_kind`) and the desk places it. A message of no known kind goes by all
+   filings, as before. The address still decides before the domain.
+3. **Corrections** count for the stream of the message that was corrected.
+4. **Read, not stored.** The stream comes from the message's header columns at each
+   decision, so a better classifier needs no backfill, and arrival, backfill, reports
+   and the sender card can't disagree. Forget marks stay per sender.
+5. **Rule suggestions** ask for each stream the user filed into the area.
+
+What it changes for mail that is sorted right today is only mail of a stream the user
+never filed from that sender, which then goes where the desk puts it. `filing-kind-report`
+counts that for any mailbox, before and after.
+
+## Amendment: sign-in codes (2.6, #628)
+
+**Status:** Accepted, with the plan for 2.6.
+
+A sign-in code is wanted within minutes, and the sender's other mail says nothing about
+it. `kind.SignIn` recognizes codes, sign-in links and password resets from the subject
+and the start of the text.
+
+1. **A stream of their own.** Codes go by filings of codes only. Unlike the other
+   streams they never borrow filings of no known kind.
+2. **Updates by default.** The first tab rule is for them, before List-Id, because a
+   mailing service puts its headers on everything it sends. A category is a place, not a
+   recommendation, so this holds for any sender.
+3. **Important through a least score** in `ml.Scorer`, not through a feature: a trained
+   model can't lower it, and doesn't learn from it. The user's own placement of a
+   message still wins.
+4. **Not for a doubtful sender.** `store.SignInVerdict` asks for a confirmed sender
+   without a warning. Anybody can register a domain and sign mail for it, so a message
+   with only a link must also come from an address that wrote before. A first
+   "confirm your address" is therefore in Updates and not marked: a missed mark costs
+   little, and importance given to a phishing link could cost a lot.
+5. **The user can decline it:** the newest code of the address that they ranked decides.
+
+`signin-report` counts all of this for a mailbox, without changing anything.
+
 ## References
 
 - **#28**: the next increments of learned placement.

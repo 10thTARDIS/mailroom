@@ -93,6 +93,12 @@ func (s *Scorer) ScoreMessage(ctx context.Context, userID ulid.ULID, facts Messa
 	fv := featuresFromFacts(facts)
 	score = model.Score(fv)
 	top := TopContributions(model, fv, topFeaturesN)
+	if facts.SignInCode && score < signInScore {
+		// Said first: it is why the message is where it is, whatever the model thought.
+		score = signInScore
+		top = append([]FeatureContribution{{Key: signInKey, Weight: signInWeight}}, top...)
+		top = top[:min(len(top), topFeaturesN)]
+	}
 	if len(top) == 0 {
 		// Not an Explainer, or nothing contributed: the default empty array (never
 		// "null", which json.Marshal of a nil slice would produce).
@@ -104,6 +110,15 @@ func (s *Scorer) ScoreMessage(ctx context.Context, userID ulid.ULID, facts Messa
 	}
 	return score, modelVersionString(version), payload, nil
 }
+
+// A sign-in code is wanted at once, and the sender's other mail says nothing about it,
+// so its score has a floor (#628) that a trained model can't lower. The user's own
+// placement of a message still wins over any score.
+const (
+	signInScore  = 0.95
+	signInKey    = "signin:1"
+	signInWeight = 3.0 // the logit of signInScore, so the explanation is in the model's unit
+)
 
 // topFeaturesN caps how many per-feature contributions are stored per score —
 // enough to explain a ranking without bloating the operational row.

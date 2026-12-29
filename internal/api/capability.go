@@ -130,7 +130,8 @@ var capabilityRevision = map[string]int{
 	// 5: DeskPreferences.readReceiptPolicy, the synced read-receipt setting (2.3.0).
 	// 6: DeskPreferences.language, the synced language (2.3.0).
 	// 7: DeskPreferences.shortcuts, the user's keyboard shortcuts (2.3.0).
-	capDesk: 8,
+	// 9: LearnedSender.kind (2.6.0).
+	capDesk: 9,
 	// 2: read receipts (v2.1): Email.receiptRequest, Email.receipts and the
 	// requestReceipt option on an Email create.
 	// 3: quoteOf (v2.1): the server builds a reply's or forward's quoted original
@@ -141,10 +142,13 @@ var capabilityRevision = map[string]int{
 	// 2: Account.learnAsJunkMailboxId, learnAsNotJunkMailboxId, junkFeedbackEnabled
 	// and learnFolderSuggestions, junk feedback through learning folders (2.3.0).
 	// 3: searchByMeaning in Account/getHealth (2.4.0).
-	capAccounts: 3,
+	// 4: contacts in Account/oauthStart (2.6.0).
+	capAccounts: 4,
 	// 2: the operator about, and Email/query's foundByMeaning (2.4.0).
 	// 3: Email/query's searchBehind (2.5.0).
-	capSearch: 3,
+	// 4: group:NAME in from:, to:, cc: and recipient:, groupSearch, unknownGroup (2.6.0).
+	// 5: the operator like, comparedByMeaning, nothingToCompare (2.6.0).
+	capSearch: 5,
 	// 2: SignedInDevice.browser, system and deviceUnnamed, the facts behind
 	// description (2.3.0).
 	// 3: AppDevice/setPush, AppDevice/collect and SignedInDevice.push (2.5.0).
@@ -157,7 +161,8 @@ var capabilityRevision = map[string]int{
 	capActivity: 5,
 	// 2: Contact.details, and detailsMoved on Contact/merge and Contact/separate;
 	// AddressBookAccount, AddressBook and ContactGroup (2.3.0).
-	capContacts: 2,
+	// 3: googleContacts, and AddressBookAccount.mailAccountId (2.6.0).
+	capContacts: 3,
 	// 2: Email.fromVerified (2.3.0).
 	capSenderAuth: 2,
 	// 2: Unsubscribe/check and Unsubscribe/send, one-click unsubscribe (2.3.0).

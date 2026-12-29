@@ -230,7 +230,7 @@ S/MIME's trust model differs from PGP: a Certificate Authority vouches for the n
 ### 10a. [NEW] Contacts
 Integrated because it's the connective tissue for identity + crypto + triage:
 - **v1 (internal, auto-derived):** names, every address seen, **the alias each person reached you at** (→ reply-from default), discovered public keys (WKD/Autocrypt), autocomplete, VIP/block.
-- **v2 (CardDAV sync):** bidirectional with Nextcloud + Apple/iCloud over CardDAV; Google via CardDAV or People API. The model is ADR-066: cards match contacts by address only and Mailroom asks before merging; deleting a card never removes VIP, block, keys or notes; nothing goes out unless the user adds it. **Our own small client, not `go-webdav`:** the libraries change most cards on a round trip, so a card is edited line by line and never regenerated.
+- **v2 (CardDAV sync):** bidirectional with Nextcloud + Apple/iCloud over CardDAV; Google over CardDAV with the Gmail sign-in, reading only (ADR-081). The model is ADR-066: cards match contacts by address only and Mailroom asks before merging; deleting a card never removes VIP, block, keys or notes; nothing goes out unless the user adds it. **Our own small client, not `go-webdav`:** the libraries change most cards on a round trip, so a card is edited line by line and never regenerated.
 - Contacts kept **inside Mailroom** (a module, not a satellite project) due to tight coupling.
 
 ---

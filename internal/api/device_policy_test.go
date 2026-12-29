@@ -538,6 +538,9 @@ func TestPrincipalFromCallSitesAreReviewed(t *testing.T) {
 		"contact_create.go": 1, "contact_photo.go": 2,
 		// quoteOf is refused to every key; a device acts as a session (#456).
 		"quote.go": 1,
+		// A search by contact group is refused to keys, as groups are (ADR-079); a
+		// device may read them.
+		"search.go": 1,
 		// guardLinks is ignored for a key: an agent always reads real hrefs (#318).
 		"link_findings.go": 1,
 		// Session-only guards, each paired with deviceGuard / sessionOnlyGuard.

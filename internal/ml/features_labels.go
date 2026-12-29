@@ -34,6 +34,8 @@ func FeatureLabel(key string) string {
 		return "Failed sender authentication"
 	case "flagged:1":
 		return "Flagged by your mail server"
+	case signInKey:
+		return "A sign-in code or link, wanted right away"
 	case "attach:1":
 		return "Has an attachment"
 	case coldStartDirectKey:

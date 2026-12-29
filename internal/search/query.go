@@ -77,6 +77,16 @@ const (
 	FieldDeliveredToDomain Field = "deliveredto_domain"
 )
 
+// GroupTerm is "from (or to) somebody in the user's contact group of this name"
+// (#523, ADR-079). No index holds groups: Service.resolve puts the addresses of the
+// group's members in its place when the search runs, so the group is as it is now.
+type GroupTerm struct {
+	Field Field // FieldFrom or FieldTo
+	Name  string
+}
+
+func (GroupTerm) node() {}
+
 // TextFields is the expansion of FieldAny: the analyzed fields free text is
 // searched across, in descending order of how much a match in them means. Both
 // backends use this list, so "invoice" means the same thing everywhere.
@@ -227,7 +237,8 @@ const (
 	MatchPhrase
 	// MatchPrefix matches any token starting with the value (as-you-type).
 	MatchPrefix
-	// MatchFuzzy is typo-tolerant matching over FieldFuzzy.
+	// MatchFuzzy matches a three-letter piece of a word anywhere in FieldFuzzy
+	// (typoPieces).
 	MatchFuzzy
 	// MatchExact matches a raw, unanalyzed field value byte-for-byte.
 	MatchExact
@@ -253,6 +264,8 @@ type Term struct {
 	Value string
 	Match Match
 	Boost float64
+	// AsSpelled turns typo tolerance off for this one word (SettleSpelling).
+	AsSpelled bool
 }
 
 // DateRange matches documents whose received_at falls in [From, To). A zero From
@@ -440,9 +453,9 @@ func IDTerm(f Field, id ulid.ULID) Term {
 // fields (boosted per field), optionally with a typo-tolerant n-gram clause. It
 // is the one place FieldAny is given meaning, so every backend agrees.
 //
-// The n-gram clause is an extra OR branch at a low boost: an exactly spelled
-// query still ranks exact matches first, but a misspelled one still finds the
-// document instead of returning nothing.
+// The typo clause (typo.go) is an extra OR branch at a low boost: an exactly
+// spelled query still ranks exact matches first, but a misspelled one still finds
+// the document instead of returning nothing.
 //
 // It is added ONLY for whole-word matches. Not for a phrase, and not for a
 // prefix — both are EXPLICIT, precise requests, and n-grams are inherently
@@ -463,7 +476,9 @@ func textNodeV(value string, m Match, fuzzy bool, version int) Node {
 		branches = append(branches, Term{Field: f, Value: value, Match: m, Boost: textFieldBoost(f)})
 	}
 	if fuzzy && m == MatchToken {
-		branches = append(branches, Term{Field: FieldFuzzy, Value: value, Match: MatchFuzzy, Boost: fuzzyBoost})
+		if n := typoNode(value); n != nil {
+			branches = append(branches, n)
+		}
 	}
 	if len(branches) == 1 {
 		return branches[0]
@@ -497,7 +512,7 @@ func expandV(n Node, fuzzy bool, version int) Node {
 		return sizeRangeNode(v)
 	case Term:
 		if v.Field == FieldAny {
-			return textNodeV(v.Value, v.Match, fuzzy, version)
+			return textNodeV(v.Value, v.Match, fuzzy && !v.AsSpelled, version)
 		}
 		if v.Field == FieldBody && version >= FieldSchemaVersion(FieldAttachText) {
 			att := v

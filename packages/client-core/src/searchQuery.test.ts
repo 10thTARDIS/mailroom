@@ -5,9 +5,22 @@
 
 import { describe, expect, it } from "vitest";
 
-import { aboutOf, liveQueryOf, operatorTerm, quoteValue, searchByMeaning, searchByWords, segments, tokenAtCaret } from "./searchQuery";
+import { aboutOf, isByMeaning, likeOf, likeQuery, liveQueryOf, operatorTerm, quoteValue, searchByMeaning, searchByWords, segments, tokenAtCaret } from "./searchQuery";
 
 describe("segments", () => {
+  it("takes the curly quotes phones type for quotes", () => {
+    const got = segments("“end of year” label:„Client Work“ x");
+    expect(got.map((s) => [s.raw, s.field, s.value, s.quoted])).toEqual([
+      ["“end of year”", "", "end of year", true],
+      ["label:„Client Work“", "label", "Client Work", true],
+      ["x", "", "x", false],
+    ]);
+    expect(liveQueryOf("“end of")).toBeNull();
+    expect(liveQueryOf("“end of year”")).toEqual({ query: "“end of year”", prefix: false });
+    // Between straight quotes they are characters, so a name can have them.
+    expect(segments(quoteValue("the “big” one"))[0]?.value).toBe("the “big” one");
+  });
+
   it("splits where the server's tokenizer does", () => {
     const got = segments('from:alice "end of year" -spam (a OR b) -(c d) OR x https://example.com/y');
     expect(got.map((s) => [s.kind, s.raw])).toEqual([
@@ -72,6 +85,8 @@ describe("liveQueryOf: what a pause in typing runs", () => {
 
   it("never prefixes an operator value, a phrase or an exclusion", () => {
     expect(liveQueryOf("from:alice")?.prefix).toBe(false);
+    expect(liveQueryOf("invoice from:group:")).toBeNull();
+    expect(liveQueryOf("invoice from:group:Fam")?.prefix).toBe(false);
     expect(liveQueryOf('"end of year"')?.prefix).toBe(false);
     expect(liveQueryOf("invoice -spa")?.prefix).toBe(false);
   });
@@ -115,5 +130,19 @@ describe("search by meaning (ADR-067)", () => {
     expect(liveQueryOf("about:")).toBeNull();
     expect(liveQueryOf('about:"money I')).toBeNull();
     expect(liveQueryOf("about:mon")).toEqual({ query: "about:mon", prefix: false });
+  });
+});
+
+describe("messages like another one (#629)", () => {
+  it("writes and reads the query, and has no words to switch to", () => {
+    const q = likeQuery("01J9ZK3V8N4T5W6X7Y8Z9A0B1C");
+    expect(q).toBe("like:01J9ZK3V8N4T5W6X7Y8Z9A0B1C");
+    expect(likeOf(`${q} from:alice`)).toBe("01J9ZK3V8N4T5W6X7Y8Z9A0B1C");
+    expect(likeOf(`-${q}`)).toBeNull();
+    expect(likeOf("like:")).toBeNull();
+    expect(likeOf("something like that")).toBeNull();
+    expect(isByMeaning(q)).toBe(true);
+    expect(isByMeaning("invoice")).toBe(false);
+    expect(searchByMeaning(`${q} invoice`)).toBeNull();
   });
 });

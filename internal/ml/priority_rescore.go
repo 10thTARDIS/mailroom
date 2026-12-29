@@ -92,7 +92,8 @@ func RescorePriority(ctx context.Context, st *store.Store, reg *Registry, userID
 					return e
 				}
 				facts, found = factsFromRow(row, out, in), true
-				return nil
+				facts.SignInCode, e = tx.SignInImportant(ctx, sm.ID)
+				return e
 			}); err != nil {
 				return res, fmt.Errorf("ml: rescore: facts: %w", err)
 			}

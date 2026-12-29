@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/oklog/ulid/v2"
 
+	"mailroom/internal/kind"
 	"mailroom/internal/placement"
 	"mailroom/internal/senderwarn"
 )
@@ -278,12 +280,7 @@ func (tx *UserTx) PlanPlacementBackfill(ctx context.Context, opts PlacementBackf
 		return plan, err
 	}
 	plan.Filings = len(filings)
-	byAddr, byDomain := aggregatePlacementEvidence(filings)
-	corrections, err := tx.placementCorrections(ctx, nil, time.Time{})
-	if err != nil {
-		return plan, err
-	}
-	own, err := tx.ownIdentityDomains(ctx)
+	memory, err := tx.learnedMemoryOf(ctx, filings, nil, time.Time{})
 	if err != nil {
 		return plan, err
 	}
@@ -341,7 +338,7 @@ func (tx *UserTx) PlanPlacementBackfill(ctx context.Context, opts PlacementBackf
 	onDesk := deskMessageSQL(bind, tx.userID, nil)
 	decided := bind(automaticAreaPlacements)
 	rows, err := tx.tx.Query(ctx, `
-		SELECT m.id, COALESCE(m.from_address::text, ''), m.auth_fail, m.content_hash, `+areaResolved+`, `+onDesk+`,
+		SELECT m.id, `+kindFactColumns+`, m.auth_fail, m.content_hash, `+areaResolved+`, `+onDesk+`,
 		       (m.id IN (SELECT hml.message_id
 		                   FROM app.message_labels hml
 		                   JOIN app.area_feeds hf ON hf.user_id = hml.user_id AND hf.label_id = hml.label_id
@@ -358,7 +355,8 @@ func (tx *UserTx) PlanPlacementBackfill(ctx context.Context, opts PlacementBackf
 	var queue []pending
 	for rows.Next() {
 		var (
-			idStr, from          string
+			idStr                string
+			facts                kind.Facts
 			authFail             bool
 			hash                 []byte
 			areaStr              *string
@@ -366,11 +364,12 @@ func (tx *UserTx) PlanPlacementBackfill(ctx context.Context, opts PlacementBackf
 			receivedAt           time.Time
 			providerDated        bool
 		)
-		if err := rows.Scan(&idStr, &from, &authFail, &hash, &areaStr, &desk, &held, &placedBy, &receivedAt, &providerDated); err != nil {
+		if err := rows.Scan(slices.Concat([]any{&idStr}, kindFactScan(&facts), []any{&authFail, &hash, &areaStr, &desk, &held, &placedBy, &receivedAt, &providerDated})...); err != nil {
 			rows.Close()
 			return plan, fmt.Errorf("store: placement backfill (scan row): %w", err)
 		}
 		plan.Scanned++
+		from := facts.FromAddress
 		if held {
 			plan.Held++
 			continue
@@ -380,10 +379,7 @@ func (tx *UserTx) PlanPlacementBackfill(ctx context.Context, opts PlacementBackf
 			plan.Abstain[placement.NoKey]++
 			continue
 		}
-		addrEv, domainEv := byAddr[addrKey.Value], byDomain[domainKey.Value]
-		corrections[addrKey].applyTo(&addrEv)
-		corrections[domainKey].applyTo(&domainEv)
-		d := placement.Decide(addrKey, domainKey, addrEv, domainEv, own)
+		d, _ := memory.decide(addrKey, domainKey, streamOfFacts(facts))
 		if !d.Act {
 			plan.Abstain[d.Reason]++
 			continue
@@ -702,7 +698,11 @@ func (tx *UserTx) applyPlacementBackfillMove(ctx context.Context, batchID ulid.U
 	if !ok {
 		return BackfillChanged, nil
 	}
-	d, err := tx.decideLearned(ctx, addrKey, domainKey)
+	stream, err := tx.messageStream(ctx, mv.MessageID)
+	if err != nil {
+		return "", err
+	}
+	d, err := tx.decideLearned(ctx, addrKey, domainKey, stream)
 	if err != nil {
 		return "", err
 	}

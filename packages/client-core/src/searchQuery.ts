@@ -11,7 +11,8 @@
 //
 // What it mirrors from the Go tokenizer, and nothing more:
 //   * whitespace separates tokens, except inside double quotes (there is no
-//     escape character — a `"` always toggles quoting);
+//     escape character — a `"` always toggles quoting). The curly quotes that
+//     phones type count too, except between two straight ones;
 //   * a token that starts with `(` (or `-(`) opens a bracketed group, which
 //     runs to its matching `)`;
 //   * a leading `-` negates the token or group it is attached to;
@@ -66,8 +67,12 @@ const OPERATORS = new Set(OPERATOR_NAMES);
  * the server always reads it as an operator, so this module does too. */
 export const ABOUT = "about";
 
+/** The operator for the messages closest in meaning to one message, by its id (#629).
+ * Offered and read as ABOUT is. */
+export const LIKE = "like";
+
 export function isOperatorName(name: string): boolean {
-  return OPERATORS.has(name.toLowerCase()) || name.toLowerCase() === ABOUT;
+  return OPERATORS.has(name.toLowerCase()) || [ABOUT, LIKE].includes(name.toLowerCase());
 }
 
 /** One top-level piece of a query: a word (possibly `field:value`), a whole
@@ -91,6 +96,18 @@ function isSpace(c: string | undefined): boolean {
   return c === " " || c === "\t" || c === "\n" || c === "\r";
 }
 
+/** The kind of quote that is open: straight, curly or none. */
+export type Quote = "" | '"' | "“";
+
+export const isQuote = (c: string | undefined): boolean => c !== undefined && /^["“”„‟]$/.test(c);
+
+/** What is open after `c`. Between straight quotes a curly one is an ordinary character,
+ * so a name that has one can still be written. */
+export function quoteAfter(open: Quote, c: string): Quote {
+  if (!isQuote(c) || (open === '"' && c !== '"')) return open;
+  return open !== "" ? "" : c === '"' ? '"' : "“";
+}
+
 /** Splits a query into its top-level segments, in order. Total: never throws,
  * and the segments' raw texts, in order, are every non-whitespace character of
  * the input. */
@@ -109,11 +126,11 @@ export function segments(q: string): Segment[] {
       // A group: to the matching close bracket, quote-aware. An unclosed group
       // runs to the end, as the server's forgiving parser treats it.
       let depth = 0;
-      let inQ = false;
+      let inQ: Quote = "";
       for (; j < n; j++) {
-        const c = q[j];
-        if (c === '"') inQ = !inQ;
-        else if (!inQ && c === "(") depth++;
+        const c = q[j] as string;
+        inQ = quoteAfter(inQ, c);
+        if (!inQ && c === "(") depth++;
         else if (!inQ && c === ")") {
           depth--;
           if (depth === 0) {
@@ -126,12 +143,12 @@ export function segments(q: string): Segment[] {
       i = j;
       continue;
     }
-    let inQ = false;
+    let inQ: Quote = "";
     j = start;
     while (j < n) {
-      const c = q[j];
-      if (c === '"') inQ = !inQ;
-      else if (!inQ && isSpace(c)) break;
+      const c = q[j] as string;
+      inQ = quoteAfter(inQ, c);
+      if (!inQ && isSpace(c)) break;
       j++;
     }
     out.push(parseWord(q.slice(start, j), start, j));
@@ -157,7 +174,7 @@ function parseWord(raw: string, start: number, end: number): Segment {
     field = body.slice(0, colon).toLowerCase();
     valueRaw = body.slice(colon + 1);
   }
-  const quoted = valueRaw.length >= 2 && valueRaw.startsWith('"') && valueRaw.endsWith('"');
+  const quoted = valueRaw.length >= 2 && isQuote(valueRaw[0]) && isQuote(valueRaw[valueRaw.length - 1]);
   const value = quoted ? valueRaw.slice(1, -1) : valueRaw;
   return { kind: "word", raw, start, end, negated, field, value, quoted };
 }
@@ -175,8 +192,21 @@ export function hasTopLevelOr(q: string): boolean {
  * dropped rather than allowed to split the query somewhere else. */
 export function quoteValue(v: string): string {
   const clean = v.replace(/"/g, "");
-  return /[\s()]/.test(clean) || clean === "" ? `"${clean}"` : clean;
+  return /[\s()“”„‟]/.test(clean) || clean === "" ? `"${clean}"` : clean;
 }
+
+/** Before the name of a contact group, as the value of `from:`, `to:` or `cc:` (#523). */
+export const GROUP_PREFIX = "group:";
+
+/** The name in such a value, or null when it is an address. */
+export function groupValue(value: string): string | null {
+  const v = value.trim();
+  return v.slice(0, GROUP_PREFIX.length).toLowerCase() === GROUP_PREFIX ? v.slice(GROUP_PREFIX.length).trim() : null;
+}
+
+/** Mail from or to anyone in a contact group. */
+export const groupMailQuery = (name: string): string =>
+  ["from", "to"].map((field) => operatorTerm(field, GROUP_PREFIX + name)).join(" OR ");
 
 /** `field:value`, written so the parser reads it back as that field and value. */
 export function operatorTerm(field: string, value: string): string {
@@ -215,7 +245,7 @@ export function tokenAtCaret(input: string, caret: number = input.length): Caret
  * null when there is nothing complete to run yet.
  *
  *   * nothing typed: no search (clearing the box is the clear button's job);
- *   * an operator with no value yet (`from:`), an open quote, or a lone `-`/`(`:
+ *   * an operator with no value yet (`from:`, `from:group:`), an open quote, or a lone `-`/`(`:
  *     the user is mid-term, and running what is there would show "everything"
  *     or a parse of half a phrase — both a flicker to something unrelated;
  *   * otherwise the trimmed text, with `prefix` set when the final term is a
@@ -225,11 +255,11 @@ export function tokenAtCaret(input: string, caret: number = input.length): Caret
 export function liveQueryOf(raw: string): { query: string; prefix: boolean } | null {
   const query = raw.trim();
   if (query === "") return null;
-  if (((query.match(/"/g) ?? []).length & 1) === 1) return null;
+  if ([...query].reduce<Quote>(quoteAfter, "") !== "") return null;
   const segs = segments(query);
   const last = segs[segs.length - 1];
   if (!last) return null;
-  if (last.kind === "word" && last.field !== "" && last.value === "") return null;
+  if (last.kind === "word" && last.field !== "" && (last.value === "" || groupValue(last.value) === "")) return null;
   if (/^[-(]+$/.test(last.raw)) return null;
   const prefix =
     !isSpace(raw[raw.length - 1]) && last.kind === "word" && last.field === "" && !last.quoted && !last.negated;
@@ -242,6 +272,18 @@ export function aboutOf(query: string): string | null {
   return seg ? seg.value : null;
 }
 
+/** The message a query compares with (`like:<id>`), or null when it doesn't. */
+export function likeOf(query: string): string | null {
+  const seg = segments(query).find((s) => s.field === LIKE && !s.negated && s.value !== "");
+  return seg ? seg.value : null;
+}
+
+/** The search for the messages closest in meaning to this one. */
+export const likeQuery = (id: string): string => operatorTerm(LIKE, id);
+
+/** Whether the query finds messages by meaning, in either way. */
+export const isByMeaning = (query: string): boolean => aboutOf(query) !== null || likeOf(query) !== null;
+
 /**
  * The same search by meaning: the words and phrases become one `about:`, and every
  * operator stays. Null when that can't be done: there are no words, it is by meaning
@@ -249,7 +291,7 @@ export function aboutOf(query: string): string | null {
  */
 export function searchByMeaning(query: string): string | null {
   const segs = segments(query);
-  if (segs.some((s) => s.kind === "or" || (s.kind === "group" && !s.negated) || s.field === ABOUT)) return null;
+  if (segs.some((s) => s.kind === "or" || (s.kind === "group" && !s.negated) || s.field === ABOUT || s.field === LIKE)) return null;
   const isWord = (s: Segment): boolean => s.field === "" && !s.negated && s.kind === "word";
   const words = segs
     .filter(isWord)

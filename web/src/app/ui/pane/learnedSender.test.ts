@@ -36,6 +36,18 @@ describe("learnedSenderSentence", () => {
     const s = sender({ decidedBy: "address", address: { areaId: "AU", filings: 4, verdict: "confident", acting: true, reason: null } });
     expect(learnedSenderSentence(s, name)).toBe("Files new mail from this sender to Updates (learned from 4 of your moves).");
   });
+  it("says which kind of mail it is about", () => {
+    const evidence = { areaId: "AU", filings: 4, verdict: "confident", acting: true, reason: null } as const;
+    expect(learnedSenderSentence(sender({ decidedBy: "address", kind: "event", address: evidence }), name)).toBe(
+      "Files notices from this sender, such as receipts, to Updates (learned from 4 of your moves).",
+    );
+    expect(learnedSenderSentence(sender({ decidedBy: "domain", kind: "bulk", domain: evidence }), name)).toBe(
+      "Files newsletters and other bulk mail from this sender's domain to Updates (learned from 4 of your moves).",
+    );
+    const other = sender({ decidedBy: "address", kind: "event", address: { verdict: "other_kind", reason: "other_kind" } });
+    expect(learnedSenderSentence(other, name)).toContain("none of this kind");
+    expect(forgetScope(other)).toBe("address");
+  });
   it("names the domain when the domain decided", () => {
     const s = sender({ decidedBy: "domain", domain: { areaId: "AN", filings: 6, verdict: "confident", acting: true, reason: null } });
     expect(learnedSenderSentence(s, name)).toBe("Files new mail from this sender's domain to News (learned from 6 of your moves).");

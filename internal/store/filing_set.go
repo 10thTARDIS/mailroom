@@ -20,8 +20,18 @@ import (
 // The same mail as learned placement's evidence (ADR-032 section 1): nothing in Trash,
 // no drafts. "Arrived" is when Mailroom got the message, as in placement-measure.
 func (tx *UserTx) FilingSet(ctx context.Context) (filingeval.Set, map[ulid.ULID]string, error) {
-	fail := func(err error) (filingeval.Set, map[ulid.ULID]string, error) {
-		return filingeval.Set{}, nil, fmt.Errorf("store: filing set: %w", err)
+	raw, names, err := tx.AreaFilings(ctx)
+	if err != nil {
+		return filingeval.Set{}, nil, err
+	}
+	return filingeval.NewSet(raw), names, nil
+}
+
+// AreaFilings is FilingSet before anything is left out: every filing, whoever made it,
+// and the names of the areas.
+func (tx *UserTx) AreaFilings(ctx context.Context) ([]filingeval.Filing, map[ulid.ULID]string, error) {
+	fail := func(err error) ([]filingeval.Filing, map[ulid.ULID]string, error) {
+		return nil, nil, fmt.Errorf("store: filing set: %w", err)
 	}
 	names, _, _, err := tx.measureAreas(ctx)
 	if err != nil {
@@ -63,7 +73,7 @@ func (tx *UserTx) FilingSet(ctx context.Context) (filingeval.Set, map[ulid.ULID]
 	if err := rows.Err(); err != nil {
 		return fail(err)
 	}
-	return filingeval.NewSet(raw), names, nil
+	return raw, names, nil
 }
 
 // CleanAttachmentTypes returns the content types of the attachments of messages, without

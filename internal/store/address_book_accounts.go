@@ -59,6 +59,9 @@ type AddressBookAccount struct {
 	State          string
 	StateDetail    string
 	CheckedAt      *time.Time
+	// MailAccountID is the mail account whose sign-in this one uses (ADR-081). Nil for
+	// one with a password.
+	MailAccountID *ulid.ULID
 }
 
 // AddressBook is one collection there.
@@ -90,7 +93,7 @@ type FoundAddressBook struct {
 func (tx *UserTx) ListAddressBookAccounts(ctx context.Context) ([]AddressBookAccount, error) {
 	rows, err := tx.tx.Query(ctx, `
 		SELECT id, name, server_url, username, credentials_ct, credentials_dek, home_url,
-		       allowed_hosts, state, state_detail, checked_at
+		       allowed_hosts, state, state_detail, checked_at, mail_account_id
 		  FROM app.address_book_accounts WHERE user_id = $1 ORDER BY lower(name), id`, tx.userID.String())
 	if err != nil {
 		return nil, fmt.Errorf("store: list address book accounts: %w", err)
@@ -99,12 +102,20 @@ func (tx *UserTx) ListAddressBookAccounts(ctx context.Context) ([]AddressBookAcc
 		var (
 			a       AddressBookAccount
 			id, dek string
+			mail    *string
 		)
 		if err := row.Scan(&id, &a.Name, &a.ServerURL, &a.Username, &a.CredentialsCT, &dek, &a.HomeURL,
-			&a.AllowedHosts, &a.State, &a.StateDetail, &a.CheckedAt); err != nil {
+			&a.AllowedHosts, &a.State, &a.StateDetail, &a.CheckedAt, &mail); err != nil {
 			return a, err
 		}
 		var err error
+		if mail != nil {
+			m, err := ulid.Parse(*mail)
+			if err != nil {
+				return a, err
+			}
+			a.MailAccountID = &m
+		}
 		if a.ID, err = ulid.Parse(id); err != nil {
 			return a, err
 		}
@@ -180,7 +191,7 @@ func (tx *UserTx) CreateAddressBookAccount(ctx context.Context, a AddressBookAcc
 	}
 	names := map[string]bool{}
 	for _, h := range have {
-		if h.HomeURL == a.HomeURL && h.Username == a.Username {
+		if h.Username == a.Username && (h.HomeURL == a.HomeURL || a.MailAccountID != nil && h.ServerURL == a.ServerURL) {
 			return &AddressBookAccountExistsError{ID: h.ID}
 		}
 		names[h.Name] = true
@@ -198,10 +209,10 @@ func (tx *UserTx) CreateAddressBookAccount(ctx context.Context, a AddressBookAcc
 		if _, err := sp.Exec(ctx, `
 			INSERT INTO app.address_book_accounts
 			  (id, user_id, name, server_url, username, credentials_ct, credentials_dek, home_url,
-			   allowed_hosts, state, checked_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now())`,
+			   allowed_hosts, state, checked_at, mail_account_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now(), $11)`,
 			a.ID.String(), tx.userID.String(), a.Name, a.ServerURL, a.Username, a.CredentialsCT,
-			a.CredentialsDEK.String(), a.HomeURL, nonNilStrings(a.AllowedHosts), AddressBookAccountOK); err != nil {
+			a.CredentialsDEK.String(), a.HomeURL, nonNilStrings(a.AllowedHosts), AddressBookAccountOK, ulidPtrString(a.MailAccountID)); err != nil {
 			return err
 		}
 		if _, err := tx.AppendChange(ctx, ObjectAddressBookAccount, a.ID, OpCreated); err != nil {
@@ -209,6 +220,40 @@ func (tx *UserTx) CreateAddressBookAccount(ctx context.Context, a AddressBookAcc
 		}
 		return tx.saveFoundAddressBooks(ctx, sp, a.ID, books)
 	})
+}
+
+// ResumeAddressBooksOf lets the address book accounts that sign in with a mail account go
+// on: the person has just signed in to it again.
+func (tx *UserTx) ResumeAddressBooksOf(ctx context.Context, mailAccount ulid.ULID) error {
+	all, err := tx.ListAddressBookAccounts(ctx)
+	if err != nil {
+		return err
+	}
+	for _, a := range all {
+		if a.MailAccountID != nil && *a.MailAccountID == mailAccount && a.State != AddressBookAccountOK {
+			if err := tx.SetAddressBookAccountState(ctx, a.ID, a.CredentialsCT, AddressBookAccountOK, ""); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// releaseAddressBooksOf takes a mail account that is about to be deleted out of the address
+// book accounts that sign in with it. The foreign key would do it without a change row.
+func (tx *UserTx) releaseAddressBooksOf(ctx context.Context, mailAccount ulid.ULID) error {
+	rows, err := tx.tx.Query(ctx, `
+		UPDATE app.address_book_accounts SET mail_account_id = NULL, state = $3, state_detail = ''
+		 WHERE user_id = $1 AND mail_account_id = $2 RETURNING id`,
+		tx.userID.String(), mailAccount.String(), AddressBookAccountNeedsPassword)
+	if err != nil {
+		return fmt.Errorf("store: release address books of a mail account: %w", err)
+	}
+	ids, err := collectULIDs(rows)
+	if err != nil {
+		return fmt.Errorf("store: release address books of a mail account: %w", err)
+	}
+	return tx.AppendChanges(ctx, ObjectAddressBookAccount, ids, OpUpdated)
 }
 
 // RenameAddressBookAccount reports false when the user has no such account.
@@ -235,10 +280,10 @@ func (tx *UserTx) ReconnectAddressBookAccount(ctx context.Context, a AddressBook
 		tag, err := sp.Exec(ctx, `
 			UPDATE app.address_book_accounts
 			   SET credentials_ct = $3, credentials_dek = $4, home_url = $5, allowed_hosts = $6,
-			       state = $7, state_detail = '', checked_at = now()
+			       state = $7, state_detail = '', checked_at = now(), mail_account_id = $8
 			 WHERE user_id = $1 AND id = $2`,
 			tx.userID.String(), a.ID.String(), a.CredentialsCT, a.CredentialsDEK.String(), a.HomeURL,
-			nonNilStrings(a.AllowedHosts), AddressBookAccountOK)
+			nonNilStrings(a.AllowedHosts), AddressBookAccountOK, ulidPtrString(a.MailAccountID))
 		if err != nil || tag.RowsAffected() == 0 {
 			return err
 		}

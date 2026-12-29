@@ -1060,6 +1060,10 @@ type queryResult struct {
 	// `about:` found only by meaning, so that a client can say why they are there:
 	// they need not have a word of the search in them.
 	FoundByMeaning []string `json:"foundByMeaning,omitempty"`
+
+	// ComparedByMeaning is how many messages an `about:` or a `like:` compared, so
+	// that a client can say what the closest ones were picked from.
+	ComparedByMeaning int `json:"comparedByMeaning,omitempty"`
 }
 
 type emailQueryArgs struct {
@@ -1378,6 +1382,9 @@ func (a *API) emailQueryWith(ctx context.Context, svc *search.Service, userID ul
 		IDs:                 ulidStrings(ids),
 		Limit:               serverLimit,
 		SearchBehind:        found.asked && found.indexedTo < state,
+	}
+	if found.about != nil {
+		res.ComparedByMeaning = found.about.byMean.Of()
 	}
 	if filled {
 		res.SearchCapped = search.MaxByMeaning

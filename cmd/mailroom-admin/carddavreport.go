@@ -86,6 +86,13 @@ func runCarddavReport(ctx context.Context, args []string) error {
 		users = []ulid.ULID{u}
 	}
 	conn := &addressbook.Connector{Keys: d.keys, Transport: carddav.NewTransport(d.cfg.PrivateAddressBookHosts)}
+	if d.cfg.GoogleContacts {
+		tokens, err := adminOAuthTokens(d)
+		if err != nil {
+			return err
+		}
+		conn.GoogleTokens = tokens.TokenSource
+	}
 	return carddavReport(ctx, os.Stdout, d.store, users, func(ctx context.Context, user ulid.ULID, a store.AddressBookAccount) (addressbook.Book, error) {
 		return conn.Open(ctx, user, a)
 	})
@@ -119,7 +126,13 @@ func carddavReport(ctx context.Context, w io.Writer, st *store.Store, users []ul
 		for _, a := range accounts {
 			server, err := open(ctx, user, a)
 			if err != nil {
-				return fmt.Errorf("carddav-report: open an account of user %s: %w", user, err)
+				if a.ServerURL != carddav.GoogleServer {
+					return fmt.Errorf("carddav-report: open an account of user %s: %w", user, err)
+				}
+				p("  Google contacts: not read: %v\n", err)
+				total++
+				failed++
+				continue
 			}
 			for _, b := range books {
 				if b.AccountID != a.ID {
