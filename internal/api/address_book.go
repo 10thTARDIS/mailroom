@@ -18,6 +18,7 @@ import (
 
 	"mailroom/internal/addressbook"
 	"mailroom/internal/carddav"
+	"mailroom/internal/oauthmail"
 	"mailroom/internal/store"
 )
 
@@ -33,6 +34,10 @@ import (
 // (internal/addressbook).
 type AddressBookConnector interface {
 	Discover(ctx context.Context, server, username, password string, allowedHosts []string) (carddav.Discovery, error)
+	// GoogleEnabled and DiscoverGoogle are for accounts that sign in with a Google mail
+	// account (ADR-081).
+	GoogleEnabled() bool
+	DiscoverGoogle(ctx context.Context, userID, mailAccountID ulid.ULID) (carddav.Discovery, error)
 	SealPassword(ctx context.Context, userID, accountID ulid.ULID, password string) (ct []byte, scheme ulid.ULID, err error)
 	OpenPassword(ctx context.Context, userID, accountID ulid.ULID, ct []byte) (string, error)
 	Preview(ctx context.Context, st *store.Store, userID ulid.ULID, a store.AddressBookAccount, book store.AddressBook) (addressbook.Report, error)
@@ -77,8 +82,12 @@ func addressBookAccountObject(a store.AddressBookAccount) map[string]any {
 	return map[string]any{
 		"id": a.ID.String(), "name": a.Name, "serverUrl": a.ServerURL, "username": a.Username,
 		"allowedHosts": a.AllowedHosts, "state": state, "stateDetail": a.StateDetail,
-		"checkedAt": timeOrNull(a.CheckedAt),
+		"checkedAt": timeOrNull(a.CheckedAt), "mailAccountId": idOrNull(a.MailAccountID),
 	}
+}
+
+func (a *API) googleContacts() bool {
+	return a.oauth != nil && a.addressBooks != nil && a.addressBooks.GoogleEnabled()
 }
 
 func addressBookObject(b store.AddressBook) map[string]any {
@@ -174,6 +183,8 @@ type addressBookWrite struct {
 	Username     *string  `json:"username"`
 	Password     *string  `json:"password"`
 	AllowedHosts []string `json:"allowedHosts"`
+	// MailAccountID takes the place of the server, the user name and the password.
+	MailAccountID *string `json:"mailAccountId"`
 }
 
 // addressBookReady is one create or update after its sign-in, ready to store.
@@ -245,9 +256,22 @@ func hasControl(s string) bool { return strings.ContainsFunc(s, unicode.IsContro
 // prepareAddressBookCreate signs in and lists the address books. Nothing is
 // stored unless that worked, so a typing mistake leaves nothing behind.
 func (a *API) prepareAddressBookCreate(ctx context.Context, userID ulid.ULID, raw json.RawMessage) addressBookReady {
-	w, serr := decodeAddressBookWrite(raw, "name", "serverUrl", "username", "password", "allowedHosts")
+	w, serr := decodeAddressBookWrite(raw, "name", "serverUrl", "username", "password", "allowedHosts", "mailAccountId")
 	if serr != nil {
 		return addressBookReady{err: serr}
+	}
+	if w.MailAccountID != nil {
+		for p, given := range map[string]bool{"serverUrl": w.ServerURL != nil, "username": w.Username != nil,
+			"password": w.Password != nil, "allowedHosts": w.AllowedHosts != nil} {
+			if given {
+				return refuse(invalidProp(p, p+" does not go with mailAccountId"))
+			}
+		}
+		acct := store.AddressBookAccount{ID: store.NewULID(), ServerURL: carddav.GoogleServer}
+		if w.Name != nil {
+			acct.Name = *w.Name
+		}
+		return a.signInToGoogleContacts(ctx, userID, acct, *w.MailAccountID)
 	}
 	for p, missing := range map[string]bool{"serverUrl": w.ServerURL == nil, "username": w.Username == nil, "password": w.Password == nil} {
 		if missing {
@@ -257,6 +281,9 @@ func (a *API) prepareAddressBookCreate(ctx context.Context, userID ulid.ULID, ra
 	server, err := carddav.ParseServer(*w.ServerURL)
 	if err != nil {
 		return refuse(invalidProp("serverUrl", "that is not a server address: use a host name or an https:// address"))
+	}
+	if g, _ := url.Parse(carddav.GoogleServer); server.Hostname() == g.Hostname() {
+		return refuse(addressBookSignInError(ctx, carddav.ErrAuthMethod)) // Google takes no password there
 	}
 	acct := store.AddressBookAccount{ID: store.NewULID(), ServerURL: server.String(), Username: *w.Username, AllowedHosts: w.AllowedHosts}
 	if w.Name != nil {
@@ -268,7 +295,7 @@ func (a *API) prepareAddressBookCreate(ctx context.Context, userID ulid.ULID, ra
 // prepareAddressBookUpdate signs in again when the password or the agreed hosts
 // change; a new name alone needs no sign-in.
 func (a *API) prepareAddressBookUpdate(ctx context.Context, userID ulid.ULID, id string, raw json.RawMessage) addressBookReady {
-	w, serr := decodeAddressBookWrite(raw, "name", "password", "allowedHosts")
+	w, serr := decodeAddressBookWrite(raw, "name", "password", "allowedHosts", "mailAccountId")
 	if serr != nil {
 		return addressBookReady{err: serr}
 	}
@@ -288,6 +315,20 @@ func (a *API) prepareAddressBookUpdate(ctx context.Context, userID ulid.ULID, id
 	}
 	if !found {
 		return refuse(SetError{Type: setNotFound})
+	}
+	if google := acct.ServerURL == carddav.GoogleServer; google || w.MailAccountID != nil {
+		switch {
+		case !google:
+			return refuse(invalidProp("mailAccountId", "this account signs in with a password"))
+		case w.Password != nil:
+			return refuse(invalidProp("password", "this account signs in with a mail account"))
+		case w.AllowedHosts != nil:
+			return refuse(invalidProp("allowedHosts", "this account signs in with a mail account"))
+		case w.MailAccountID != nil:
+			r := a.signInToGoogleContacts(ctx, userID, acct, *w.MailAccountID)
+			r.name = w.Name
+			return r
+		}
 	}
 	if w.Password == nil && w.AllowedHosts == nil {
 		return addressBookReady{account: acct, name: w.Name}
@@ -332,12 +373,57 @@ func (a *API) signInToAddressBooks(ctx context.Context, userID ulid.ULID, acct s
 		slog.ErrorContext(ctx, "address book: password could not be sealed", "error", err)
 		return refuse(SetError{Type: errServerFail, Description: "the password could not be stored"})
 	}
+	return foundAddressBooks(acct, d)
+}
+
+func foundAddressBooks(acct store.AddressBookAccount, d carddav.Discovery) addressBookReady {
 	acct.HomeURL = d.Home
 	r := addressBookReady{account: acct, connected: true}
 	for _, b := range d.Books {
 		r.books = append(r.books, store.FoundAddressBook{Href: b.URL, Name: b.Name, ReadOnly: b.ReadOnly})
 	}
 	return r
+}
+
+// signInToGoogleContacts lists the contacts of one of the user's Google mail accounts
+// with the sign-in it has. A sign-in that does not cover the contacts is the reason
+// "permission": the client then asks for them with Account/oauthStart. An existing acct
+// stays with the Google account it was made for.
+func (a *API) signInToGoogleContacts(ctx context.Context, userID ulid.ULID, acct store.AddressBookAccount, mailAccount string) addressBookReady {
+	if !a.googleContacts() {
+		return refuse(SetError{Type: setNotImplemented, Description: "this server does not read Google contacts"})
+	}
+	id, err := ulid.Parse(mailAccount)
+	var grant store.OAuthGrant
+	if err == nil {
+		err = a.store.UserTx(ctx, userID, func(tx *store.UserTx) (err error) {
+			grant, err = tx.OAuthGrant(ctx, id)
+			return err
+		})
+		if err != nil && !errors.Is(err, store.ErrOAuthGrantNotFound) {
+			return refuse(SetError{Type: errServerFail, Description: "the account could not be read"})
+		}
+	}
+	if err != nil || grant.Provider != oauthmail.ProviderGoogle {
+		return refuse(invalidProp("mailAccountId", "that is not a connected Google account"))
+	}
+	if acct.Username != "" && !strings.EqualFold(acct.Username, grant.Address) {
+		return refuse(invalidProp("mailAccountId", "that is another Google account"))
+	}
+	if !oauthmail.GrantsGoogleContacts(grant) {
+		return refuse(addressBookSignInError(ctx, carddav.ErrNotAllowed))
+	}
+	d, err := a.addressBooks.DiscoverGoogle(ctx, userID, id)
+	if err != nil {
+		return refuse(addressBookSignInError(ctx, err))
+	}
+	acct.Username, acct.MailAccountID, acct.AllowedHosts = grant.Address, &id, nil
+	// The column is for a password, and there is none.
+	if acct.CredentialsCT, acct.CredentialsDEK, err = a.addressBooks.SealPassword(ctx, userID, acct.ID, ""); err != nil {
+		slog.ErrorContext(ctx, "address book: empty password could not be sealed", "error", err)
+		return refuse(SetError{Type: errServerFail, Description: "the account could not be stored"})
+	}
+	return foundAddressBooks(acct, d)
 }
 
 // addressBookSignInError turns a failed sign-in into a reason a client can act
@@ -352,6 +438,8 @@ func addressBookSignInError(ctx context.Context, err error) SetError {
 		e.Description = "the server sends you to another host, " + host.Host + "; agree to it to sign in there"
 	case errors.Is(err, carddav.ErrPassword):
 		e.Reason, e.Description = "password", "the server refused the user name or password"
+	case errors.Is(err, carddav.ErrNotAllowed):
+		e.Reason, e.Description = "permission", "Google does not let Mailroom read the contacts"
 	case errors.Is(err, carddav.ErrAuthMethod):
 		e.Reason, e.Description = "authMethod", "the server does not accept a password sign-in"
 	case errors.Is(err, carddav.ErrPrivateAddress):
@@ -389,7 +477,7 @@ func (a *API) addressBookAccountSet(ctx context.Context, userID ulid.ULID, rawAr
 		for cid := range args.Create {
 			r := creates[cid]
 			if r.err == nil {
-				serr, err := addressBookStoreError(tx.CreateAddressBookAccount(ctx, r.account, serverName(r.account.ServerURL), r.books))
+				serr, err := addressBookStoreError(tx.CreateAddressBookAccount(ctx, r.account, fallbackAddressBookName(r.account), r.books))
 				if err != nil {
 					return err
 				}
@@ -445,6 +533,13 @@ func (a *API) addressBookAccountSet(ctx context.Context, userID ulid.ULID, rawAr
 		}
 		return nil
 	})
+}
+
+func fallbackAddressBookName(a store.AddressBookAccount) string {
+	if a.MailAccountID != nil {
+		return a.Username
+	}
+	return serverName(a.ServerURL)
 }
 
 // serverName is what an account is called until the user names it.

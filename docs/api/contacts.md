@@ -1,7 +1,7 @@
 ---
 urn: urn:mailroom:contacts
 stability: stable
-revision: 2
+revision: 3
 ---
 # Contacts (`urn:mailroom:contacts`)
 
@@ -22,18 +22,18 @@ cannot be destroyed by a client.
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
 | 2 | 2.3.0 | `details` on Contact, readable and settable: phones, postal addresses, links, birthday and more. `detailsMoved` in the responses of `Contact/merge` and `Contact/separate`. `create` in `Contact/set`. Contacts with no address, `mergedNoAddress` on Contact, `isMerged` on ContactAddress, and `mergedContactIds` and `mergedContacts` in `Contact/separate`. `inGroup` and `hasPhoto` in the filter of `Contact/query`. `photo`, settable, and `photoIsLink` on Contact. The AddressBookAccount, AddressBook and ContactGroup objects and their methods. |
+| 3 | 2.6.0 | `googleContacts`, and `mailAccountId` on AddressBookAccount: Google contacts through a connected Gmail account. |
 
 ## Capability object
 
-No capability-specific properties.
-
 | Property | Type | Description |
 |---|---|---|
+| `googleContacts` | Boolean | Whether an address book can sign in with a connected Google mail account. Live instance configuration. Since revision 3. |
 | `revision` | UnsignedInt | This capability's revision. |
 | `stability` | String | `"stable"`. |
 
 ```json
-"urn:mailroom:contacts": { "revision": 2, "stability": "stable" }
+"urn:mailroom:contacts": { "googleContacts": false, "revision": 3, "stability": "stable" }
 ```
 
 ## Methods
@@ -576,11 +576,20 @@ them syncing.
 | `name` | String | no | What to call it, at most 200 characters. The server's name when left out. |
 | `allowedHosts` | String[] | no | Other hosts the person agreed to sign in to; see `host` below. |
 
+**Google contacts** (since revision 3, where `googleContacts` is `true`): send
+`mailAccountId`, the Id of one of the person's Google mail accounts, in place of
+`serverUrl`, `username`, `password` and `allowedHosts`. Mailroom uses that account's
+sign-in. The reason `permission` means that it does not cover the contacts yet: send
+the person to Google with `Account/oauthStart` and `contacts`, then repeat the call.
+All of Google's address books are read-only.
+
 **Update** takes `name`, `password` and `allowedHosts`. A new password or a new
 list of hosts signs in again and refreshes the address books; if the sign-in
 fails, nothing changes. A host that is not on the list yet needs `password` in
 the same update, unless the account's `state` is `needsHost` and `stateDetail`
-names that host. `serverUrl` and `username` can't be changed: connect again.
+names that host. `serverUrl` and `username` can't be changed: connect again. For
+Google contacts it takes `name` and `mailAccountId`, which signs in again with that
+mail account; it has to be the same Google account.
 
 **Destroy** removes the account, its password and its address books from
 Mailroom. Nothing is deleted on the server. The contacts stay, with what was
@@ -597,6 +606,7 @@ accounts); `notFound`; and `validationFailed` when the sign-in failed, with a
 | `reason` | Meaning |
 |---|---|
 | `password` | The server refused the user name or password. |
+| `permission` | Google does not let Mailroom read the contacts: the person has not allowed it, or the operator has not turned it on at Google. Since revision 3. |
 | `host` | The server sends the person to another host, named in `host`. Nothing was sent there. Ask the person, then repeat the call with that host in `allowedHosts`. |
 | `notFound` | No address books were found at that address. |
 | `privateAddress` | The server has a private network address. An administrator can allow its name in `MAILROOM_PRIVATE_ADDRESS_BOOK_HOSTS`. |
@@ -1007,6 +1017,7 @@ Since revision 2.
 | `state` | String | `new`, `ok`, `needsPassword`, `needsHost` or `error`. |
 | `stateDetail` | String | Why, for people. For `needsHost`, the host to agree to. |
 | `checkedAt` | UTCDate or null | When the last sign-in worked. |
+| `mailAccountId` | Id or null | The Google mail account whose sign-in it uses. `null` for one with a password, and once that mail account is deleted. Since revision 3. |
 
 ### AddressBook
 

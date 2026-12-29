@@ -109,7 +109,7 @@ import { ApiKeysBody, apiKeysFacts, useApiKeys } from "../settings/rows/ApiKeysR
 import { useApiKeysApi } from "../settings/apikeys/api";
 import { DevicesBody, devicesFacts, useDevices } from "../settings/rows/DevicesRow";
 import { useDevicesApi } from "../settings/devices/api";
-import { AddressBooksBody, addressBooksFacts, useAddressBooks } from "../settings/rows/AddressBooksRow";
+import { AddressBooksBody, addressBooksFacts, useAddressBooks, useGoogleContactsReturn } from "../settings/rows/AddressBooksRow";
 import { ActivityBody, NO_FILTERS, activityFacts, useActivity } from "../settings/rows/ActivityRow";
 import type { ActivityFilters } from "../settings/rows/ActivityRow";
 import { useActivityApi } from "../settings/activity/api";
@@ -464,6 +464,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
   const devices = useDevices(devicesApi, Boolean(accountId));
   const aiHelp = useAIHelp(client, Boolean(accountId));
   const addressBooks = useAddressBooks(client, Boolean(accountId));
+  useGoogleContactsReturn(client, Boolean(accountId), addressBooks.reload, pushToast);
   // Read only while its row is open: the list is a page of five tables' worth of
   // records, not a count the state line needs.
   const activity = useActivity(activityApi, Boolean(accountId) && section === "activity", activityFilters);
@@ -619,7 +620,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
           : []),
         t("addressBooks.searchWords"),
       ],
-      body: <AddressBooksBody reading={addressBooks.reading} reload={addressBooks.reload} api={client} notify={pushToast} />,
+      body: <AddressBooksBody reading={addressBooks.reading} reload={addressBooks.reload} api={client} notify={pushToast} mailAccounts={accounts.accounts.flatMap((a) => a.record ?? [])} />,
     }),
     identities: row({
       id: "identities",

@@ -236,7 +236,7 @@ func newConnectHarness(t *testing.T) *connectHarness {
 	g.AuthURL, g.TokenURL, g.RevokeURL = h.idp.srv.URL+"/auth", h.idp.srv.URL+"/token", h.idp.srv.URL+"/revoke"
 	ms, _ := Microsoft(Client{ID: "client-id", Secret: sentClientSec}, "common")
 	ms.AuthURL, ms.TokenURL = h.idp.srv.URL+"/authorize", h.idp.srv.URL+"/token"
-	reg, err := NewRegistry(g, ms)
+	reg, err := NewRegistry(WithGoogleContacts(g), ms)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -299,7 +299,7 @@ func (h *connectHarness) user() ulid.ULID {
 
 func (h *connectHarness) start(user ulid.ULID, provider string, reauth *ulid.ULID) string {
 	h.t.Helper()
-	res, err := h.conn.Start(h.ctx, user, provider, reauth)
+	res, err := h.conn.Start(h.ctx, user, provider, reauth, false)
 	if h.lc.err(err) != nil {
 		h.t.Fatalf("Start(%s): %v", provider, err)
 	}
@@ -737,13 +737,13 @@ func TestStartRefusals(t *testing.T) {
 	h := newConnectHarness(t)
 	a, b := h.user(), h.user()
 	acct := mustAccount(t, h.connect(a, ProviderGoogle, alice))
-	if _, err := h.conn.Start(h.ctx, a, "yahoo", nil); !errors.Is(err, ErrProviderNotEnabled) {
+	if _, err := h.conn.Start(h.ctx, a, "yahoo", nil, false); !errors.Is(err, ErrProviderNotEnabled) {
 		t.Errorf("unknown provider = %v", err)
 	}
-	if _, err := h.conn.Start(h.ctx, b, ProviderGoogle, &acct); !errors.Is(err, store.ErrAccountNotFound) {
+	if _, err := h.conn.Start(h.ctx, b, ProviderGoogle, &acct, false); !errors.Is(err, store.ErrAccountNotFound) {
 		t.Errorf("B re-authenticating A's account = %v, want ErrAccountNotFound", err)
 	}
-	if _, err := h.conn.Start(h.ctx, a, ProviderMicrosoft, &acct); !errors.Is(err, ErrWrongProvider) {
+	if _, err := h.conn.Start(h.ctx, a, ProviderMicrosoft, &acct, false); !errors.Is(err, ErrWrongProvider) {
 		t.Errorf("wrong provider = %v", err)
 	}
 	pw := store.NewULID()
@@ -752,7 +752,7 @@ func TestStartRefusals(t *testing.T) {
 		onboarding.CredentialsSchemeV1.String()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.conn.Start(h.ctx, a, ProviderGoogle, &pw); !errors.Is(err, ErrNotOAuthAccount) {
+	if _, err := h.conn.Start(h.ctx, a, ProviderGoogle, &pw, false); !errors.Is(err, ErrNotOAuthAccount) {
 		t.Errorf("password account = %v", err)
 	}
 	if n := h.count(`SELECT count(*) FROM app.oauth_flows WHERE user_id IN ($1, $2)`, a.String(), b.String()); n != 0 {
