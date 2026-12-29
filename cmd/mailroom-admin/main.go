@@ -275,6 +275,11 @@
 //	                   (#376: how much of the user's filing the sender already explains, by
 //	                   area, what is left over and why, with the measurement's own controls.
 //	                   Counts and your area names only; read-only.)
+//	app-client-check   [--allow-custom-scheme] [--allow-private] <document URL>
+//	                   (#288: checks what somebody who publishes a Mailroom app has to put
+//	                   on a website: the document as the server reads it, the page behind
+//	                   each redirect address, the files that tie it to the app. Prints the
+//	                   pin. Needs no database; writes nothing.)
 //	placement-measure  --user-id [--window-days N] [--split-days N] [--recent-days N]
 //	                   [--auth-scan-max N] [--no-headers]
 //	                   (mailroom#28/#169: what learned sorting COULD do, measured before it
@@ -549,6 +554,7 @@ var subcommands = map[string]func(context.Context, []string) error{
 	"placement-explain":            runPlacementExplain,
 	"placement-measure":            runPlacementMeasure,
 	"filing-report":                runFilingReport,
+	"app-client-check":             runAppClientCheck,
 	"plan-check":                   runPlanCheck,
 	"plaintext-report":             runPlaintextReport,
 	"nudge-report":                 runNudgeReport,

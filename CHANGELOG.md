@@ -10,6 +10,11 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### For people who publish their own build of the phone app
+
+- **A new guide, [Publish an app](docs/admin/app-publishing.md)**, lists what the app's website needs so that people can sign in safely, with files to copy.
+- **`mailroom-admin app-client-check`** looks at that website and says what is missing or unsafe. It also prints the line that allows the app on a server.
+
 ## [2.5.0-beta.2] — 2026-12-29
 
 **The second test version of 2.5 is about the two things that were weak in 2.4: search by meaning, and the answers of AI help.** Everything from the first test version is in it too.
