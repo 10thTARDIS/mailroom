@@ -5,7 +5,9 @@ package embed
 import (
 	"context"
 	"math"
+	"runtime"
 	"strings"
+	"sync"
 	"unicode"
 )
 
@@ -25,6 +27,8 @@ var _ WordComparer = (*Model)(nil)
 const (
 	maxAsked = 32    // words of a query that are compared; the rest is ignored
 	maxKnown = 20000 // words that are remembered from one text to the next
+	// maxComparers is how many goroutines compare at the same time for one query.
+	maxComparers = 4
 )
 
 // Words implements WordComparer. How much a word counts is the length of its vector:
@@ -51,40 +55,60 @@ func (m *Model) Words(ctx context.Context, query string, texts []string) ([]floa
 		return out, nil
 	}
 
-	known := map[string][]float32{} // how close a word is to each one asked for
-	best := make([]float32, len(asked))
-	for i, text := range texts {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		clear(best)
-		if len(known) > maxKnown {
-			clear(known)
-		}
-		for w := range wordsOf(text) {
-			row, ok := known[w]
-			if !ok {
-				if x, length := m.word(w); length > 0 {
-					row = make([]float32, len(asked))
-					for j, a := range asked {
-						for k, n := range x {
-							row[j] += float32(n * a[k])
-						}
-					}
-				}
-				known[strings.Clone(w)] = row
+	workers := max(1, min(maxComparers, runtime.GOMAXPROCS(0), len(texts)))
+	var wg sync.WaitGroup
+	for w := range workers {
+		wg.Go(func() {
+			c := comparison{m: m, asked: asked, weights: weights, total: total, known: map[string][]float32{}}
+			for i := w; i < len(texts) && ctx.Err() == nil; i += workers {
+				out[i] = c.covers(texts[i])
 			}
-			for j, n := range row {
-				best[j] = max(best[j], n)
-			}
-		}
-		var sum float64
-		for j, n := range best {
-			sum += float64(float64(n) * weights[j])
-		}
-		out[i] = float32(sum / total)
+		})
+	}
+	wg.Wait()
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	return out, nil
+}
+
+// comparison compares texts with the words of one query, one text at a time.
+type comparison struct {
+	m       *Model
+	asked   [][]float32
+	weights []float64
+	total   float64
+	known   map[string][]float32 // how close a word is to each one asked for
+}
+
+// covers says how well a text covers the words asked for.
+func (c *comparison) covers(text string) float32 {
+	if len(c.known) > maxKnown {
+		clear(c.known)
+	}
+	best := make([]float32, len(c.asked))
+	for w := range wordsOf(text) {
+		row, ok := c.known[w]
+		if !ok {
+			if x, length := c.m.word(w); length > 0 {
+				row = make([]float32, len(c.asked))
+				for j, a := range c.asked {
+					for k, n := range x {
+						row[j] += float32(n * a[k])
+					}
+				}
+			}
+			c.known[strings.Clone(w)] = row
+		}
+		for j, n := range row {
+			best[j] = max(best[j], n)
+		}
+	}
+	var sum float64
+	for j, n := range best {
+		sum += float64(float64(n) * c.weights[j])
+	}
+	return float32(sum / c.total)
 }
 
 // word is the vector of one word with length 1, and the length it had.

@@ -185,8 +185,8 @@ func (s *Service) RankByMeaning(ctx context.Context, userID ulid.ULID, text stri
 const (
 	// wordShare is what comparing word by word counts for beside the vectors.
 	wordShare = 0.5
-	// wordChars is how much of a message is compared that way.
-	wordChars = 8000
+	// wordChars is how much of a message is compared that way: as much as has vectors.
+	wordChars = pieceChars * maxPieces
 )
 
 // OrderByWords puts messages that are close in meaning in a better order, by comparing

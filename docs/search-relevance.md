@@ -60,7 +60,7 @@ Search by meaning alone, two such mailboxes:
 | Recall@10 | about | mixed |
 |---|---|---|
 | Mailroom 2.4 | 0.221 [0.146, 0.304] and 0.175 [0.113, 0.246] | 0.279 [0.212, 0.350] and 0.179 [0.113, 0.250] |
-| Now | 0.400 [0.313, 0.496] and 0.396 [0.300, 0.492] | 0.646 [0.554, 0.738] and 0.667 [0.588, 0.750] |
+| Now | 0.404 [0.317, 0.500] and 0.392 [0.296, 0.488] | 0.646 [0.554, 0.738] and 0.663 [0.583, 0.742] |
 
 `TestMeaningInEverydayMail` fails when the low end falls below 0.25 (about) or 0.45 (mixed). What is around the messages is invented too, and how much of it real mail has differs from one mailbox to the next. The numbers compare two versions of Mailroom. They don't predict what a person will see.
 

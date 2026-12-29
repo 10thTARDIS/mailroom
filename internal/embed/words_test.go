@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"os"
 	"strings"
 	"testing"
@@ -67,5 +68,44 @@ func TestWords(t *testing.T) {
 	cancel()
 	if _, err := m.Words(ctx, "plumber", []string{"plumber"}); !errors.Is(err, context.Canceled) {
 		t.Errorf("canceled: %v", err)
+	}
+}
+
+// A hundred long messages: in one case with the words people use, of which most come
+// back again and again, and in the other with only words that nobody uses.
+func BenchmarkWords(b *testing.B) {
+	m, err := Load(os.Getenv("MAILROOM_TEST_SEARCH_MODEL_DIR"))
+	if err != nil {
+		b.Skip(err)
+	}
+	r := rand.New(rand.NewPCG(1, 1)) //nolint:gosec // the same text each time
+	word := func() string {
+		w := make([]byte, 3+r.IntN(6))
+		for i := range w {
+			w[i] = byte('a' + r.IntN(26))
+		}
+		return string(w)
+	}
+	known := make([]string, 30000)
+	for i := range known {
+		known[i] = word()
+	}
+	zipf := rand.NewZipf(r, 1.1, 4, uint64(len(known)-1))
+	for name, next := range map[string]func() string{"usual": func() string { return known[zipf.Uint64()] }, "worst": word} {
+		texts := make([]string, 100)
+		for i := range texts {
+			var t strings.Builder
+			for t.Len() < 4000 {
+				t.WriteString(next() + " ")
+			}
+			texts[i] = t.String()
+		}
+		b.Run(name, func(b *testing.B) {
+			for b.Loop() {
+				if _, err := m.Words(b.Context(), "money I lent to family", texts); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
 	}
 }

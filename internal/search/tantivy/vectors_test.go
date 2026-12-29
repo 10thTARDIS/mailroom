@@ -139,13 +139,19 @@ func BenchmarkOrderByWords(b *testing.B) {
 	}
 	b.Cleanup(func() { _ = ix.Close() })
 	r := rand.New(rand.NewPCG(1, 1)) //nolint:gosec // the same text each time
-	for range 1000 {
+	known := make([]string, 30000)   // most mail uses the same words again and again
+	for i := range known {
+		w := make([]byte, 3+r.IntN(6))
+		for j := range w {
+			w[j] = byte('a' + r.IntN(26))
+		}
+		known[i] = string(w)
+	}
+	zipf := rand.NewZipf(r, 1.1, 4, uint64(len(known)-1))
+	for range 120 {
 		var text strings.Builder
 		for text.Len() < 16000 {
-			for range 3 + r.IntN(6) { // words nobody uses, so that few are seen twice
-				text.WriteByte(byte('a' + r.IntN(26)))
-			}
-			text.WriteByte(' ')
+			text.WriteString(known[zipf.Uint64()] + " ")
 		}
 		src.add(text.String())
 	}
