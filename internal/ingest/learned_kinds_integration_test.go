@@ -80,3 +80,34 @@ func TestLearnedSortingKeepsKindsApart(t *testing.T) {
 		t.Errorf("the card of a newsletter = %+v", v)
 	}
 }
+
+// A code that went by filings of no known kind, and whose label was then taken off
+// without filing it anywhere: the next code must not follow the same filings again.
+func TestLearnedSortingCorrectionOfABorrowedKind(t *testing.T) {
+	f := newFixture(t)
+	areas := f.lpAreas(t)
+	ingest := func(subject string) ulid.ULID {
+		t.Helper()
+		uid := lpUID.Add(1)
+		res, err := f.ing.Ingest(context.Background(), f.userID, f.dek, f.dekID,
+			rawFrom("paper@news.example", subject, fmt.Sprintf("b-%d-%s@example.com", uid, f.userID)), f.prov(f.mailboxA, uid, nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.MessageID
+	}
+	learned := func(id ulid.ULID) int { return f.lpLabelBy(t, id, areas["Forums"], store.LabelByLearned) }
+
+	f.lpRefile(t, ingest("Hello"), areas, "Forums")
+	code := ingest("Your sign-in code")
+	if learned(code) != 1 {
+		t.Fatal("fixture: a code goes by the filing of no known kind")
+	}
+	f.lpUpdate(t, code, store.EmailUpdate{RemoveLabelIDs: []ulid.ULID{areas["Forums"].LabelID}})
+	if learned(ingest("Your sign-in code")) != 0 {
+		t.Error("the next code was placed again after the correction")
+	}
+	if learned(ingest("Hello again")) != 0 {
+		t.Error("mail of no known kind goes by every correction, as before")
+	}
+}

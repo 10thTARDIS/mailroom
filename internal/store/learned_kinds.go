@@ -112,10 +112,15 @@ func (m learnedMemory) evidence(k placement.Key, s kind.Stream) (e placement.Evi
 	if s == kind.NoStream {
 		return m.all[k], false
 	}
-	for _, from := range []kind.Stream{s, kind.NoStream} {
-		if e := m.streams[from][k]; e.Total() > 0 {
-			return e, false
-		}
+	own := m.streams[s][k]
+	if own.Total() > 0 {
+		return own, false
+	}
+	if e := m.streams[kind.NoStream][k]; e.Total() > 0 {
+		// A correction of this kind of mail still blocks it: the user may have taken
+		// the label off without filing the message anywhere.
+		placementCorrection{Latest: own.LatestCorrection, LatestSingle: own.LatestSingleCorrection}.applyTo(&e)
+		return e, false
 	}
 	return placement.Evidence{}, m.all[k].Total() > 0
 }
