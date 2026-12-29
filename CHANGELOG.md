@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+## [2.5.0-beta.1] — 2026-12-29
+
+**Mailroom 2.5 puts your saved searches at the top of your Inbox, lets you archive from a notification, tells other programs about your mail, and searches without a connection.** This first test version is here so that people can try them. Notification buttons and webhooks are off until you turn them on.
+
 ### Saved searches in the Inbox
 
 - **See several searches at once, above your Inbox list.** When you save a search, check **Show above the Inbox list**. The **All** tab then starts with a box for it: its name, how many messages it finds and the three newest conversations. You can have five.
@@ -55,6 +59,11 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 - **A browser that is signed out while it turns on notifications gets none.** If both happened in the same moment, it could stay registered.
 - **An open search finds mail that has just arrived.** A new message could be missing from the results until some other mail came or changed. The page now looks again a few seconds later.
 - **For people who build apps with the client package:** it now refuses an answer that came through a redirect to another server, which some app runtimes follow although they are told not to. It also accepts `getRandomValues` where `randomUUID` is missing.
+
+### Upgrading
+
+- Five database migrations run by themselves when the server starts. They add to what is stored and change no mail. Going back to 2.4 afterwards means restoring a backup from before the upgrade.
+- No settings need to change.
 
 ## [2.4.0] — 2026-12-28
 
