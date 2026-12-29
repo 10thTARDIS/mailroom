@@ -5,6 +5,7 @@ package embed
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -53,6 +54,14 @@ func TestWords(t *testing.T) {
 	}
 	if a := words("!?", "plumber"); a[0] != 0 {
 		t.Errorf("a query without words: %v", a)
+	}
+	// Only the first words of a very long query count.
+	long := "plumber"
+	for i := range 2 * maxAsked {
+		long += fmt.Sprintf(" invoice%d", i)
+	}
+	if a, b := words(long, "plumber"), words(long+" garden", "plumber garden"); a[0] == 0 || a[0] != b[0] {
+		t.Errorf("a long query: %v, %v", a, b)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()

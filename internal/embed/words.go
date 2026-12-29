@@ -20,6 +20,13 @@ type WordComparer interface {
 
 var _ WordComparer = (*Model)(nil)
 
+// The work is the words of the query times the different words of the texts, and both
+// come from people, so both have a limit.
+const (
+	maxAsked = 32    // words of a query that are compared; the rest is ignored
+	maxKnown = 20000 // words that are remembered from one text to the next
+)
+
 // Words implements WordComparer. How much a word counts is the length of its vector:
 // the model gives common words short ones.
 func (m *Model) Words(ctx context.Context, query string, texts []string) ([]float32, error) {
@@ -30,6 +37,9 @@ func (m *Model) Words(ctx context.Context, query string, texts []string) ([]floa
 	for w := range wordsOf(query) {
 		if have[w] {
 			continue
+		}
+		if len(asked) == maxAsked {
+			break
 		}
 		have[w] = true
 		if x, length := m.word(w); length > 0 {
@@ -48,6 +58,9 @@ func (m *Model) Words(ctx context.Context, query string, texts []string) ([]floa
 			return nil, err
 		}
 		clear(best)
+		if len(known) > maxKnown {
+			clear(known)
+		}
 		for w := range wordsOf(text) {
 			row, ok := known[w]
 			if !ok {
