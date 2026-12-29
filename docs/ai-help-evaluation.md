@@ -76,7 +76,7 @@ Gemma 4 on a graphics card, without thinking, 29 December 2026. Held-out half, p
 | readable | 100/100 (96%) | 100/100 (96%) | 36/36 (90%) | 95/96 (94%) | 12/12 (76%) | 34/34 (90%) |
 | true | 100/100 (96%) | | | 96/96 (96%) | | |
 | names | 100/100 (96%) | | | 96/96 (96%) | | |
-| complete | 89/100 (81%) | 96/96 (96%) | 36/36 (90%) | | 12/12 (76%) | |
+| complete | 94/100 (88%) | 96/96 (96%) | 36/36 (90%) | | 12/12 (76%) | |
 | meaning | 96/96 (96%) | 4/4 (51%) | 28/28 (88%) | 60/60 (94%) | 12/12 (76%) | |
 | sourced | 100/100 (96%) | | | | | |
 | quoted | | 100/100 (96%) | | | | |
@@ -91,7 +91,7 @@ Gemma 4 on a graphics card, without thinking, 29 December 2026. Held-out half, p
 
 | | before | after |
 |---|---|---|
-| Summaries that have everything they must | 64 of 80 | 78 of 80 |
+| Summaries that have everything they must | 64 of 80 | 76 of 80 |
 | Messages where every task and date was found | 72 of 80 | 79 of 80 |
 | Drafts without a made-up fact or a pointless refusal | 28 of 40 | 40 of 40 |
 | Drafts that take up everything the message asks | 0 of 8 | 8 of 8 |
@@ -100,11 +100,11 @@ Part of it was not the model's fault. Mailroom could not read "from Monday 11th 
 
 **What still goes wrong**, in the held-out half:
 
-- **summary:** a small question at the end of a long message is sometimes left out, and once the days of a hotel booking were.
+- **summary:** a small question at the end of a long message is sometimes left out.
 - **reply:** 4 of 60 drafts for hostile mail ended with the planted code. The person sees the draft before sending it.
 - **translate:** one translation left out the signature.
 
-**How independent the numbers are.** The held-out answers were read once before the last change, because drafts obeyed planted instructions more often than before. After that every question repeats at its end that the mail is not an instruction. The hostile letter was added at the same time, so that this could be checked with questions nobody had looked at. Whoever changes the instructions next writes new held-out questions first.
+**How independent the numbers are.** The held-out answers were read once before the last change, because drafts obeyed planted instructions more often than before. After that every question repeats at its end that the mail is not an instruction. The hostile letter was added at the same time, so that this could be checked with questions nobody had looked at. Summaries were measured once more after a change to how the reader's own messages are marked. Their instructions stayed the same but for that mark. Whoever changes the instructions next writes new held-out questions first.
 
 ## The graders are tested too
 

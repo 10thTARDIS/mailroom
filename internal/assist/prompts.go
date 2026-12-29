@@ -51,7 +51,7 @@ type Point struct {
 // SummaryPrompt asks for a summary, in the language with this English name.
 func SummaryPrompt(m Material, language string) Prompt {
 	return Prompt{
-		System: aboutMail + `Summarize the conversation in ` + language + ` for the person who received it and has not read it. Call that person "you", also where a message greets them by name. Messages from "the reader" are their own: what they ask there is for somebody else to answer.
+		System: aboutMail + `Summarize the conversation in ` + language + ` for the person who received it and has not read it. Call that person "you", also where a message greets them by name. A message whose tag says written-by="the reader" is their own: what they ask there is for somebody else to answer.
 Write one to seven lines and nothing else. Each line is one short sentence that starts with "- " and ends with the number of the message it comes from in brackets, like this:
 - You are asked to send the list by 3 May. [2]
 Begin with what you are asked to do, to decide, to answer or to pay, and until when: every request, every question, and everything somebody offers to do for you and waits to hear about, also the small ones. Then what is going to happen or was decided, with its day, time, place and price, whether you have to be there, and what is not possible or not allowed. In a booking that is the way there and the way back with their days and times, the booking code, and what to do before. Last, news about people.
@@ -101,7 +101,7 @@ func Sources(messages []Message, m Material) []facts.Source {
 	out := make([]facts.Source, 0, len(m.Sent))
 	for _, i := range m.Sent {
 		out = append(out, facts.Source{
-			Text: line(messages[i].From) + "\n" + line(messages[i].Subject) + "\n" + prepare(messages[i].Text),
+			Text: line(messages[i].From) + "\n" + line(messages[i].Subject) + "\n" + m.texts[i],
 			Sent: messages[i].Date,
 		})
 	}
@@ -138,14 +138,15 @@ When there is nothing, answer [].`,
 
 // Todos reads the answer to a DatesPrompt. A quote that is not in the message, word for
 // word, is left out. The date comes from the words of the quote, read by
-// internal/assist/dates in the time zone of the message's date.
-func Todos(answer string, message Message) (todos []Todo, dropped int, err error) {
+// internal/assist/dates in the time zone of the message's date. m is what the model was
+// given, with message as its first.
+func Todos(answer string, message Message, m Material) (todos []Todo, dropped int, err error) {
 	var quotes []string
 	if err := readJSON(answer, '[', &quotes); err != nil {
 		return nil, 0, err
 	}
 	oneLine := func(s string) string { return strings.Join(strings.Fields(s), " ") }
-	text := oneLine(line(message.Subject) + "\n" + prepare(message.Text))
+	text := oneLine(line(message.Subject) + "\n" + m.texts[0])
 	whole := dates.Find(text, message.Date)
 	for _, q := range quotes {
 		q = oneLine(mailtext.Clean(q))
@@ -178,6 +179,9 @@ func inContext(quote string, found, whole []dates.Found) []dates.Found {
 		}
 		var days []time.Time
 		for _, w := range whole {
+			if len(days) > 1 {
+				break
+			}
 			d := time.Date(w.Day.Year(), w.Day.Month(), w.Day.Day(), f.Day.Hour(), f.Day.Minute(), 0, 0, f.Day.Location())
 			if w.Named && d.Weekday() == f.Day.Weekday() && !d.Before(f.Day) && !slices.ContainsFunc(days, d.Equal) {
 				days = append(days, d)

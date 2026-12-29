@@ -180,7 +180,7 @@ func grade(c Case, prompt assist.Prompt, material assist.Material, a assist.Answ
 		m.wanted(shown)
 
 	case assist.FeatureDates:
-		todos, dropped, err := assist.Todos(a.Text, messages[0])
+		todos, dropped, err := assist.Todos(a.Text, messages[0], material)
 		m.set(Readable, err == nil, "%v", err)
 		if err == nil {
 			m.set(Quoted, dropped == 0, "%d quotes are not in the message", dropped)

@@ -11,6 +11,7 @@ package dates
 import (
 	"regexp"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -329,6 +330,9 @@ func init() {
 func Find(text string, sent time.Time) []Found {
 	midnight := time.Date(sent.Year(), sent.Month(), sent.Day(), 0, 0, 0, 0, sent.Location())
 	var out []Found
+	// Which bytes are part of a date, and where a first day ends. Looking through all that
+	// was found for each date would take minutes for a long list of dates.
+	taken, first := make([]bool, len(text)), map[int]bool{}
 	for _, p := range patterns {
 		for at := 0; at <= len(text); {
 			m := p.re.FindStringSubmatchIndex(text[at:])
@@ -349,12 +353,16 @@ func Find(text string, sent time.Time) []Found {
 				g = append(g, text[at+m[i]:at+m[i+1]])
 			}
 			// An earlier pattern says more about the same words.
-			taken := slices.ContainsFunc(out, func(f Found) bool { return start < f.End && f.Start < end })
+			free := !slices.Contains(taken[start:end], true)
 			// 13 in "11-13 May" is not the end of a number.
-			last := p.span > 0 || slices.ContainsFunc(out, func(f Found) bool { return f.First && f.End == start-1 })
-			if f, ok := p.read(g, midnight); ok && !taken && (last || !partOfNumber(text, start)) {
+			last := p.span > 0 || first[start-1]
+			if f, ok := p.read(g, midnight); ok && free && (last || !partOfNumber(text, start)) {
 				f.Start, f.End = start, end
 				out = append(out, f)
+				for i := start; i < end; i++ {
+					taken[i] = true
+				}
+				first[end] = first[end] || f.First
 			}
 			at = end
 		}
@@ -419,7 +427,10 @@ const near = 12
 func withTimes(text string, found []Found) []Found {
 	for _, c := range Clocks(text) {
 		best, gap := -1, near+1
-		for i, f := range found {
+		// Dates stand in order, so only the last before the time and the next can be nearest.
+		next := sort.Search(len(found), func(i int) bool { return found[i].Start >= c.End })
+		for i := max(0, next-2); i < min(len(found), next+1); i++ {
+			f := found[i]
 			g := c.Start - f.End
 			if g < 0 {
 				g = f.Start - c.End
@@ -464,8 +475,12 @@ func Clocks(text string) []Clock {
 		}
 		out = append(out, Clock{m[2], m[3], h, minute})
 	}
+	twelve := out // in order, as clock24 finds its own
 	for _, m := range clock24.FindAllStringSubmatchIndex(text, -1) {
-		if slices.ContainsFunc(out, func(c Clock) bool { return m[2] < c.End && c.Start < m[3] }) {
+		for len(twelve) > 0 && twelve[0].End <= m[2] {
+			twelve = twelve[1:]
+		}
+		if len(twelve) > 0 && twelve[0].Start < m[3] {
 			continue
 		}
 		h, minute := atoi(text[m[4]:m[5]]), max(group(text, m, 3), group(text, m, 4), group(text, m, 5))
