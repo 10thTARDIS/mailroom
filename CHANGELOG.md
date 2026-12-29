@@ -10,6 +10,12 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### Search by contact group
+
+- **Find the mail of everyone in a group:** type `from:group:Family` or `to:group:Family` in the search box. Mailroom suggests your groups as you type, and **See their mail** on a group's page does it for you.
+- **A saved search by group follows the group.** Add someone to "Family", and their mail is in it, old and new.
+- **If the group was renamed or deleted, the search says so.** It never just comes back empty.
+
 ### Google contacts
 
 - **Add your Google contacts to Mailroom.** If you connected Gmail with **Connect Gmail**, choose **Add the contacts of…** under **Address books** in Settings. Google asks you to allow it, then you see what would be imported before anything is. There is no password to enter.

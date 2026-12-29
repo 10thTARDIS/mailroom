@@ -26,7 +26,8 @@ Type an operator, a colon and a value, with no space after the colon.
 | Operator | Finds | Example |
 |---|---|---|
 | `from:` | Mail from an address, or from anyone at a domain | `from:alice@example.com`, `from:shop.example` |
-| `to:` | Mail sent to an address (To or Cc) | `to:bob@example.com` |
+| `from:group:` | Mail from anyone in a [contact group](contacts-and-calendar.md#contact-groups), by the group's name | `from:group:Family`, `from:group:"Book club"` |
+| `to:` | Mail sent to an address (To or Cc), or with `group:` to anyone in a contact group | `to:bob@example.com`, `to:group:Family` |
 | `cc:` | The same as `to:` | `cc:bob@example.com` |
 | `alias:` | Mail delivered to one of your addresses | `alias:me@example.com` |
 | `subject:` | Words in the subject only | `subject:invoice` |
@@ -47,6 +48,8 @@ Type an operator, a colon and a value, with no space after the colon.
 | `newer_than:` / `older_than:` | Relative age, in `d`ays, `w`eeks, `m`onths or `y`ears | `newer_than:7d` |
 
 Put `-` in front of any operator to exclude it: `-is:read`, `-label:Noise`.
+
+A search by group uses the group as it is now. When you add someone to "Family", a saved search for `from:group:Family` finds their mail too, old and new. If you rename or delete the group, the search tells you that the group is gone, and you can change the name in it. A group can have up to 1,000 addresses in a search.
 
 An unknown value, such as `is:bananas`, finds nothing rather than being ignored. A colon that is not an operator (a web address, say) is searched as ordinary text.
 

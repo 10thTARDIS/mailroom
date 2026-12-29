@@ -301,6 +301,20 @@ func parseToken(t token, opts ParseOptions, last bool, now time.Time) (Node, err
 	}
 
 	switch t.field {
+	case "from", "to", "cc", "recipient":
+		if name, ok := groupValue(t.value); ok {
+			if name == "" { // mid-keystroke: nothing, as an empty label: does
+				return None{}, nil
+			}
+			field := FieldTo
+			if t.field == "from" {
+				field = FieldFrom
+			}
+			return GroupTerm{Field: field, Name: name}, nil
+		}
+	}
+
+	switch t.field {
 	case "from":
 		return addressNode("from", FieldFrom, FieldFromDomain, t.value)
 	case "to", "cc", "recipient":
@@ -378,6 +392,18 @@ func parseToken(t token, opts ParseOptions, last bool, now time.Time) (Node, err
 	// Not an operator we know (or an unparseable date): fall back to free text
 	// over the whole original word, so a pasted URL or Message-ID still searches.
 	return TermNode(FieldAny, t.raw, MatchToken), nil
+}
+
+// groupPrefix makes the value of from:, to:, cc: and recipient: the name of a contact
+// group: from:group:Family. No address begins with it.
+const groupPrefix = "group:"
+
+func groupValue(v string) (name string, ok bool) {
+	v = strings.TrimSpace(v)
+	if len(v) < len(groupPrefix) || !strings.EqualFold(v[:len(groupPrefix)], groupPrefix) {
+		return "", false
+	}
+	return strings.TrimSpace(v[len(groupPrefix):]), true
 }
 
 // textFieldTerm builds a subject:/body: term, honoring quoting (phrase) and a

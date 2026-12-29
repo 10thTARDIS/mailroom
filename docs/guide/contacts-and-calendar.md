@@ -30,6 +30,7 @@ A group is a list of people with a name, such as "Family". Choose one under **Gr
 - **Make one** with **New group…**.
 - **Put people in it.** Choose **Choose contacts…** under the list, check the people, then **Add to group…**. On a contact's page, **Add to group…** does the same for that person. **Remove from …** takes people out.
 - **Write to a group.** Type its name in **To**, **Cc** or **Bcc** and choose it. Everyone in it is added at once, so you can see who gets the message and remove anyone. Mailroom names those it left out because they have no email address.
+- **Find their mail.** **See their mail** above the list shows the mail from and to everyone in the group. In the search box, type `from:group:Family`. You can save that search, and it follows the group.
 - **Rename…** and **Delete group…** are above the list. Deleting a group asks first. The people in it stay in your contacts.
 
 **Groups and your address book.** Groups in a connected address book appear in Mailroom, and a group with the same name in two address books is one group here. What you change goes to the address book within about a minute, and deleting the group deletes it there too. A group you make in Mailroom stays in Mailroom until you choose **Add to address book…** above its list. People who have no card in that address book stay in the group in Mailroom only, and the group says how many they are.

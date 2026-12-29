@@ -48,6 +48,7 @@ describe("a search of the mail on this device", () => {
     ["invoice -area:Work", ["area:"]],
     ["(account:home OR attachment:budget)", ["account:", "attachment:"]],
     ["is:vip has:muted", ["is:vip", "has:muted"]],
+    ['from:group:Family -to:"group:Book club"', ["from:group:", "to:group:"]],
   ])("names what only the server can answer: %s", (q, cannot) => {
     expect(find(q)).toEqual({ cannot, ids: null });
   });

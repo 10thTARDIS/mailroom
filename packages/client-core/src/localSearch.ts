@@ -19,7 +19,7 @@
 
 import { KEYWORD_JUNK } from "./jmap/types";
 import type { Email, EmailAddress, EmailBodyPart, EmailFilter, Id, Label, Mailbox } from "./jmap/types";
-import { ABOUT, isOperatorName } from "./searchQuery";
+import { ABOUT, groupValue, isOperatorName } from "./searchQuery";
 
 /** What a search of this device needs to know besides the messages. */
 export interface LocalSearchContext {
@@ -316,6 +316,13 @@ class Reader {
     return NOTHING;
   }
 
+  /** `from:` and `to:`. This device keeps no contact groups. */
+  private addressOrGroup(w: Word, v: string, of: (m: Held) => readonly EmailAddress[]): Test {
+    const group = groupValue(v);
+    if (group === null) return address(v, of);
+    return group === "" ? NOTHING : this.refuse(`${w.field}:group:`);
+  }
+
   private flag(atom: string): Test {
     if (this.not === 0) this.named.add(atom);
     return (m) => m.flag(atom);
@@ -327,11 +334,11 @@ class Reader {
       case "":
         return this.freeText(w, last);
       case "from":
-        return address(v, (m) => m.email.from ?? []);
+        return this.addressOrGroup(w, v, (m) => m.email.from ?? []);
       case "to":
       case "cc":
       case "recipient":
-        return address(v, (m) => m.to());
+        return this.addressOrGroup(w, v, (m) => m.to());
       case "alias":
       case "deliveredto":
         return address(v, (m) => (m.email.deliveredTo ? [{ name: null, email: m.email.deliveredTo }] : []));

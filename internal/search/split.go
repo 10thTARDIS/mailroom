@@ -2,6 +2,8 @@
 
 package search
 
+import "slices"
+
 // COMPOSING STORE-SIDE PREDICATES WITH THE INDEX (#722 area:, #723 is:snoozed /
 // is:muted / is:pinned / is:important).
 //
@@ -55,6 +57,21 @@ func ContainsStore(n Node) bool {
 		}
 	case Not:
 		return ContainsStore(v.Node)
+	}
+	return false
+}
+
+// NamesGroup reports whether the tree asks for a contact group.
+func NamesGroup(n Node) bool {
+	switch v := n.(type) {
+	case GroupTerm:
+		return true
+	case And:
+		return slices.ContainsFunc(v.Nodes, NamesGroup)
+	case Or:
+		return slices.ContainsFunc(v.Nodes, NamesGroup)
+	case Not:
+		return NamesGroup(v.Node)
 	}
 	return false
 }

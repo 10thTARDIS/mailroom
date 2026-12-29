@@ -70,6 +70,9 @@ const setAccountCannotSend = "accountCannotSend"
 type MethodError struct {
 	Type        string `json:"type"`
 	Description string `json:"description,omitempty"`
+	// UnknownGroup is the contact group a search names and the user does not have
+	// (invalidArguments, #523), for a client to say so in the user's language.
+	UnknownGroup string `json:"unknownGroup,omitempty"`
 }
 
 func (e *MethodError) json() json.RawMessage {

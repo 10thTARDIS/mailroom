@@ -76,6 +76,7 @@ let books: AddressBook[] | null;
 let sentTo: [Id, Id, string[]][];
 let refuse: Id[];
 let groups: ContactGroup[] | null;
+let searchesGroups: boolean;
 let groupCalls: unknown[][];
 let groupError: string | null;
 let gate: Promise<void> | undefined;
@@ -104,6 +105,7 @@ function fakeApi(): ContactsApi {
       await gate;
       return refuse.includes(contact) ? "stateMismatch" : null;
     },
+    searchesGroups: () => searchesGroups,
     contactGroups: async () => groups,
     createContactGroup: async (...args) => {
       groupCalls.push(["create", ...args]);
@@ -195,6 +197,7 @@ beforeEach(() => {
   sentTo = [];
   refuse = [];
   groups = null;
+  searchesGroups = true;
   groupCalls = [];
   groupError = null;
   gate = undefined;
@@ -336,6 +339,18 @@ describe("the Contacts list (#816)", () => {
       await click(byText("button", "Make group"));
       expect(groupCalls).toEqual([["create", "Family"], ["create", "Family"]]);
       expect(window.location.hash).toBe("#/contacts?group=new");
+    });
+
+    it("lead to the mail of the people in them", async () => {
+      const link = (): HTMLAnchorElement | undefined => maybe("a", "See their mail") as HTMLAnchorElement | undefined;
+      groups = [group({ name: "Book club" }), group({ id: "H", name: "Empty", memberIds: {} })];
+      await show({ page: "contacts", group: "G" });
+      expect(decodeURIComponent(link()?.getAttribute("href") ?? "")).toContain('from:"group:Book club" OR to:"group:Book club"');
+      await show({ page: "contacts", group: "H" });
+      expect(link()).toBeUndefined();
+      searchesGroups = false; // an older server
+      await show({ page: "contacts", group: "G" });
+      expect(link()).toBeUndefined();
     });
 
     it("are renamed", async () => {

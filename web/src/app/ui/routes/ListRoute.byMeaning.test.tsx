@@ -74,6 +74,13 @@ describe("a list found by meaning", () => {
     expect(document.querySelector(".search-meaning-note")).not.toBeNull();
   });
 
+  it("says when the contact group of a search is gone, and not that nothing was found", async () => {
+    store.setList({ key: viewKey(view), ids: [], total: 0, limit: 50, loading: false, error: "jmap: invalidArguments", noGroup: "Family" });
+    await render();
+    expect(document.querySelector('.empty[role="alert"]')?.textContent).toBe("There is no contact group named “Family”. It may have been renamed or deleted.");
+    expect(document.querySelectorAll(".empty")).toHaveLength(1);
+  });
+
   it("offers the choice by what the server says", async () => {
     const names = (): string[] => [...document.querySelectorAll(".search-sort button")].map((b) => b.textContent ?? "");
     await render();

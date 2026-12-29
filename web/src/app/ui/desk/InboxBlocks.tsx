@@ -259,6 +259,8 @@ function Body({
   if (!block) return <p className="inbox-block-note is-loading">{t("inboxBlock.loading")}</p>;
   // Why it could not be run, never an empty block: "nothing found" would be a claim
   // about the mail.
+  if (block.noGroup)
+    return <p className="inbox-block-note" role="alert">{t("search.noGroup", { name: stripBidiControls(block.noGroup) })}</p>;
   if (block.error) return <p className="inbox-block-note" role="alert">{t("inboxBlock.error", { reason: block.error })}</p>;
   if (block.searchUnavailable) return <p className="inbox-block-note">{t("search.unavailable")}</p>;
   if (rows.length === 0) return <p className="inbox-block-note">{t("inboxBlock.empty")}</p>;
