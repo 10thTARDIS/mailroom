@@ -3670,14 +3670,18 @@ export const en = {
   "learnedSender.acting.domain": "Files new mail from this sender's domain to {area} (learned from {count} of your moves).",
   "learnedSender.acting.address.bulk":
     "Files newsletters and other bulk mail from this sender to {area} (learned from {count} of your moves).",
+  "learnedSender.acting.address.code":
+    "Files sign-in codes from this sender to {area} (learned from {count} of your moves).",
   "learnedSender.acting.address.event":
-    "Files notices from this sender, such as codes and receipts, to {area} (learned from {count} of your moves).",
+    "Files notices from this sender, such as receipts, to {area} (learned from {count} of your moves).",
   "learnedSender.acting.address.person":
     "Files personal mail from this sender to {area} (learned from {count} of your moves).",
   "learnedSender.acting.domain.bulk":
     "Files newsletters and other bulk mail from this sender's domain to {area} (learned from {count} of your moves).",
+  "learnedSender.acting.domain.code":
+    "Files sign-in codes from this sender's domain to {area} (learned from {count} of your moves).",
   "learnedSender.acting.domain.event":
-    "Files notices from this sender's domain, such as codes and receipts, to {area} (learned from {count} of your moves).",
+    "Files notices from this sender's domain, such as receipts, to {area} (learned from {count} of your moves).",
   "learnedSender.acting.domain.person":
     "Files personal mail from this sender's domain to {area} (learned from {count} of your moves).",
   "learnedSender.otherKind":

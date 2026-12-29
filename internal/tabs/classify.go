@@ -45,6 +45,7 @@ const (
 	RuleSocialPlatform       = "social_platform"
 	RuleAutoSubmitted        = "auto_submitted"
 	RuleAutoReplied          = "auto_replied"
+	RuleSignIn               = "sign_in"
 	RuleTransactionalSubject = "transactional_subject"
 	RuleESPTransactional     = "esp_transactional"
 	RuleESPMarketing         = "esp_marketing"
@@ -77,7 +78,7 @@ const (
 // It is not left to discipline. TestClassifierVersionTracksTheRuleList
 // fingerprints the rule list and fails when the fingerprint moves without this
 // constant moving with it, so the reminder is a red build rather than a comment.
-const ClassifierVersion = 1
+const ClassifierVersion = 2
 
 // Verdict is one message's tab decision, and how it was reached.
 //
@@ -130,8 +131,16 @@ type rule struct {
 // says why it sits where it does.
 var rules = []rule{
 	{
+		// #628. Before List-Id: a mailing service puts its headers on everything it
+		// sends, the codes of its own readers too, and a code in Forums is a code
+		// nobody finds in time.
+		name: RuleSignIn, tab: Updates,
+		why:  "A sign-in code or link.",
+		test: kind.SignIn,
+	},
+	{
 		// RFC 2919. The one tab decided by a protocol fact rather than a
-		// judgement, which is why it goes first: a message carrying List-Id is
+		// judgement, which is why it goes before the rest: a message carrying List-Id is
 		// list traffic whatever else is true of it.
 		//
 		// FORUMS IS List-Id AND NOTHING ELSE. Newsletter platforms that omit the

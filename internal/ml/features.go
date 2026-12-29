@@ -98,6 +98,10 @@ type MessageFacts struct {
 	// The VERDICT is projected onto the row by 00016 (#157), so both paths see
 	// it without re-implementing the parser in SQL.
 	AuthFail bool
+	// SignInCode is true for a recent sign-in code of a confirmed sender
+	// (store.SignInVerdict, #628). It is not a feature and no model learns it: it
+	// sets the least score ScoreMessage gives.
+	SignInCode bool
 }
 
 // featuresFromFacts is THE single hashing point (see the file header): it turns

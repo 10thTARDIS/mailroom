@@ -446,7 +446,7 @@ What learned sorting knows about each sender address: whether it would file the 
 | `list` | LearnedSender[] | One entry per distinct address, in request order. |
 | `notFound` | Id[] | Always empty. |
 
-An entry's `kind` is `bulk` (newsletters and advertising), `event` (codes, receipts and other notices) or `person`, and null when it is about all of the sender's mail. The reason `other_kind` means that the user filed mail from the sender, but none of this kind. Since revision 9.
+An entry's `kind` is `bulk` (newsletters and advertising), `code` (sign-in codes and links), `event` (receipts and other notices) or `person`, and null when it is about all of the sender's mail. The reason `other_kind` means that the user filed mail from the sender, but none of this kind. Since revision 9.
 
 **Errors:** `accountNotFound`, `invalidArguments`, `serverFail`.
 

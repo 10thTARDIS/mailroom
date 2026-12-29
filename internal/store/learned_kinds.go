@@ -21,6 +21,8 @@ import (
 //   - A message whose kind was filed goes by those filings.
 //   - One whose kind was never filed goes by the sender's filings of no known kind, and
 //     when there are none, learned sorting leaves it to the desk (placement.OtherKind).
+//   - A sign-in code goes by filings of codes only. Otherwise the desk puts it in
+//     Updates, whatever else the sender's mail taught (#628).
 //   - A message of no known kind goes by all of them, as it did before.
 //
 // The kind is read from the message's stored headers each time (kind.StreamOf), so a
@@ -28,7 +30,7 @@ import (
 
 // kindFactColumns are the columns of app.messages m that kind.Facts is made of, in the
 // order of kindFactScan.
-const kindFactColumns = `COALESCE(m.from_address::text, ''), COALESCE(m.subject, ''),
+const kindFactColumns = `COALESCE(m.from_address::text, ''), COALESCE(m.subject, ''), COALESCE(m.snippet, ''),
 		       COALESCE(m.list_id, ''), COALESCE(m.list_unsubscribe, ''),
 		       COALESCE(m.list_unsubscribe_post, ''), COALESCE(m.auto_submitted, ''),
 		       COALESCE(m.precedence, ''), COALESCE(m.feedback_id, ''),
@@ -37,13 +39,13 @@ const kindFactColumns = `COALESCE(m.from_address::text, ''), COALESCE(m.subject,
 		       (m.in_reply_to IS NOT NULL AND m.in_reply_to <> '')`
 
 func kindFactScan(f *kind.Facts) []any {
-	return []any{&f.FromAddress, &f.Subject, &f.ListID, &f.ListUnsubscribe, &f.ListUnsubscribePost,
+	return []any{&f.FromAddress, &f.Subject, &f.Preview, &f.ListID, &f.ListUnsubscribe, &f.ListUnsubscribePost,
 		&f.AutoSubmitted, &f.Precedence, &f.FeedbackID, &f.DKIMDomains, &f.ReturnPath, &f.RecipientCount, &f.IsReply}
 }
 
 func streamOfFacts(f kind.Facts) kind.Stream {
 	f.FromDomain = addressDomain(f.FromAddress)
-	return kind.StreamOf(kind.Classify(f).Kind)
+	return kind.StreamFor(f)
 }
 
 // messageStream is the stream of one stored message, and none when there is no such
@@ -77,7 +79,7 @@ type learnedMemory struct {
 type keyEvidence map[placement.Key]placement.Evidence
 
 // memoryStreams are the parts a sender's mail is kept in.
-var memoryStreams = []kind.Stream{kind.Bulk, kind.Event, kind.Person, kind.NoStream}
+var memoryStreams = []kind.Stream{kind.Code, kind.Bulk, kind.Event, kind.Person, kind.NoStream}
 
 func newLearnedMemory(filings []placementFiling, corrections []placementCorrection, own map[string]bool) learnedMemory {
 	part := func(in func(kind.Stream) bool) keyEvidence {
@@ -116,7 +118,7 @@ func (m learnedMemory) evidence(k placement.Key, s kind.Stream) (e placement.Evi
 	if own.Total() > 0 {
 		return own, false
 	}
-	if e := m.streams[kind.NoStream][k]; e.Total() > 0 {
+	if e := m.streams[kind.NoStream][k]; e.Total() > 0 && s != kind.Code {
 		// A correction of this kind of mail still blocks it: the user may have taken
 		// the label off without filing the message anywhere.
 		placementCorrection{Latest: own.LatestCorrection, LatestSingle: own.LatestSingleCorrection}.applyTo(&e)

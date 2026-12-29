@@ -37,6 +37,7 @@ export function learnedSenderSentence(s: LearnedSender, areaName: (id: string) =
     // What was filed teaches its own kind of mail only, so the sentence says which.
     switch (s.kind) {
       case "bulk":
+      case "code":
       case "event":
       case "person":
         return t(`learnedSender.acting.${by}.${s.kind}`, params);

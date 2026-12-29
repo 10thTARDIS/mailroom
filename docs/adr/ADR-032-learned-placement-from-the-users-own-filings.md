@@ -792,6 +792,31 @@ sender, only about one in a hundred was of a stream the user had never filed fro
 sender, and most of that was codes, receipts and the like. So mail that is sorted right
 today stays where it is. `filing-kind-report` gives the same counts for any mailbox.
 
+## Amendment: sign-in codes (2.6, #628)
+
+**Status:** Accepted, with the plan for 2.6.
+
+A sign-in code is wanted within minutes, and the sender's other mail says nothing about
+it. `kind.SignIn` recognizes codes, sign-in links and password resets from the subject
+and the start of the text.
+
+1. **A stream of their own.** Codes go by filings of codes only. Unlike the other
+   streams they never borrow filings of no known kind.
+2. **Updates by default.** The first tab rule is for them, before List-Id, because a
+   mailing service puts its headers on everything it sends. A category is a place, not a
+   recommendation, so this holds for any sender.
+3. **Important through a least score** in `ml.Scorer`, not through a feature: a trained
+   model can't lower it, and doesn't learn from it. The user's own placement of a
+   message still wins.
+4. **Not for a doubtful sender.** `store.SignInVerdict` asks for a confirmed sender
+   without a warning. Anybody can register a domain and sign mail for it, so a message
+   with only a link must also come from an address that wrote before. A first
+   "confirm your address" is therefore in Updates and not marked: a missed mark costs
+   little, and importance given to a phishing link could cost a lot.
+5. **The user can decline it:** the newest code of the address that they ranked decides.
+
+`signin-report` counts all of this for a mailbox, without changing anything.
+
 ## References
 
 - **#28**: the next increments of learned placement.

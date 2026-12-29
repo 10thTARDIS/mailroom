@@ -11,8 +11,10 @@ type Stream string
 const (
 	// Bulk goes to many people: newsletters, lists and advertising.
 	Bulk Stream = "bulk"
-	// Event is about something that happened for this person: a sign-in code, a
-	// receipt, a notice.
+	// Code is a sign-in code or link (SignIn).
+	Code Stream = "code"
+	// Event is about something that happened for this person: a receipt, a
+	// notice, an alert.
 	Event Stream = "event"
 	// Person was written by somebody.
 	Person Stream = "person"
@@ -32,4 +34,12 @@ func StreamOf(k Kind) Stream {
 		return Person
 	}
 	return NoStream
+}
+
+// StreamFor returns the stream of a message.
+func StreamFor(f Facts) Stream {
+	if SignIn(f) {
+		return Code
+	}
+	return StreamOf(Classify(f).Kind)
 }

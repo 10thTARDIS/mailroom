@@ -61,7 +61,7 @@ func TestLearnedSortingKeepsKindsApart(t *testing.T) {
 	first := code()
 	learned(first, "Promotions", "a code, when only a newsletter was filed", 0)
 	learned(plain(), "Promotions", "mail of no known kind goes by all filings", 1)
-	if v := view(first); v.Kind != string(kind.Event) || v.Address.Verdict != placement.OtherKind || v.Address.Acting || v.DecidedBy != "address" {
+	if v := view(first); v.Kind != string(kind.Code) || v.Address.Verdict != placement.OtherKind || v.Address.Acting || v.DecidedBy != "address" {
 		t.Errorf("the card of a code = %+v", v)
 	}
 
@@ -99,12 +99,12 @@ func TestLearnedSortingCorrectionOfABorrowedKind(t *testing.T) {
 	learned := func(id ulid.ULID) int { return f.lpLabelBy(t, id, areas["Forums"], store.LabelByLearned) }
 
 	f.lpRefile(t, ingest("Hello"), areas, "Forums")
-	code := ingest("Your sign-in code")
+	code := ingest("Your receipt from Example")
 	if learned(code) != 1 {
-		t.Fatal("fixture: a code goes by the filing of no known kind")
+		t.Fatal("fixture: a receipt goes by the filing of no known kind")
 	}
 	f.lpUpdate(t, code, store.EmailUpdate{RemoveLabelIDs: []ulid.ULID{areas["Forums"].LabelID}})
-	if learned(ingest("Your sign-in code")) != 0 {
+	if learned(ingest("Your receipt from Example")) != 0 {
 		t.Error("the next code was placed again after the correction")
 	}
 	if learned(ingest("Hello again")) != 0 {

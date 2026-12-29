@@ -39,7 +39,7 @@ describe("learnedSenderSentence", () => {
   it("says which kind of mail it is about", () => {
     const evidence = { areaId: "AU", filings: 4, verdict: "confident", acting: true, reason: null } as const;
     expect(learnedSenderSentence(sender({ decidedBy: "address", kind: "event", address: evidence }), name)).toBe(
-      "Files notices from this sender, such as codes and receipts, to Updates (learned from 4 of your moves).",
+      "Files notices from this sender, such as receipts, to Updates (learned from 4 of your moves).",
     );
     expect(learnedSenderSentence(sender({ decidedBy: "domain", kind: "bulk", domain: evidence }), name)).toBe(
       "Files newsletters and other bulk mail from this sender's domain to Updates (learned from 4 of your moves).",
