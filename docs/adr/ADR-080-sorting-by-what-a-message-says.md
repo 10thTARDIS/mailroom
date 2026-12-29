@@ -1,6 +1,6 @@
 # ADR-080: Sorting by what a message says
 
-- **Status:** Draft. Sections 1 to 3 are written before the numbers from a real mailbox are in. The verdict (section 4) waits for them and for the maintainer.
+- **Status:** Accepted for a trial, in the narrower form of section 4. Sections 1 to 3 were written before the numbers from a real mailbox were in.
 - **Issues:** #378 (section 1 and 2), #379 (the verdict), parents #22 and #32.
 - **Builds on:** ADR-023 (why content could not decide before), ADR-032 (learned placement and its gate), ADR-037 (decrypted mail is never stored), ADR-067 (vectors in the search index), ADR-068 (optional AI help).
 
@@ -53,4 +53,17 @@ If they don't hold, #32 is closed as not planned with the numbers' meaning in wo
 
 ## 4. Verdict
 
-Open.
+**Not for new senders, yes to a trial for senders of several kinds of mail.**
+
+For the first message of a new sender, the conditions of section 3 were not met. So a new sender's mail stays where the desk puts it. Other mailboxes can be asked with the same report.
+
+That report asked the wrong question for the people who want this, though. What bothers them is not a stranger's first message. It is one address that sends several kinds of mail, where sorting by sender gives up. Most of that is solved without reading for meaning, by learning each kind of mail apart (ADR-032, #627) and recognizing sign-in codes (#628). What is left is mail of one kind, from one sender, that goes to several areas. There the choice is small, the examples are close, and the reason is easy to check.
+
+So the trial is this:
+
+- **Only among areas the user filed this sender's mail into,** with at least two filings in each, and only where the kind of mail leaves more than one.
+- **The area whose mail is closest in meaning,** by the vectors of search by meaning (option A). The reason is the closest message: "like *Our office moves*, which you filed under Updates".
+- **It moves nothing.** `filing-meaning-report` works out what it would have done with each message as it came, from what was filed by then. It is a replay and not a log: the filings and the text are stored anyway, so a table of guesses would be a second copy of private data, with rules of its own for deletion. A report in a read-only transaction can't write a label by mistake either.
+- **Two things are counted.** Mail the user filed, where the right answer is known, next to what sorting does today. And mail the user left alone, where every other answer would have been a move that nobody asked for.
+
+The bar to act is unchanged: 20 answers and a lower bound of 0.80. Acting needs a decision of its own, with an amendment to ADR-032 (#382), and the numbers of more than one mailbox if they can be had.

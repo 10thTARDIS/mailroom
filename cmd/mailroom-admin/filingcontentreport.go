@@ -59,18 +59,10 @@ func runFilingContentReport(ctx context.Context, args []string) error {
 	}); err != nil {
 		return fmt.Errorf("filing-content-report: %w", err)
 	}
-	blobs, err := openBlobStore(ctx, d)
+	content, err := mailContent(ctx, d)
 	if err != nil {
 		return err
 	}
-	content := search.NewBlobContent(blobs, func(ctx context.Context, userID ulid.ULID) ([]byte, error) {
-		master, err := d.keys.MasterKey(ctx)
-		if err != nil {
-			return nil, err
-		}
-		defer crypto.Zero(master)
-		return crypto.DeriveKey(master, userID[:], syncrunner.MailBlobInfoV1)
-	})
 	var model embed.Embedder
 	loaded, modelErr := embed.Load(d.cfg.SearchModelDir)
 	if modelErr == nil {
@@ -82,6 +74,22 @@ func runFilingContentReport(ctx context.Context, args []string) error {
 	}
 	end := time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, 1)
 	return printFilingContentReport(os.Stdout, set, names, read, model != nil, end.AddDate(0, 0, -7**weeks), end)
+}
+
+// mailContent reads stored mail for a report.
+func mailContent(ctx context.Context, d *deps) (search.Content, error) {
+	blobs, err := openBlobStore(ctx, d)
+	if err != nil {
+		return nil, err
+	}
+	return search.NewBlobContent(blobs, func(ctx context.Context, userID ulid.ULID) ([]byte, error) {
+		master, err := d.keys.MasterKey(ctx)
+		if err != nil {
+			return nil, err
+		}
+		defer crypto.Zero(master)
+		return crypto.DeriveKey(master, userID[:], syncrunner.MailBlobInfoV1)
+	}), nil
 }
 
 // contentRead counts what could be read.

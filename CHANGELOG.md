@@ -35,6 +35,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 - **Quotes from a phone or a Mac work.** These devices often turn " into curly quotes, and Mailroom ignored those. Words in quotes are now found together and in order, whichever quotes you type.
 - **A phrase is marked as a whole in the results,** and you see the part of the message it's in.
 
+### For people who run a server
+
+- `mailroom-admin filing-meaning-report` tries out sorting by meaning for senders whose mail goes to several areas. It says how often it would have been right and moves nothing. `signin-report` counts the sign-in codes Mailroom recognizes.
+
 ## [2.6.0-beta.1] — 2026-12-29
 
 **Mailroom 2.6 searches the mail of a whole contact group, and can bring in your Google contacts.** This first test version is here so that people can try both.
