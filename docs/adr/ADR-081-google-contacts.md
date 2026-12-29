@@ -1,6 +1,6 @@
 # ADR-081: Google contacts
 
-- **Status:** Proposed. The maintainer decides with the test version of 2.6.
+- **Status:** Accepted (2026-12-29), with 2.6.
 - **Issue:** #344 (parent #97).
 - **Builds on:** ADR-046 (Google sign-in for mail), ADR-066 (address book sync).
 

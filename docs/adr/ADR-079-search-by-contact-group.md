@@ -1,6 +1,6 @@
 # ADR-079: Searching by contact group
 
-- **Status:** Proposed (2026-12-29).
+- **Status:** Accepted (2026-12-29).
 - **Issue:** #523 (parent #6)
 - **Builds on:** ADR-071 (contact groups, section 7), ADR-069 (saved searches in the Inbox), ADR-042 (API keys).
 
