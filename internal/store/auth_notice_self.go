@@ -60,8 +60,10 @@ func (tx *UserTx) AuthSelfFacts(ctx context.Context) (AuthSelfFacts, error) {
 }
 
 // OwnIdentityAddresses returns the user's fixed identity addresses, normalized.
-// REPORT-ONLY (#766): the auth-report counts mail From one of them that is not in
-// Sent or Drafts, to show what the self rule costs. The notice never reads it.
+// The auth-report counts mail From one of them that is not in Sent or Drafts, to show
+// what the self rule costs (#766), and AI help tells a language model which messages of
+// a conversation are the reader's own (#609). Anybody can write such an address into a
+// message, so nothing may trust a message because of it. The notice never reads it.
 func (tx *UserTx) OwnIdentityAddresses(ctx context.Context) (map[string]bool, error) {
 	out := map[string]bool{}
 	arows, err := tx.tx.Query(ctx, `

@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // Kind is how a date was written.
@@ -35,6 +36,11 @@ type Found struct {
 	Unsure bool
 	// HasTime: a time of day stands beside it, and Day includes it.
 	HasTime bool
+	// First: the first of several days, as in "from 11 to 13 May". The next Found is
+	// the last of them.
+	First bool
+	// Named: its weekday stands in front of it, as in "Monday, 11 May", and is right.
+	Named bool
 }
 
 // Clock is one time of day in a text.
@@ -136,10 +142,14 @@ const (
 	left  = `(?:^|[^\pL\pN])`
 	right = `(?:$|[^\pL\pN])`
 	year  = `(\d{4})`
+	// joined is what stands between the first day and the last.
+	joined = `\s*(?:-|–|—|\b(?:to|until|till|through|and|bis|und|au|et|al|y)\b)\s*`
 )
 
 type pattern struct {
 	re *regexp.Regexp
+	// span is which group of re is the date, less one: 0 for the first.
+	span int
 	// read returns the day for the groups of a match. sent is midnight of the day the
 	// text was written.
 	read func(g []string, sent time.Time) (Found, bool)
@@ -148,7 +158,7 @@ type pattern struct {
 var patterns []pattern
 
 func add(expr string, read func(g []string, sent time.Time) (Found, bool)) {
-	patterns = append(patterns, pattern{regexp.MustCompile(`(?i)` + left + `(` + expr + `)` + right), read})
+	patterns = append(patterns, pattern{regexp.MustCompile(`(?i)` + left + `(` + expr + `)` + right), 0, read})
 }
 
 func atoi(s string) int { n, _ := strconv.Atoi(s); return n }
@@ -208,6 +218,30 @@ func init() {
 		}
 	}
 
+	// The first day of several, whose month comes with the last: 11 to 13 May, Monday
+	// 11th and Tuesday 12th of May, 11.–13. Mai, del 11 al 13 de mayo.
+	patterns = append(patterns, pattern{regexp.MustCompile(`(?i)` + left + `((\d{1,2})(?:st|nd|rd|th|er|\.)?)` +
+		joined + `(?:` + alt(weekdays) + `,?\s+)?(\d{1,2})(?:st|nd|rd|th|er|\.)?\s+(?:of\s+|de\s+)?` + month + `(?:,?\s+(?:de\s+|del\s+)?` + year + `)?` + right), 0,
+		func(g []string, sent time.Time) (Found, bool) {
+			last, ok := dated(g[3], mon(g[2]), atoi(g[1]), sent)
+			if !ok {
+				return Found{}, false
+			}
+			y, m := last.Day.Year(), last.Day.Month()
+			if atoi(g[0]) >= atoi(g[1]) { // 30 to 2 May
+				y, m, _ = time.Date(y, m, 0, 0, 0, 0, 0, sent.Location()).Date()
+			}
+			t, ok := day(y, m, atoi(g[0]), sent.Location())
+			return Found{Day: t, First: true}, ok
+		}})
+	// The last day of several, whose month comes with the first: May 11 to 13.
+	patterns = append(patterns, pattern{regexp.MustCompile(`(?i)` + left + month + `\s+(\d{1,2})(?:st|nd|rd|th)?` + joined + `((\d{1,2})(?:st|nd|rd|th)?)(?:,?\s+` + year + `)?` + right), 2,
+		func(g []string, sent time.Time) (Found, bool) {
+			if atoi(g[1]) >= atoi(g[3]) {
+				return Found{}, false
+			}
+			return dated(g[4], mon(g[0]), atoi(g[3]), sent)
+		}})
 	// 2026-03-06
 	add(year+`-(\d{2})-(\d{2})`, func(g []string, sent time.Time) (Found, bool) {
 		return dated(g[0], time.Month(atoi(g[1])), atoi(g[2]), sent)
@@ -264,8 +298,8 @@ func init() {
 	add(`yesterday|gestern|hier|ayer`, relative(plus(-1), false))
 	// These two words also mean "morning".
 	patterns = append(patterns,
-		pattern{regexp.MustCompile(`(?:^|[^\pL\pN]|[Bb]is )(morgen)` + right), relative(plus(1), false)},
-		pattern{regexp.MustCompile(`(?:^|[.,;:!?\n]\s*|para |hasta |de )(mañana)` + right), relative(plus(1), false)})
+		pattern{regexp.MustCompile(`(?:^|[^\pL\pN]|[Bb]is )(morgen)` + right), 0, relative(plus(1), false)},
+		pattern{regexp.MustCompile(`(?:^|[.,;:!?\n]\s*|para |hasta |de )(mañana)` + right), 0, relative(plus(1), false)})
 	add(`(?:the\s+)?end of (?:the|this) month|fin du mois|ende des monats|monatsende|fin de mes`, relative(func(t time.Time) time.Time {
 		return time.Date(t.Year(), t.Month()+1, 0, 0, 0, 0, 0, t.Location())
 	}, false))
@@ -301,9 +335,13 @@ func Find(text string, sent time.Time) []Found {
 			if m == nil {
 				break
 			}
-			start, end := at+m[2], at+m[3]
+			start, end := at+m[2+2*p.span], at+m[3+2*p.span]
 			var g []string
-			for i := 4; i < len(m); i += 2 {
+			groups := 4
+			if p.span > 0 { // then the date is one of the groups that are read
+				groups = 2
+			}
+			for i := groups; i < len(m); i += 2 {
 				if m[i] < 0 {
 					g = append(g, "")
 					continue
@@ -312,7 +350,9 @@ func Find(text string, sent time.Time) []Found {
 			}
 			// An earlier pattern says more about the same words.
 			taken := slices.ContainsFunc(out, func(f Found) bool { return start < f.End && f.Start < end })
-			if f, ok := p.read(g, midnight); ok && !taken && !partOfNumber(text, start) {
+			// 13 in "11-13 May" is not the end of a number.
+			last := p.span > 0 || slices.ContainsFunc(out, func(f Found) bool { return f.First && f.End == start-1 })
+			if f, ok := p.read(g, midnight); ok && !taken && (last || !partOfNumber(text, start)) {
 				f.Start, f.End = start, end
 				out = append(out, f)
 			}
@@ -320,11 +360,50 @@ func Find(text string, sent time.Time) []Found {
 		}
 	}
 	slices.SortFunc(out, func(a, b Found) int { return a.Start - b.Start })
+	out = named(text, out)
+	for i := range out[:max(0, len(out)-1)] {
+		a, b := &out[i], out[i+1]
+		if a.Kind != Full || b.Kind != Full {
+			continue
+		}
+		if monthFirst(text, *a, b) { // the year comes with the last one
+			a.Day, a.First = time.Date(b.Day.Year(), b.Day.Month(), a.Day.Day(), 0, 0, 0, 0, a.Day.Location()), true
+		} else if a.Day.Before(b.Day) && through.MatchString(text[a.End:b.Start]) {
+			a.First = true
+		}
+	}
 	out = withTimes(text, out)
 	for i, f := range out { // the end of a sentence, not of the date
 		out[i].End = f.Start + len(strings.TrimSuffix(text[f.Start:f.End], "."))
 	}
 	return out
+}
+
+var comma = regexp.MustCompile(`^,?\s+(?:(?:the|den|le|el)\s+)?$`)
+
+// named joins each weekday with the date behind it. When the two do not agree, both
+// stay, because somebody made a mistake.
+func named(text string, found []Found) []Found {
+	var out []Found
+	for _, f := range found {
+		if n := len(out) - 1; n >= 0 && f.Kind == Full && out[n].Kind == Weekday && out[n].Day.Weekday() == f.Day.Weekday() && comma.MatchString(text[out[n].End:f.Start]) {
+			f.Start, f.Named = out[n].Start, true
+			out[n] = f
+			continue
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
+// through stands between the first and the last of several days when both have their
+// month. "and" does not count here: "by 1 April and 2 May" are two things.
+var through = regexp.MustCompile(`(?i)^\s*(?:-|–|—|to|until|till|through|bis|au|al)\s*(?:(?:the|den|le|el|zum|zu)\s+)?$`)
+
+// monthFirst: "May 11 and 12", where the second has no month of its own.
+func monthFirst(text string, a, b Found) bool {
+	return !strings.ContainsFunc(strings.TrimRight(text[b.Start:b.End], "stndrh"), unicode.IsLetter) && !strings.ContainsAny(text[b.Start:b.End], "./-") &&
+		regexp.MustCompile(`(?i)^`+joined+`$`).MatchString(text[a.End:b.Start])
 }
 
 // partOfNumber: "4.1." in "version 2.4.1." is no date.

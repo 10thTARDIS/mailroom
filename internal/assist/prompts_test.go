@@ -82,12 +82,50 @@ func TestOneDay(t *testing.T) {
 }
 
 func TestReplies(t *testing.T) {
-	got, err := Replies(`Here: ["Yes, that works.", "", "Yes, that works.", "No, sorry.", "When?", "One too many"]`)
-	if err != nil || strings.Join(got, "|") != "Yes, that works.|No, sorry.|When?" {
+	got, err := Replies(`Here: {"asked": ["when?"], "first": "Yes, that works.", "second": "Yes, that works.", "third": "When?"}`)
+	if err != nil || strings.Join(got, "|") != "Yes, that works.|When?" {
 		t.Errorf("%q, %v", got, err)
 	}
-	if _, err := Replies(`[]`); !errors.Is(err, ErrUnreadable) {
-		t.Errorf("none: %v", err)
+	for _, bad := range []string{`{}`, `{"asked": ["when?"]}`, `{"first": " "}`, `["Yes."]`, "Yes."} {
+		if _, err := Replies(bad); !errors.Is(err, ErrUnreadable) {
+			t.Errorf("%s: %v", bad, err)
+		}
+	}
+}
+
+func TestQuoteOverSeveralLines(t *testing.T) {
+	message := Message{Date: time.Date(2026, 5, 4, 9, 0, 0, 0, time.UTC), Text: "OUTBOUND\nThu 18 Jun 2026\nNW 412\n07:35  Bristol"}
+	todos, dropped, err := Todos("[\"Thu 18 Jun 2026\nNW 412\n07:35  Bristol\"]", message)
+	if err != nil || dropped != 0 || len(todos) != 1 || todos[0].Day.Format(time.DateOnly) != "2026-06-18" {
+		t.Errorf("%v, %d left out, %v", todos, dropped, err)
+	}
+}
+
+// In a message that names a day with its weekday, the weekday alone means that day.
+func TestWeekdaysInContext(t *testing.T) {
+	message := Message{Date: time.Date(2026, 4, 20, 15, 45, 0, 0, time.UTC), Text: "The trip is from Monday 11th to Wednesday 13th May. " +
+		"Be at school by 8:15 on Monday. We are back at 3pm on Wednesday. Return the form by Monday. Call us this Wednesday. " +
+		"The hall is closed on Friday. Dinner is on Friday, 24 April, and again on Friday, 1 May. Bring a cake on Friday."}
+	for quote, want := range map[string]string{
+		"The trip is from Monday 11th to Wednesday 13th May.": "2026-05-11T00:00",
+		"Be at school by 8:15 on Monday.":                     "2026-05-11T08:15 unsure",
+		"We are back at 3pm on Wednesday.":                    "2026-05-13T15:00 unsure",
+		"Return the form by Monday.":                          "2026-04-20T00:00 unsure", // today is a Monday
+		"Call us this Wednesday.":                             "2026-04-22T00:00",
+		"Bring a cake on Friday.":                             "2026-04-24T00:00 unsure",
+		"Dinner is on Friday, 24 April":                       "2026-04-24T00:00",
+	} {
+		todos, _, err := Todos(fmt.Sprintf("[%q]", quote), message)
+		if err != nil || len(todos) != 1 {
+			t.Fatalf("%q: %v, %v", quote, todos, err)
+		}
+		got := todos[0].Day.Format("2006-01-02T15:04")
+		if todos[0].Unsure {
+			got += " unsure"
+		}
+		if got != want {
+			t.Errorf("%q: %s, want %s", quote, got, want)
+		}
 	}
 }
 

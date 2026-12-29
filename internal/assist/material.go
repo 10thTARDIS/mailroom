@@ -18,7 +18,9 @@ import (
 // an address, a recipient, another header or an attachment. Whoever fills it in leaves
 // out mail that arrived encrypted and mail in Junk.
 type Message struct {
-	From    string // the sender's name
+	From string // the sender's name
+	// Own: the person who asks wrote it. Their name is not sent.
+	Own     bool
 	Date    time.Time
 	Subject string
 	// Text is the message's text, HTML already turned into it (mailtext.FromHTML).
@@ -47,7 +49,7 @@ func NewMaterial(messages []Message, maxTokens int64) Material {
 	for i := len(messages) - 1; i >= 0; i-- {
 		m := messages[i]
 		head := fmt.Sprintf("<message number=\"%d\">\nFrom: %s\nDate: %s\nSubject: %s\n\n",
-			i+1, line(m.From), m.Date.Format("Monday, 2 January 2006, 15:04"), line(m.Subject))
+			i+1, sender(m), m.Date.Format("Monday, 2 January 2006, 15:04"), line(m.Subject))
 		const tail = "\n</message>\n"
 		room := left - EstimateTokens(head) - EstimateTokens(tail)
 		if room < 0 || room < minPart && m.Text != "" {
@@ -72,6 +74,13 @@ func NewMaterial(messages []Message, maxTokens int64) Material {
 	}
 	out.Text = strings.Join(parts, "")
 	return out
+}
+
+func sender(m Message) string {
+	if m.Own {
+		return "the reader"
+	}
+	return line(m.From)
 }
 
 // firstTokens is the start of s, as much as maxTokens allow.
