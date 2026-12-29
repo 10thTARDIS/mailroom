@@ -68,6 +68,10 @@ const DefaultMaxConns = 16
 // host can exhaust with a few long-held transactions (silent session renewal
 // holds one across a provider call, #937). DefaultMaxConns applies unless the
 // DSN says otherwise with the pgx parameter pool_max_conns=N.
+//
+// PostgreSQL's just-in-time compiler is off (#589), unless the DSN sets it with jit=on.
+// It starts when a statement looks expensive and compiles it anew each time, which took
+// three quarters of the time of every statement it touched, up to 13 times longer in all.
 func Open(ctx context.Context, dsn string) (*Store, error) {
 	pcfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
@@ -75,6 +79,13 @@ func Open(ctx context.Context, dsn string) (*Store, error) {
 	}
 	if !strings.Contains(dsn, "pool_max_conns") {
 		pcfg.MaxConns = DefaultMaxConns
+	}
+	if _, set := pcfg.ConnConfig.RuntimeParams["jit"]; !set {
+		// Not as a startup parameter, which a connection pooler in between can refuse.
+		pcfg.AfterConnect = func(ctx context.Context, c *pgx.Conn) error {
+			_, err := c.Exec(ctx, "SET jit = off")
+			return err
+		}
 	}
 	pool, err := pgxpool.NewWithConfig(ctx, pcfg)
 	if err != nil {
