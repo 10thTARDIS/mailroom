@@ -172,6 +172,7 @@ interface ViewAnswer {
   searchBehind: boolean;
   foundByMeaning: Id[];
   searchUnavailable: boolean;
+  noGroup: string | null;
   error: string | null;
   queryState: string | null;
 }
@@ -223,11 +224,13 @@ function readView(view: View, results: readonly CallResult[]): ViewAnswer {
     searchBehind: false,
     foundByMeaning: [],
     searchUnavailable: false,
+    noGroup: null,
     error: null,
     queryState: null,
   };
   for (const r of results) {
     if (r.error) {
+      out.noGroup ??= r.error.unknownGroup ?? null;
       // Search by meaning can be off on a server that has a search index.
       const byMeaning = view.kind === "search" && aboutOf(view.query) !== null;
       if (r.error.type === "unsupportedFilter" && !byMeaning) out.searchUnavailable = true;
@@ -1040,6 +1043,7 @@ export class SyncEngine {
         loading: false,
         error: null,
         searchUnavailable: false,
+        noGroup: null,
         epoch: this.store.moveEpoch(),
       });
       return;
@@ -1103,7 +1107,7 @@ export class SyncEngine {
       if (stale()) return;
       answered = true;
       const answer = readView(view, results);
-      const { total, searchCapped, foundByMeaning, searchUnavailable, error } = answer;
+      const { total, searchCapped, foundByMeaning, searchUnavailable, noGroup, error } = answer;
       // The Email cursor rides the query state: both are the Email change
       // sequence (internal/api/email.go), so the first list establishes it.
       const cursor = this.store.getState().cursor;
@@ -1121,6 +1125,7 @@ export class SyncEngine {
           loading: false,
           error,
           searchUnavailable,
+          noGroup,
           searchCapped,
           foundByMeaning,
           fromDevice: false,
@@ -1965,6 +1970,7 @@ export class SyncEngine {
       searchCapped: answer.searchCapped,
       error: answer.error,
       searchUnavailable: answer.searchUnavailable,
+      noGroup: answer.noGroup,
       epoch,
     });
     return answer.searchBehind ? "behind" : "done";

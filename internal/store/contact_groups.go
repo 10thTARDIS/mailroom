@@ -157,6 +157,37 @@ func (tx *UserTx) ContactGroups(ctx context.Context) ([]ContactGroup, error) {
 	return out, nil
 }
 
+// GroupAddresses returns the addresses of everyone in the group of this name, at most
+// limit of them, and false when there is no such group (#523). Double quotes in the
+// group's name don't count, because a search can't be written with one.
+func (tx *UserTx) GroupAddresses(ctx context.Context, name string, limit int) ([]string, bool, error) {
+	var id string
+	err := tx.tx.QueryRow(ctx, `
+		SELECT id FROM app.contact_groups
+		 WHERE user_id = $1 AND (name_key = $2 OR replace(name_key, '"', '') = $2)
+		 ORDER BY name_key = $2 DESC, id LIMIT 1`, tx.userID.String(), vcard.GroupKey(name)).Scan(&id)
+	if isNoRows(err) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("store: group by name: %w", err)
+	}
+	rows, err := tx.tx.Query(ctx, `
+		SELECT DISTINCT lower(a.address::text)
+		  FROM (`+groupMembers+`) g
+		  JOIN app.contact_addresses a ON a.user_id = $1 AND a.contact_id = g.contact_id
+		 WHERE g.group_id = $2
+		 ORDER BY 1 LIMIT $3`, tx.userID.String(), id, limit)
+	if err != nil {
+		return nil, false, fmt.Errorf("store: group addresses: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, false, fmt.Errorf("store: group addresses: %w", err)
+	}
+	return out, true, nil
+}
+
 // lockGroups takes the Contact change counter without moving it.
 func (tx *UserTx) lockGroups(ctx context.Context) error {
 	if _, err := tx.tx.Exec(ctx, `

@@ -39,7 +39,9 @@
 // offered only for an EMPTY input — a half-typed query and a whole remembered one are
 // answers to different questions, and mixing them makes the list unpredictable.
 
-import { ABOUT, quoteValue, tokenAtCaret } from "./searchQuery";
+import { groupName, groupsMatching } from "./contacts";
+import type { ContactGroup } from "./jmap/types";
+import { ABOUT, GROUP_PREFIX, groupValue, quoteValue, tokenAtCaret } from "./searchQuery";
 
 /** What kind of thing a suggestion is, so the UI can label and order it. */
 export type SuggestionKind = "history" | "operator" | "value";
@@ -148,6 +150,8 @@ export interface SuggestSources {
   /** Contacts fetched for the address being typed (Contact/query), merged AFTER the
    * loaded senders: the ones on screen are the likelier intent and cost nothing. */
   directory?: ReadonlyArray<{ email: string; name?: string | null }>;
+  /** The user's contact groups, for `from:group:NAME`, when this server searches by them. */
+  groups?: ReadonlyArray<ContactGroup>;
   /** Most-recent-first list of past queries. Offered only for an empty input. */
   history: ReadonlyArray<string>;
   /** Whether this server searches by meaning, so that `about:` is worth suggesting. */
@@ -271,6 +275,9 @@ function valueSuggestions(
     ...(detail ? { detail } : {}),
   });
 
+  const addresses = (): Suggestion[] =>
+    rankedContacts(mergeContacts(src.contacts, src.directory ?? []), partial).map((c) => value(c.email, c.name ?? undefined));
+
   switch (op) {
     case "label:":
       return src.labels
@@ -292,16 +299,21 @@ function valueSuggestions(
         .map((a) => value(a.name));
     case "from:":
     case "to:":
-    case "cc:":
+    case "cc:": {
+      const named = groupValue(partial);
+      const groups = (named === "" ? (src.groups ?? []) : groupsMatching(src.groups ?? [], named ?? partial)).map((g) => ({
+        ...value(GROUP_PREFIX + groupName(g), "contact group"),
+        label: groupName(g),
+      }));
+      return named !== null ? groups : [...groups, ...addresses()];
+    }
     case "alias:":
     case "deliveredto:":
       // Matched on BOTH address and display name, because people remember one or the
       // other and rarely the same one twice. Address-prefix matches rank first: typing
       // "ali" for alice@ is a more specific intent than matching "Natalie". What is
       // INSERTED is always the exact address, never the name.
-      return rankedContacts(mergeContacts(src.contacts, src.directory ?? []), partial).map((c) =>
-        value(c.email, c.name ?? undefined),
-      );
+      return addresses();
     default:
       // An operator we do not know how to complete (`keyword:`, `before:`): no value
       // suggestions rather than wrong ones. Dates and IMAP keywords are open sets.
