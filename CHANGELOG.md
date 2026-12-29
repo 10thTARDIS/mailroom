@@ -10,6 +10,15 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+## [2.6.0-beta.1] — 2026-12-29
+
+**Mailroom 2.6 searches the mail of a whole contact group, and can bring in your Google contacts.** This first test version is here so that people can try both.
+
+### Upgrading
+
+- One database migration runs by itself when the server starts. It adds to what is stored and changes no mail. Going back to 2.5 afterwards means restoring a backup from before the upgrade.
+- No settings need to change. Google contacts stay off until you set them up.
+
 ### Search by contact group
 
 - **Find the mail of everyone in a group:** type `from:group:Family` or `to:group:Family` in the search box. Mailroom suggests your groups as you type, and **See their mail** on a group's page does it for you.
