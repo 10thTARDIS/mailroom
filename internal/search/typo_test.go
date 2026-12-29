@@ -150,6 +150,7 @@ func TestALongSearchStaysBounded(t *testing.T) {
 	b := &countingBackend{SearchBackend: NewMemoryBackend()}
 	for name, q := range map[string]Query{
 		"typed":         Parse(strings.Join(words, " "), ParseOptions{}),
+		"one word":      Parse(strings.Repeat("unheardof ", 400), ParseOptions{}),
 		"one condition": {Root: TermNode(FieldAny, strings.Join(words, " "), MatchToken), Fuzzy: true},
 	} {
 		b.n = 0
@@ -166,7 +167,7 @@ func TestALongSearchStaysBounded(t *testing.T) {
 		if b.n > maxLookedUp || pieces > maxForgiven*maxTypoLetters*maxTypoLetters {
 			t.Errorf("%s: %d lookups and %d pieces", name, b.n, pieces)
 		}
-		if name == "typed" && pieces == 0 {
+		if name != "one condition" && pieces == 0 {
 			t.Error("the first unknown words keep their typo tolerance")
 		}
 	}
