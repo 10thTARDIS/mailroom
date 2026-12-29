@@ -15,14 +15,14 @@ import (
 
 func TestPrintMeaningReport(t *testing.T) {
 	r := search.MeaningReport{Messages: 100, Encrypted: 3, NoBody: 4, Unreadable: 5, Empty: 6,
-		ByPieces: [5]int{6, 50, 20, 10, 14}, Longer: 9, Pieces: 176, Bytes: 49280, Took: 1500 * time.Millisecond}
+		ByPieces: [9]int{6, 50, 20, 10, 14}, Longer: 9, Pieces: 176, Bytes: 49280, Took: 1500 * time.Millisecond}
 	var b bytes.Buffer
 	printMeaningReport(&b, r, search.MeaningIndex{Model: "m/1", Messages: 90, Exists: true, Rebuilt: true}, 2, nil)
 	out := strings.Join(strings.Fields(b.String()), " ")
 	for _, want := range []string{
 		"messages read 100", "encrypted: only the subject 3", "no text: only the subject 4",
 		"file unreadable: subject and preview 5", "no subject or text: never found 6",
-		"1 50 2 20 3 10 4 14 longer than that: the rest is unused 9",
+		"1 50 2 20 3 10 4 14 5 0 6 0 7 0 8 0 longer than that: the rest is unused 9",
 		"unknown without the model", "messages found by meaning 90 of 94", "changes not in the index yet 2",
 	} {
 		if !strings.Contains(out, want) {

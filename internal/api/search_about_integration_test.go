@@ -41,6 +41,20 @@ func (letterCounts) Embed(_ context.Context, texts []string) ([][]float32, error
 	return out, nil
 }
 
+// Words says which part of the query's words a text has.
+func (letterCounts) Words(_ context.Context, query string, texts []string) ([]float32, error) {
+	out := make([]float32, len(texts))
+	words := strings.Fields(strings.ToLower(query))
+	for i, text := range texts {
+		for _, w := range words {
+			if strings.Contains(strings.ToLower(text), w) {
+				out[i] += 1 / float32(len(words))
+			}
+		}
+	}
+	return out, nil
+}
+
 // withMeaning gives the fixture's index vectors.
 func (x *opsFixture) withMeaning(t *testing.T) {
 	t.Helper()
