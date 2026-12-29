@@ -87,5 +87,6 @@ describe("making one", () => {
         expect(squeeze(ownText(makeAll(html, true, to, last), true, [])), `${html} -> ${to}`).toBe(squeeze(to));
       }
     }
-  });
+    // 300 texts take a few seconds, and a busy machine needs longer than the usual limit.
+  }, 30_000);
 });

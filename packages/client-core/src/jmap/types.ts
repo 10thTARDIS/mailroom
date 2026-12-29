@@ -262,6 +262,63 @@ export const CAP_SERVER_FILTERS = "urn:mailroom:serverfilters";
 export const CAP_APIKEYS = "urn:mailroom:apikeys";
 
 /**
+ * Webhooks (ADR-076): Webhook/get|set|test|getAttempts, session-only like the API keys they
+ * belong to. Absent from `MAILROOM_USING` for CAP_APIKEYS's reason, and absent from the
+ * session where the server has them turned off.
+ */
+export const CAP_WEBHOOKS = "urn:mailroom:webhooks";
+
+export interface WebhooksCapability {
+  /** The events a webhook can ask for, in display order. */
+  events?: string[];
+  maxPerKey?: number;
+  maxPerUser?: number;
+}
+
+/** One request to a webhook's receiver. It never holds what the receiver answered. */
+export interface WebhookAttempt {
+  deliveryId: Id;
+  at: string;
+  event: string;
+  messages: number;
+  accepted: boolean;
+  /** Why it was not accepted, from a fixed list; null when it was. */
+  reason: string | null;
+  /** The number of the answer; null without one. */
+  status: number | null;
+}
+
+export interface Webhook {
+  id: Id;
+  apiKeyId: Id;
+  name: string;
+  /** Often holds a password: show `host` in lists. */
+  url: string;
+  host: string;
+  events: string[];
+  includeDetails: boolean;
+  /** "new" (no test was accepted at this address yet), "on" or "off". */
+  state: string;
+  /** "user", "failures" or "gone" when it is off. */
+  offReason: string | null;
+  /** The key is suspended: nothing is sent until it is resumed. */
+  paused: boolean;
+  lastAttempt: WebhookAttempt | null;
+  createdAt: string;
+}
+
+/** The writable part of a webhook. `apiKeyId` only in a create, the last two only in an update. */
+export interface WebhookSettings {
+  apiKeyId?: Id;
+  name?: string;
+  url?: string;
+  events?: string[];
+  includeDetails?: boolean;
+  enabled?: boolean;
+  newSecret?: true;
+}
+
+/**
  * Signed-in devices (#937, ADR-048 §6): the user's live sessions, and signing
  * them out. Absent from `MAILROOM_USING` for CAP_APIKEYS's reason; the helpers
  * in jmap/client.ts add it themselves, only when the session advertises it.
@@ -298,6 +355,38 @@ export interface SignedInDevice {
   deviceUnnamed?: boolean;
   /** The platform code: "ios", "android", "macos", "windows", "linux" or "other". */
   platform?: string;
+  /** What the device registered for notifications, or null. Absent from a server before
+   * devices revision 3. */
+  push?: DevicePush | null;
+}
+
+/** A device's own registration for notifications. Its id is that of a
+ * `WebPushSubscription`, so a browser can change or remove it there. */
+export interface DevicePush {
+  id: Id;
+  notifyMode: PushMode;
+  showMessage: boolean;
+  /** True when nothing can send to the phone, so that it fetches (`collectPush`). */
+  collects?: boolean;
+  createdAt: string;
+  /** Set when the push service said that the endpoint is gone: register again. */
+  expiredAt: string | null;
+}
+
+/** What an app sends to `AppDevice/setPush`: a registration (`endpoint` and `keys`
+ * together, or `collect` for a phone that nothing can send to), or only the choices to change. An absent choice stays as it was. */
+export type DevicePushInput = { notifyMode?: PushMode; showMessage?: boolean } & (
+  | { endpoint: string; keys: { p256dh: string; auth: string }; collect?: undefined }
+  | { collect: true; endpoint?: undefined; keys?: undefined }
+  | { endpoint?: undefined; keys?: undefined; collect?: undefined }
+);
+
+/** What waits for a phone that fetches its notifications. */
+export interface CollectedPush {
+  /** Null when the device is no longer registered, for example removed in a browser. */
+  push: DevicePush | null;
+  /** Oldest first. `notification` is what other devices are sent. */
+  list: Array<{ id: Id; notification: Record<string, unknown> }>;
 }
 
 /**
@@ -1360,6 +1449,10 @@ export interface QueryResult {
    * value. `total` and `ids` then count only those, so `total` is a LOWER BOUND
    * on the matches, never the number of them. */
   searchCapped?: number;
+  /** Mailroom extension (urn:mailroom:search revision 3): true when the search index
+   * had not yet taken in the newest mail, so it may be missing here. Nothing tells the
+   * client when it has: ask again a little later. */
+  searchBehind?: boolean;
   /** Mailroom extension (urn:mailroom:search revision 2, ADR-067): those of `ids` that
    * an `about:` found only by meaning. They have no words to highlight. */
   foundByMeaning?: Id[];
@@ -3309,6 +3402,14 @@ export interface SavedSearch {
   inSidebar: boolean;
   /** Sidebar order; ties break by name server-side so the order is total. */
   position: number;
+  /** Shown as a block above the Inbox list (ADR-069). This and the two below are
+   * absent from a server older than 2.5, and leaving them out of an update leaves
+   * them as they are. */
+  showInInbox?: boolean;
+  /** Order among the blocks: a fraction, so that moving one writes one row. */
+  inboxPosition?: number;
+  /** Only its name is shown, and its search does not run. */
+  isInboxCollapsed?: boolean;
 }
 
 export interface RemoteAllow {
@@ -4148,6 +4249,9 @@ export interface WebPushSubscription {
   /** This device's push mode (#59). It replaced `importantOnly`, which the
    * server never read; a server before #59 sends no mode, read as "all". */
   notifyMode?: PushMode;
+  /** This device's notifications name the sender and the subject, one for each
+   * message (#365). Absent from a server before push revision 2. */
+  showMessage?: boolean;
   createdAt: string;
   expiredAt: string | null;
 }
@@ -4164,6 +4268,8 @@ export interface WebPushSubscriptionCreate {
   keys: { p256dh: string; auth: string };
   deviceName?: string;
   notifyMode?: PushMode;
+  /** Absent keeps a re-registered device's choice; a new one is off. */
+  showMessage?: boolean;
 }
 
 /** The `WebPushSubscription/get` response (no keys), RLS-scoped to the caller. */

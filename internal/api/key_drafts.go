@@ -173,6 +173,10 @@ func (a *API) keyCreateDraft(ctx context.Context, tx *store.UserTx, userID ulid.
 	if serr := quoteOfRefusedToKey(ctx, c.QuoteOf); serr != nil {
 		return nil, ulid.ULID{}, serr, nil
 	}
+	if c.IdempotencyKey != nil {
+		return nil, ulid.ULID{}, &SetError{Type: setInvalidProps, Properties: []string{"idempotencyKey"},
+			Description: "idempotencyKey is for sessions; an identical draft from an API key is recognized without one"}, nil
+	}
 	// The caller (emailSet) holds the key's draft lock from the top of its
 	// transaction to the commit: a racing identical create waits for this one
 	// and then finds its draft.

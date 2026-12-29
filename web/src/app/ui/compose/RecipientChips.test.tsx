@@ -21,8 +21,8 @@ import {
 import { useState } from "react";
 import { settle } from "../../../testing/settle";
 import { RecipientChips } from "./RecipientChips";
-import type { Chip } from "./chips";
-import { chipKeyFact, chipKeyFactFromLookup } from "./chips";
+import type { Chip } from "@mailroom/client-core/mail";
+import { chipKeyFact, chipKeyFactFromLookup } from "@mailroom/client-core/mail";
 import { sendLine } from "./sendLine";
 
 const client = {

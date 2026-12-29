@@ -8,7 +8,7 @@
 // produces a CHIP rather than text, which is what makes `⚿ key held` sayable at
 // all — you cannot annotate a substring.
 //
-// THE KEY FACT IS NOT COMPUTED HERE. `chipKeyFact` (./chips.ts) decides it from a
+// THE KEY FACT IS NOT COMPUTED HERE. `chipKeyFact` (client-core chips.ts) decides it from a
 // Contact, and the three-way answer — held / none / unknown — is the whole point:
 // `unknown` prints NOTHING, because "no key" for a correspondent nobody asked
 // about is a claim nobody made (#176).
@@ -30,8 +30,8 @@ import type { Contact, ContactAddress, ContactGroup } from "@mailroom/client-cor
 import { contactLabel, groupName, groupRecipients, groupSize, groupsMatching } from "@mailroom/client-core/mail";
 import { useApp } from "../../state";
 import { t, tCount } from "../../i18n";
-import { addChips, chipLabel, looksLikeAddress, parseChips } from "./chips";
-import type { Chip, ChipKeyFact } from "./chips";
+import { addChips, chipLabel, looksLikeAddress, parseChips } from "@mailroom/client-core/mail";
+import type { Chip, ChipKeyFact } from "@mailroom/client-core/mail";
 import { ChipContact } from "./ChipContact";
 
 export function RecipientChips({

@@ -25,8 +25,8 @@ func TestMeaningReport(t *testing.T) {
 	}
 	text := "Content-Type: text/plain\r\n\r\n"
 	add(1, "Short", "", text+"hello there")
-	add(2, "Two", "", text+strings.Repeat("word ", 300))
-	add(3, "Four and no more", "", text+strings.Repeat("word ", 796)) // 3,997 characters with the subject
+	add(2, "Two", "", text+strings.Repeat("word ", 180))
+	add(3, "All and no more", "", text+strings.Repeat("word ", 768)) // 96 words fit in a piece, with the subject
 	add(4, "Long", "", text+strings.Repeat("word ", 2000))
 	add(5, "Lost", "the preview", "")
 	add(6, "Picture", "", "Content-Type: image/png\r\n\r\nxx")
@@ -49,13 +49,13 @@ func TestMeaningReport(t *testing.T) {
 		got.Took = 0
 		want := MeaningReport{
 			Messages: 9, Encrypted: 2, Unreadable: 1, NoBody: 1, Empty: 1,
-			ByPieces: [maxPieces + 1]int{1, 5, 1, 0, 2}, Longer: 1, Pieces: 15, Bytes: 15 * 280,
+			ByPieces: [maxPieces + 1]int{1: 5, 2: 1, 8: 2, 0: 1}, Longer: 1, Pieces: 23, Bytes: 23 * 280,
 		}
 		if got != want {
 			t.Errorf("%d workers:\n got %+v\nwant %+v", workers, got, want)
 		}
 	}
-	if got, err := ReportMeaning(t.Context(), f.fs, f.fs, nil, encrypted, f.user, 2); err != nil || got.Took != 0 || got.Pieces != 15 {
+	if got, err := ReportMeaning(t.Context(), f.fs, f.fs, nil, encrypted, f.user, 2); err != nil || got.Took != 0 || got.Pieces != 23 {
 		t.Errorf("without a model: %+v, %v", got, err)
 	}
 	e.fail = errors.New("no")
@@ -70,10 +70,10 @@ func TestMeaningReport(t *testing.T) {
 	}
 	f.sync()
 	have, err := ReadMeaningIndex(f.root, f.user) // while the index is open
-	if err != nil || have != (MeaningIndex{Model: "words/2", Messages: 8, Pieces: 15, Cursor: 9, Exists: true, Rebuilt: true}) {
+	if err != nil || have != (MeaningIndex{Model: MeaningModel(e), Messages: 8, Pieces: 23, Cursor: 9, Exists: true, Rebuilt: true}) {
 		t.Errorf("after: %+v, %v", have, err)
 	}
-	if info, err := os.Stat(f.file()); err != nil || info.Size() != 15*280 {
+	if info, err := os.Stat(f.file()); err != nil || info.Size() != 23*280 {
 		t.Errorf("the file: %v, %v", info, err)
 	}
 

@@ -33,7 +33,7 @@ No defense reliably stops a model from following instructions found in its input
 | Content | Sent? |
 |---|---|
 | The visible text of the message or thread the user asked about | Yes, up to a size cap per call. When something is cut, the result says so |
-| Sender name, date, subject | Yes |
+| Sender name, date, subject | Yes. A message from the user's Sent mail says "the reader" in place of their name (#609) |
 | Other headers, recipients' addresses, Bcc | No |
 | Web addresses in the text | **Only the host.** Full links often work as passwords: sign-in, reset and unsubscribe links |
 | Text hidden in the HTML | No. It is where planted instructions usually sit, and the user cannot see it |

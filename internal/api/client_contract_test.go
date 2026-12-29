@@ -128,7 +128,8 @@ func TestWebClientDeclaresCapabilitiesForEveryMethodItCalls(t *testing.T) {
 	}
 	// SignedInDevice/* (#937) rides a wider set the same way (MAILROOM_USING +
 	// CAP_DEVICES): the helpers check hasCapability first, so a server that
-	// predates v1.98 is never sent the URN.
+	// predates v1.98 is never sent the URN. AppDevice/* rides it too: a server
+	// that signs apps in has it.
 	devices := map[string]bool{capDevices: true}
 	for urn := range using {
 		devices[urn] = true
@@ -146,6 +147,13 @@ func TestWebClientDeclaresCapabilitiesForEveryMethodItCalls(t *testing.T) {
 	assist := map[string]bool{capAssist: true}
 	for urn := range using {
 		assist[urn] = true
+	}
+
+	// Webhook/* (ADR-076) rides a wider set the same way (MAILROOM_USING + CAP_WEBHOOKS),
+	// behind hasCapability: a server can have webhooks turned off.
+	webhooks := map[string]bool{capWebhooks: true}
+	for urn := range using {
+		webhooks[urn] = true
 	}
 
 	client := readWebSource(t, webClientTS)
@@ -175,7 +183,7 @@ func TestWebClientDeclaresCapabilitiesForEveryMethodItCalls(t *testing.T) {
 			strings.HasPrefix(name, "OAuthClient/") || strings.HasPrefix(name, "OAuthFamily/") {
 			declared = apikeys
 		}
-		if strings.HasPrefix(name, "SignedInDevice/") {
+		if strings.HasPrefix(name, "SignedInDevice/") || strings.HasPrefix(name, "AppDevice/") {
 			declared = devices
 		}
 		if strings.HasPrefix(name, "Activity/") {
@@ -183,6 +191,9 @@ func TestWebClientDeclaresCapabilitiesForEveryMethodItCalls(t *testing.T) {
 		}
 		if strings.HasPrefix(name, "Assist/") {
 			declared = assist
+		}
+		if strings.HasPrefix(name, "Webhook/") {
+			declared = webhooks
 		}
 
 		urn, known := methodCapabilities[name]

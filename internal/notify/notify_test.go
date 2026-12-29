@@ -150,3 +150,37 @@ func TestValidateZone(t *testing.T) {
 		}
 	}
 }
+
+// A device that names each message lists the category that Decide counts: for every
+// mode, quiet or not, the two agree.
+func TestChooseAgreesWithDecide(t *testing.T) {
+	c := Counts{All: 10, AboveLine: 3, VIP: 2, AboveLineOrVIP: 4}
+	want := map[Mode]Category{ModeAll: All, ModeAboveLine: AboveLine, ModeVIP: VIP, ModeAboveLineOrVIP: AboveLineOrVIP, "nonsense": All}
+	for m, k := range want {
+		if got := Choose(m, false, true); got != k {
+			t.Errorf("Choose(%q) = %q, want %q", m, got, k)
+		}
+		if got := Choose(m, true, true); got != VIP {
+			t.Errorf("Choose(%q) in quiet hours = %q, want VIP", m, got)
+		}
+		if got := Choose(m, true, false); got != None || c.Of(got) != 0 {
+			t.Errorf("Choose(%q) in quiet hours without VIPs = %q (%d), want nothing", m, got, c.Of(got))
+		}
+	}
+}
+
+func TestInterrupts(t *testing.T) {
+	for _, c := range []struct {
+		e     Event
+		quiet bool
+		want  bool
+	}{
+		{SecurityAlert, false, true}, {SecurityAlert, true, true},
+		{Approval, false, true}, {Approval, true, false},
+		{Reconnect, false, true}, {Reconnect, true, false},
+	} {
+		if got := Interrupts(c.e, c.quiet); got != c.want {
+			t.Errorf("%s, quiet %v: %v, want %v", c.e, c.quiet, got, c.want)
+		}
+	}
+}

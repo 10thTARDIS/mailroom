@@ -26,6 +26,7 @@ New here? Start with the [install guide](../../deploy/README.md), then work down
 | Watch health, metrics and logs | [Monitoring](monitoring.md) |
 | Back up and restore | [Backup runbook](../backup-restore-runbook.md), [key escrow](../key-escrow.md) |
 | Connect an AI tool | [MCP tools](../mcp.md) |
+| Tell another program about new mail | [Webhooks](../webhooks.md) |
 | Let people search by meaning | [Search by meaning](search-by-meaning.md) |
 | Let people ask a language model about their mail | [AI help](ai-help.md) |
 | Work out why something is broken | [Troubleshooting](troubleshooting.md) |

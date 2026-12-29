@@ -35,6 +35,7 @@ interface Pending {
   calls: Call[];
   signal: AbortSignal | undefined;
   answer: (ids: string[], extra?: Record<string, unknown>) => void;
+  fail: (err: Error) => void;
 }
 
 /** A client whose every request waits until the test answers it, in any order. */
@@ -50,8 +51,9 @@ function harness() {
   const client = {
     accountId: ACCOUNT,
     request: (calls: Call[], _using?: unknown, signal?: AbortSignal): Promise<CallResult[]> =>
-      new Promise((resolve) => {
+      new Promise((resolve, reject) => {
         pending.push({
+          fail: reject,
           calls,
           signal,
           answer: (ids, extra = {}) =>
@@ -66,12 +68,24 @@ function harness() {
       }),
     searchSnippetGet: async () => ({ list: [] }),
   };
+  const timers = new Map<number, { fn: () => void; ms: number }>();
+  let made = 0;
   const engine = new SyncEngine(client as unknown as JmapClient, store, {
     push: null,
-    setTimer: () => 0,
-    clearTimer: () => {},
+    setTimer: (fn, ms) => {
+      timers.set(++made, { fn, ms });
+      return made;
+    },
+    clearTimer: (n) => timers.delete(n as number),
   });
-  return { store, engine, pending, emails };
+  /** The waits that are running. */
+  const waits = (): number[] => [...timers.values()].map((t) => t.ms);
+  const fire = (): void => {
+    const [n, t] = [...timers][0] ?? [];
+    if (n !== undefined) timers.delete(n);
+    t?.fn();
+  };
+  return { store, engine, pending, emails, waits, fire };
 }
 
 const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
@@ -203,5 +217,73 @@ describe("a search by meaning (ADR-067)", () => {
     expect(h.store.getState().list).toMatchObject({ searchUnavailable: false, error: refuse.message });
     await h.engine.loadView(INVOICE);
     expect(h.store.getState().list.searchUnavailable).toBe(true);
+  });
+});
+
+// The search index is a few seconds behind the mail, and nothing announces when it has
+// caught up (#548).
+describe("an open search whose index was behind", () => {
+  async function opened() {
+    const h = harness();
+    h.emails["new"] = email("new", "2026-10-01T00:00:00Z");
+    const load = h.engine.loadView(INVOICE);
+    h.pending[0]!.answer([], { searchBehind: true });
+    await load;
+    return h;
+  }
+
+  it("asks again by itself, quietly, and shows the message", async () => {
+    const h = await opened();
+    expect(h.waits()).toEqual([5_000]);
+    h.fire();
+    expect(h.store.getState().list.loading).toBe(false);
+    h.pending[1]!.answer(["new"]);
+    await flush();
+    expect(h.store.getState().list.ids).toEqual(["new"]);
+    expect(h.waits()).toEqual([]);
+  });
+
+  it("waits longer each time, also when mail keeps coming, and starts over once it was answered in full", async () => {
+    const h = await opened();
+    for (const want of [10_000, 20_000]) {
+      const again = h.engine.refreshView(); // more mail came
+      h.pending.at(-1)!.answer([], { searchBehind: true });
+      await again;
+      expect(h.waits()).toEqual([want]);
+    }
+    h.fire();
+    h.pending.at(-1)!.answer(["new"]);
+    await flush();
+    const later = h.engine.refreshView();
+    h.pending.at(-1)!.answer(["new"], { searchBehind: true });
+    await later;
+    expect(h.waits()).toEqual([5_000]);
+  });
+
+  it("keeps trying when the server could not be reached in between", async () => {
+    const h = await opened();
+    h.fire();
+    h.pending.at(-1)!.fail(new Error("offline"));
+    await flush();
+    expect(h.waits()).toEqual([10_000]);
+  });
+
+  it("stops when another search is typed, when the page is left, and when the engine stops", async () => {
+    const typed = await opened();
+    const load = typed.engine.loadView(INV);
+    expect(typed.waits()).toEqual([]);
+    typed.pending[1]!.answer([]);
+    await load;
+    expect(typed.waits()).toEqual([]);
+
+    const left = await opened();
+    void left.engine.loadDesk("review", null);
+    const asked = left.pending.length;
+    left.fire();
+    expect(left.pending).toHaveLength(asked);
+
+    const stopped = await opened();
+    stopped.engine.stop();
+    expect(stopped.waits()).toEqual([]);
   });
 });

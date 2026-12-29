@@ -1154,6 +1154,11 @@ CREATE TABLE app.messages (
   -- NULL is a message from before the column. Only ever a reason to show less
   -- when it is not true. Declared last to match ADD COLUMN order.
   from_verified          boolean,
+  -- What the program that made this draft calls it, so that a repeated create gets
+  -- this draft and does not make another (#306, migration 00134). NULL for all other
+  -- mail. Never shown. Declared last to match ADD COLUMN order.
+  create_key             text
+    CONSTRAINT messages_create_key_bounded CHECK (length(create_key) BETWEEN 8 AND 200),
   UNIQUE (user_id, content_hash),
   FOREIGN KEY (user_id, content_hash)
     REFERENCES app.blobs (user_id, content_hash)
@@ -1193,6 +1198,10 @@ CREATE INDEX messages_flagged_since ON app.messages (user_id, flagged_at)
 -- only overridden rows are interesting, so partial (#464, migration 00049).
 CREATE INDEX messages_line_side ON app.messages (user_id, line_side)
   WHERE line_side IS NOT NULL;
+-- One draft for each create key (#306, migration 00134).
+CREATE UNIQUE INDEX messages_user_create_key
+  ON app.messages (user_id, create_key)
+  WHERE create_key IS NOT NULL;
 
 -- WHICH MESSAGES KEEP A CACHED PROXIED IMAGE ALIVE (migration 00081, #922,
 -- ADR-026 amendment of 2026-10-27). One row = "this message shows the image
@@ -2411,6 +2420,12 @@ CREATE TABLE app.saved_searches (
   position   int NOT NULL DEFAULT 0,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
+  -- A block above the Inbox list (ADR-069). The position is a fraction, so a block
+  -- moves between two others by changing its own row only.
+  in_inbox        boolean NOT NULL DEFAULT false,
+  inbox_position  double precision NOT NULL DEFAULT 0
+    CONSTRAINT saved_searches_inbox_position_bounded CHECK (inbox_position BETWEEN -1e6 AND 1e6),
+  inbox_collapsed boolean NOT NULL DEFAULT false,
   UNIQUE (user_id, name)
 );
 ALTER TABLE app.saved_searches ENABLE ROW LEVEL SECURITY;
@@ -5111,6 +5126,11 @@ ALTER TABLE app.push_subscriptions
   ADD COLUMN session_id app.ulid REFERENCES app.sessions(id) ON DELETE SET NULL;
 CREATE INDEX push_subscriptions_user_session ON app.push_subscriptions (user_id, session_id);
 
+-- Notifications for each message (#365, ADR-073, migration 00132): this device's new-mail
+-- notifications name the sender and the subject. Off until someone turns it on.
+ALTER TABLE app.push_subscriptions
+  ADD COLUMN show_message boolean NOT NULL DEFAULT false;
+
 -- What the sweep may delete: a row revoked more than 7 days ago, or a live row
 -- unseen for more than 45 days (past the provider's 30-day limit, with margin).
 -- The SELECT policy is the one that makes the DELETE work at all.
@@ -6010,3 +6030,111 @@ CREATE POLICY contact_photos_isolation ON app.contact_photos
   USING (user_id = app.current_user_id())
   WITH CHECK (user_id = app.current_user_id());
 GRANT SELECT, INSERT, UPDATE, DELETE ON app.contact_photos TO mailroom_app;
+
+-- WEBHOOKS (migration 00133, #371, ADR-076). Not JMAP-synced objects, like the API keys
+-- they belong to: no change_log row.
+CREATE TABLE app.webhooks (
+  id            app.ulid PRIMARY KEY,
+  user_id       app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  key_id        app.ulid NOT NULL REFERENCES app.api_keys(id) ON DELETE CASCADE,
+  name          text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 100),
+  -- The whole address, sealed: its path or query is often the receiver's only password.
+  -- host is what lists, logs and Activity show.
+  address_ct    bytea NOT NULL,
+  host          text NOT NULL,
+  events        text[] NOT NULL CHECK (cardinality(events) > 0
+                  AND events <@ ARRAY['mail.received', 'mail.changed', 'mail.deleted']::text[]),
+  -- sender and subject of each message, too (ADR-076 section 3).
+  include_details boolean NOT NULL DEFAULT false,
+  -- 'new' until a test to this address was accepted.
+  state         text NOT NULL DEFAULT 'new' CHECK (state IN ('new', 'on', 'off')),
+  off_reason    text CHECK (off_reason IN ('user', 'failures', 'gone')),
+  secret_ct     bytea NOT NULL,
+  -- The secret before the last change also signs until then.
+  old_secret_ct    bytea,
+  old_secret_until timestamptz,
+  -- The last Email change (change_log.seq) that was delivered or needs no delivery.
+  position      bigint NOT NULL DEFAULT 0,
+  -- Changes were missed: mail.resync goes first.
+  resync        boolean NOT NULL DEFAULT false,
+  -- What is being told now: the changes after position up to delivery_to, one request for
+  -- each event. delivery_event is the one being tried, or with no delivery_id the last one
+  -- that is done. All three stay the same on a retry.
+  delivery_to   bigint,
+  delivery_event text CHECK (delivery_event IN ('mail.received', 'mail.changed', 'mail.deleted', 'mail.resync')),
+  delivery_id   app.ulid,
+  attempts      int NOT NULL DEFAULT 0,
+  next_attempt_at timestamptz,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, name),
+  CONSTRAINT webhooks_off_reason CHECK ((state = 'off') = (off_reason IS NOT NULL)),
+  CONSTRAINT webhooks_old_secret CHECK ((old_secret_ct IS NULL) = (old_secret_until IS NULL)),
+  CONSTRAINT webhooks_delivery CHECK ((delivery_event IS NULL) = (delivery_to IS NULL)
+    AND (delivery_id IS NULL OR delivery_event IS NOT NULL))
+);
+CREATE INDEX webhooks_by_key ON app.webhooks (user_id, key_id);
+ALTER TABLE app.webhooks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.webhooks FORCE ROW LEVEL SECURITY;
+CREATE POLICY webhooks_isolation ON app.webhooks
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+
+-- One row for each attempt, for the webhook's page: the last 50 of a webhook and at most
+-- 30 days. No subject, no sender, no message id, and nothing the receiver answered.
+CREATE TABLE app.webhook_attempts (
+  id            app.ulid PRIMARY KEY,
+  user_id       app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  webhook_id    app.ulid NOT NULL REFERENCES app.webhooks(id) ON DELETE CASCADE,
+  delivery_id   app.ulid NOT NULL,
+  at            timestamptz NOT NULL DEFAULT now(),
+  event         text NOT NULL CHECK (event IN ('mail.received', 'mail.changed', 'mail.deleted',
+                  'mail.resync', 'webhook.test')),
+  messages      int NOT NULL DEFAULT 0 CHECK (messages >= 0),
+  -- NULL when it was accepted; otherwise why not, from a fixed list.
+  reason        text CHECK (reason IN ('status', 'gone', 'redirect', 'notAllowed', 'timeout',
+                  'certificate', 'noConnection')),
+  status        int CHECK (status BETWEEN 100 AND 999)
+);
+CREATE INDEX webhook_attempts_by_webhook ON app.webhook_attempts (user_id, webhook_id, id DESC);
+ALTER TABLE app.webhook_attempts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.webhook_attempts FORCE ROW LEVEL SECURITY;
+CREATE POLICY webhook_attempts_isolation ON app.webhook_attempts
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON app.webhooks TO mailroom_app;
+GRANT SELECT, INSERT, DELETE ON app.webhook_attempts TO mailroom_app;
+
+-- NOTIFICATIONS A PHONE FETCHES (#308, ADR-075 section 1; migration 00135): what waits for a
+-- phone that nothing can send to. The last 20 of each class, for at most three days.
+ALTER TABLE app.push_subscriptions
+  ADD COLUMN collects boolean NOT NULL DEFAULT false;
+
+CREATE TABLE app.push_waiting (
+  id              app.ulid PRIMARY KEY,
+  user_id         app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  subscription_id app.ulid NOT NULL REFERENCES app.push_subscriptions(id) ON DELETE CASCADE,
+  -- What it is about. A second one about the same takes the place of the first.
+  topic           text NOT NULL CHECK (char_length(topic) BETWEEN 1 AND 100),
+  -- Each class has a limit of its own, so that a lot of mail, or an API key that asks for
+  -- a lot of approvals, cannot push out a security alert.
+  class           text NOT NULL CHECK (class IN ('mail', 'notice', 'alert')),
+  -- The message it names. NULL for a count and for what is not about mail.
+  message_id      app.ulid REFERENCES app.messages(id) ON DELETE CASCADE,
+  -- How many new messages it counts, for the next one to add to.
+  messages        int NOT NULL DEFAULT 0 CHECK (messages >= 0),
+  payload         jsonb NOT NULL,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, subscription_id, topic)
+);
+CREATE INDEX push_waiting_by_message ON app.push_waiting (message_id) WHERE message_id IS NOT NULL;
+CREATE INDEX push_waiting_by_subscription ON app.push_waiting (subscription_id);
+ALTER TABLE app.push_waiting ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.push_waiting FORCE ROW LEVEL SECURITY;
+CREATE POLICY push_waiting_isolation ON app.push_waiting
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+GRANT SELECT, INSERT, UPDATE, DELETE ON app.push_waiting TO mailroom_app;

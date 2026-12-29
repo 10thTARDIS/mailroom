@@ -3,10 +3,12 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"sort"
 	"strings"
 	"time"
@@ -15,6 +17,7 @@ import (
 
 	"mailroom/internal/auth"
 	"mailroom/internal/store"
+	"mailroom/internal/webpush"
 )
 
 // SignedInDevice/get and /set for the `urn:mailroom:devices` extension (#937,
@@ -92,6 +95,27 @@ type deviceObject struct {
 	Browser       *string `json:"browser"`
 	System        *string `json:"system"`
 	DeviceUnnamed bool    `json:"deviceUnnamed,omitempty"`
+	// Push is what this device registered for notifications, or null (revision 3).
+	Push *devicePush `json:"push"`
+}
+
+// devicePush is a device's own registration: never the endpoint, never the keys.
+// Its id is a WebPushSubscription's, so a browser can change or remove it there.
+type devicePush struct {
+	ID          string  `json:"id"`
+	NotifyMode  string  `json:"notifyMode"`
+	ShowMessage bool    `json:"showMessage"`
+	Collects    bool    `json:"collects"`
+	CreatedAt   string  `json:"createdAt"`
+	ExpiredAt   *string `json:"expiredAt"`
+}
+
+func devicePushOf(ps *store.PushSubscription) *devicePush {
+	if ps == nil {
+		return nil
+	}
+	return &devicePush{ID: ps.ID.String(), NotifyMode: ps.NotifyMode, ShowMessage: ps.ShowMessage,
+		Collects: ps.Collects, CreatedAt: jmapDate(ps.CreatedAt), ExpiredAt: jmapDatePtr(ps.ExpiredAt)}
 }
 
 // deviceObjectOf renders one live session row.
@@ -161,9 +185,13 @@ func (a *API) signedInDeviceGet(ctx context.Context, userID ulid.ULID, rawArgs j
 	}
 
 	var rows []store.SessionRow
+	var push []store.PushSubscription
 	if mErr := a.withUserTx(ctx, userID, func(tx *store.UserTx) *MethodError {
 		var err error
 		if rows, err = tx.ListLiveSessions(ctx); err != nil {
+			return &MethodError{Type: errServerFail, Description: err.Error()}
+		}
+		if push, err = tx.ListPushSubscriptions(ctx); err != nil {
 			return &MethodError{Type: errServerFail, Description: err.Error()}
 		}
 		return nil
@@ -173,7 +201,9 @@ func (a *API) signedInDeviceGet(ctx context.Context, userID ulid.ULID, rawArgs j
 	ids := make([]string, 0, len(rows))
 	for _, r := range rows {
 		ids = append(ids, r.ID.String())
-		res.List = append(res.List, deviceObjectOf(r, cur.ID))
+		o := deviceObjectOf(r, cur.ID)
+		o.Push = devicePushOf(store.PushOfSession(push, r.ID))
+		res.List = append(res.List, o)
 	}
 	res.State = devicesState(ids)
 	return mustMarshal(res), nil
@@ -353,9 +383,13 @@ func (a *API) appDeviceGet(ctx context.Context, userID ulid.ULID, rawArgs json.R
 		return nil, forbidden("AppDevice/get is available only to the Mailroom app")
 	}
 	var rows []store.SessionRow
+	var push []store.PushSubscription
 	if mErr := a.withUserTx(ctx, userID, func(tx *store.UserTx) *MethodError {
 		var err error
 		if rows, err = tx.ListLiveSessions(ctx); err != nil {
+			return &MethodError{Type: errServerFail, Description: err.Error()}
+		}
+		if push, err = tx.ListPushSubscriptions(ctx); err != nil {
 			return &MethodError{Type: errServerFail, Description: err.Error()}
 		}
 		return nil
@@ -364,10 +398,193 @@ func (a *API) appDeviceGet(ctx context.Context, userID ulid.ULID, rawArgs json.R
 	}
 	for _, r := range rows {
 		if r.ID == pr.Session.ID {
-			return mustMarshal(map[string]any{"accountId": userID.String(), "device": deviceObjectOf(r, r.ID)}), nil
+			o := deviceObjectOf(r, r.ID)
+			o.Push = devicePushOf(store.PushOfSession(push, r.ID))
+			return mustMarshal(map[string]any{"accountId": userID.String(), "device": o}), nil
 		}
 	}
 	return nil, forbidden("this device is no longer signed in")
+}
+
+// appDeviceSetPush is AppDevice/setPush (#293, ADR-075): the calling app registers the
+// phone it runs on, changes what it is told, or stops. It acts on the caller's own device
+// and takes no id, so there is no way to name another one. deviceOnly, like AppDevice/get.
+//
+// The registration is a row of app.push_subscriptions bound to the device's session, so
+// signing the device out deletes it in the same transaction (revokeSessionRow).
+func (a *API) appDeviceSetPush(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
+	var args struct {
+		AccountID string          `json:"accountId"`
+		Push      json.RawMessage `json:"push"`
+	}
+	if err := json.Unmarshal(rawArgs, &args); err != nil {
+		return nil, &MethodError{Type: errInvalidArguments, Description: err.Error()}
+	}
+	if mErr := resolveAccount(userID, args.AccountID); mErr != nil {
+		return nil, mErr
+	}
+	pr := auth.PrincipalFromContext(ctx)
+	if pr.Kind != auth.PrincipalAppDevice {
+		return nil, forbidden("AppDevice/setPush is available only to the Mailroom app")
+	}
+	invalid := func(why string) *MethodError {
+		return &MethodError{Type: errInvalidArguments, Description: why}
+	}
+	if len(args.Push) == 0 {
+		return nil, invalid("push is required: an object, or null to stop notifications")
+	}
+	// Pointers, so that absent is told apart from empty and from false.
+	var in *struct {
+		Endpoint *string `json:"endpoint"`
+		Keys     *struct {
+			P256dh string `json:"p256dh"`
+			Auth   string `json:"auth"`
+		} `json:"keys"`
+		NotifyMode  *string `json:"notifyMode"`
+		ShowMessage *bool   `json:"showMessage"`
+		Collect     *bool   `json:"collect"`
+	}
+	dec := json.NewDecoder(bytes.NewReader(args.Push))
+	dec.DisallowUnknownFields() // a misspelled showMessage must not pass for a saved one
+	if err := dec.Decode(&in); err != nil {
+		return nil, invalid("push: " + err.Error())
+	}
+	collects := in != nil && in.Collect != nil
+	if in != nil {
+		if collects && (!*in.Collect || in.Endpoint != nil || in.Keys != nil) {
+			return nil, invalid("push.collect is true or absent, and goes without endpoint and keys")
+		}
+		if (in.Endpoint == nil) != (in.Keys == nil) {
+			return nil, invalid("push.endpoint and push.keys belong together")
+		}
+		if in.NotifyMode != nil && !store.ValidPushMode(*in.NotifyMode) {
+			return nil, invalid(invalidPushMode().Description)
+		}
+		if in.Endpoint != nil {
+			if a.vapidPublicKey == "" {
+				return nil, forbidden("notifications are not set up on this server")
+			}
+			// The server will POST to this address: see createPushSubscription.
+			if err := pushEndpointPolicy.CheckURLString(*in.Endpoint); err != nil {
+				return nil, invalid("push.endpoint is not a permitted URL: " + err.Error())
+			}
+			if err := webpush.CheckKeys(in.Keys.P256dh, in.Keys.Auth); err != nil {
+				return nil, invalid("push.keys: " + err.Error())
+			}
+		}
+	}
+
+	var out *devicePush
+	sid := pr.Session.ID
+	mErr := a.withUserTx(ctx, userID, func(tx *store.UserTx) *MethodError {
+		fail := func(err error) *MethodError {
+			if errors.Is(err, store.ErrSessionEnded) {
+				return forbidden("this device is no longer signed in")
+			}
+			return &MethodError{Type: errServerFail, Description: err.Error()}
+		}
+		if in == nil {
+			if _, err := tx.ClearDevicePush(ctx, sid); err != nil {
+				return fail(err)
+			}
+			return nil
+		}
+		reg := store.PushSubscriptionInput{SessionID: &sid, NotifyMode: in.NotifyMode, ShowMessage: in.ShowMessage}
+		if in.Endpoint != nil || collects {
+			if reg.Collects = collects; !collects {
+				reg.Endpoint, reg.KeysP256dh, reg.KeysAuth = *in.Endpoint, in.Keys.P256dh, in.Keys.Auth
+			}
+			ps, err := tx.SetDevicePush(ctx, reg)
+			if err != nil {
+				return fail(err)
+			}
+			out = devicePushOf(&ps)
+			return nil
+		}
+		// Only the choices: the registration itself, and whether it has expired, stay.
+		ps, err := tx.DevicePush(ctx, sid)
+		if err != nil {
+			return fail(err)
+		}
+		if ps == nil {
+			return invalid("this device has no registration to change: send endpoint and keys, or collect")
+		}
+		if in.NotifyMode != nil {
+			if _, err := tx.SetPushSubscriptionMode(ctx, ps.ID, *in.NotifyMode); err != nil {
+				return fail(err)
+			}
+			ps.NotifyMode = *in.NotifyMode
+		}
+		if in.ShowMessage != nil {
+			if _, err := tx.SetPushSubscriptionShowMessage(ctx, ps.ID, *in.ShowMessage); err != nil {
+				return fail(err)
+			}
+			ps.ShowMessage = *in.ShowMessage
+		}
+		out = devicePushOf(ps)
+		return nil
+	})
+	if mErr != nil {
+		return nil, mErr
+	}
+	return mustMarshal(map[string]any{"accountId": userID.String(), "push": out}), nil
+}
+
+// maxCollectShown bounds what one AppDevice/collect says was shown: more than can wait.
+const maxCollectShown = 100
+
+// appDeviceCollect is AppDevice/collect (#308, ADR-075 section 1): a phone that nothing
+// can send to fetches its notifications. They were decided and worded when the mail came,
+// as for every other device. One stays until the phone says that it was shown, so an
+// answer that got lost on the way loses nothing.
+func (a *API) appDeviceCollect(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
+	var args struct {
+		AccountID string   `json:"accountId"`
+		Shown     []string `json:"shown"`
+	}
+	if err := json.Unmarshal(rawArgs, &args); err != nil {
+		return nil, &MethodError{Type: errInvalidArguments, Description: err.Error()}
+	}
+	if mErr := resolveAccount(userID, args.AccountID); mErr != nil {
+		return nil, mErr
+	}
+	pr := auth.PrincipalFromContext(ctx)
+	if pr.Kind != auth.PrincipalAppDevice {
+		return nil, forbidden("AppDevice/collect is available only to the Mailroom app")
+	}
+	if len(args.Shown) > maxCollectShown {
+		return nil, &MethodError{Type: errInvalidArguments, Description: "shown has too many ids"}
+	}
+	shown := make([]ulid.ULID, 0, len(args.Shown))
+	for _, s := range args.Shown {
+		id, err := ulid.Parse(s)
+		if err != nil {
+			return nil, &MethodError{Type: errInvalidArguments, Description: "shown: not an id"}
+		}
+		shown = append(shown, id)
+	}
+	var (
+		notes []store.PushNote
+		push  *store.PushSubscription
+	)
+	if mErr := a.withUserTx(ctx, userID, func(tx *store.UserTx) *MethodError {
+		var err error
+		if push, err = tx.DevicePush(ctx, pr.Session.ID); err == nil && push != nil {
+			notes, err = tx.WaitingPush(ctx, push.ID, shown)
+		}
+		if err != nil {
+			return &MethodError{Type: errServerFail, Description: err.Error()}
+		}
+		return nil
+	}); mErr != nil {
+		return nil, mErr
+	}
+	list := make([]map[string]any, 0, len(notes))
+	for _, n := range notes {
+		list = append(list, map[string]any{"id": n.ID.String(), "notification": n.Payload})
+	}
+	// push tells the phone when it has been turned off elsewhere.
+	return mustMarshal(map[string]any{"accountId": userID.String(), "push": devicePushOf(push), "list": list}), nil
 }
 
 // ---- user agent description ------------------------------------------------

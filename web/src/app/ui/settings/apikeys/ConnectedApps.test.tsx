@@ -16,7 +16,7 @@ import type { ApiKey, OAuthClient } from "@mailroom/client-core/jmap";
 import { ApiKeysBody } from "../rows/ApiKeysRow";
 import type { ApiKeysApi } from "./api";
 import { axeViolations } from "./axe.testdata";
-import { APP_MANUAL, APP_UNVERIFIED, APP_VERIFIED, CLIENT, KEY } from "./fixtures.testdata";
+import { APP_MANUAL, APP_UNVERIFIED, APP_VERIFIED, CLIENT, KEY, NO_WEBHOOKS } from "./fixtures.testdata";
 import { settle } from "../../../../testing/settle";
 
 const REVOKED_APP: ApiKey = { ...APP_UNVERIFIED, id: "01APPREVOKEDREVOKEDREVOK1", name: "Old Tool", revokedAt: "2026-10-01T00:00:00Z" };
@@ -37,6 +37,7 @@ const createClient = vi.fn(
 const deleteClient = vi.fn(async (..._a: unknown[]) => ({ ok: true as const }));
 let clients: OAuthClient[] = [];
 const api: ApiKeysApi = {
+  webhooks: NO_WEBHOOKS,
   capability: () => ({}),
   list: async () => ROWS,
   create: async () => ({ ok: false, error: { type: "x" } }),

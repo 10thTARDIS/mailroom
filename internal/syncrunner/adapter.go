@@ -12,6 +12,7 @@ import (
 	"github.com/oklog/ulid/v2"
 
 	"mailroom/internal/notify"
+	"mailroom/internal/servertext"
 	"mailroom/internal/store"
 	"mailroom/internal/webpush"
 )
@@ -213,36 +214,194 @@ func (p *StorePushNotifier) NotifyNewMail(ctx context.Context, userID ulid.ULID,
 			}
 			counts.AboveLine, counts.VIP, counts.AboveLineOrVIP = pc.AboveLine, pc.VIP, pc.AboveLineOrVIP
 		}
-		payloads := map[int][]byte{}
+		lang := servertext.EnglishLocale
+		if prefs.Language != nil {
+			lang = servertext.Negotiate(*prefs.Language, "")
+		}
+		topic := "account-" + acct.ID.String()
+		summaries := map[int][]byte{}
+		each := map[notify.Category][]note{}
 		for i, sub := range subs {
-			n := notify.Decide(modes[i], counts, quietNow, quiet.AllowVIP)
+			category := notify.Choose(modes[i], quietNow, quiet.AllowVIP)
+			n := counts.Of(category)
 			if n == 0 {
 				continue
 			}
-			payload, ok := payloads[n]
-			if !ok {
-				if payload, err = newMailPayload(acct.Name, n); err != nil {
+			var notes []note
+			if sub.ShowMessage && n <= maxMessagesNamed {
+				list, ok := each[category]
+				if !ok {
+					if list, err = messagePayloads(ctx, tx, lang, ids, prefs.LineThreshold, category, n); err != nil {
+						return err
+					}
+					each[category] = list
+				}
+				notes = list
+			}
+			if notes == nil && sub.Collects {
+				// It has not been told about the last ones yet: one count for all of them.
+				waiting, err := tx.PushWaitingCount(ctx, sub.ID, topic)
+				if err != nil {
 					return err
 				}
-				payloads[n] = payload
+				payload, err := newMailPayload(acct.Name, n+waiting)
+				if err != nil {
+					return err
+				}
+				notes = []note{{payload: payload, topic: topic, class: store.PushClassMail, messages: n + waiting}}
 			}
-			res, serr := p.sender.Send(ctx, webpush.Subscription{
-				Endpoint: sub.Endpoint,
-				P256dh:   sub.KeysP256dh,
-				Auth:     sub.KeysAuth,
-			}, payload)
-			switch {
-			case serr != nil:
-				p.log.Warn("web push send failed; keeping subscription for retry",
-					"account_id", acct.ID.String(), "err", serr)
-			case res == webpush.Gone:
-				if merr := tx.MarkPushSubscriptionExpired(ctx, sub.ID); merr != nil {
-					return merr
+			if notes == nil {
+				summary, ok := summaries[n]
+				if !ok {
+					if summary, err = newMailPayload(acct.Name, n); err != nil {
+						return err
+					}
+					summaries[n] = summary
+				}
+				notes = []note{{payload: summary, topic: topic, class: store.PushClassMail}}
+			}
+			for _, one := range notes {
+				sent, err := p.deliver(ctx, tx, sub, one, "account_id", acct.ID.String())
+				if err != nil {
+					return err
+				}
+				if !sent {
+					break // the same endpoint would fail for the others too
 				}
 			}
 		}
 		return nil
 	})
+}
+
+// note is one notification, and what a device that fetches needs to know about it
+// (store.PushNote).
+type note struct {
+	payload  []byte
+	topic    string
+	class    string
+	message  *ulid.ULID
+	messages int
+}
+
+// deliver sends one payload to one device: the only place that does, whatever the
+// channel. For a phone that nothing can send to, it is kept until the phone asks. sent is false when it did not arrive. An endpoint that is gone is retired; any
+// other failure keeps the registration for a later try. The error is the store's alone.
+func (p *StorePushNotifier) deliver(ctx context.Context, tx *store.UserTx, sub store.PushSubscription, n note, about ...any) (sent bool, err error) {
+	if sub.Collects {
+		return true, tx.KeepPush(ctx, sub.ID, store.PushNote{
+			Topic: n.topic, Class: n.class, MessageID: n.message, Messages: n.messages, Payload: n.payload})
+	}
+	res, serr := p.sender.Send(ctx, webpush.Subscription{
+		Endpoint: sub.Endpoint, P256dh: sub.KeysP256dh, Auth: sub.KeysAuth}, n.payload)
+	if serr != nil {
+		p.log.Warn("push send failed; keeping subscription for retry", append(about, "err", serr)...)
+		return false, nil
+	}
+	if res == webpush.Gone {
+		return false, tx.MarkPushSubscriptionExpired(ctx, sub.ID)
+	}
+	return true, nil
+}
+
+// pushEvent sends one notification that is not about new mail to every active device of
+// the user, if notify.Interrupts lets it. held reports that quiet hours kept it back.
+func (p *StorePushNotifier) pushEvent(ctx context.Context, userID ulid.ULID, event notify.Event, payload []byte, about ...any) (held bool, err error) {
+	about = append(about, "event", string(event))
+	err = p.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
+		subs, err := tx.ListActivePushSubscriptions(ctx)
+		if err != nil || len(subs) == 0 {
+			return err
+		}
+		// The settings are read only when they can matter: a security alert must not fail
+		// because they could not be read.
+		if !notify.Interrupts(event, true) {
+			prefs, err := tx.GetDeskPreferences(ctx)
+			if err != nil {
+				return err
+			}
+			if !notify.Interrupts(event, quietHoursOf(prefs.QuietHours).Active(p.now())) {
+				held = true
+				return nil
+			}
+		}
+		one := note{payload: payload, topic: string(event) + "-" + ulid.Make().String(), class: store.PushClassNotice}
+		if event == notify.SecurityAlert {
+			one.class = store.PushClassAlert
+		}
+		for _, sub := range subs {
+			if _, err := p.deliver(ctx, tx, sub, one, about...); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return held, err
+}
+
+// maxMessagesNamed is how many messages of one pass a device is told about one by one
+// (ADR-073 section 2). More become one notification with the count: a phone that has
+// been off should not buzz forty times.
+const maxMessagesNamed = 3
+
+// messagePayloads is one payload for each message of the category, oldest first, so the
+// newest ends up on top. It returns nil when the messages found do not account for the n
+// that were counted (one was removed in between): the caller then says the count, which
+// is never a claim about a particular message.
+func messagePayloads(ctx context.Context, tx *store.UserTx, lang servertext.Locale, ids []ulid.ULID, threshold float32, category notify.Category, n int) ([]note, error) {
+	important := category == notify.AboveLine || category == notify.AboveLineOrVIP
+	vip := category == notify.VIP || category == notify.AboveLineOrVIP
+	msgs, err := tx.PushMessages(ctx, ids, threshold, important, vip, maxMessagesNamed+1)
+	if err != nil {
+		return nil, err
+	}
+	if len(msgs) != n {
+		return nil, nil
+	}
+	out := make([]note, 0, len(msgs))
+	for _, m := range msgs {
+		b, err := messagePayload(lang, m)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, note{payload: b, topic: "message-" + m.ID.String(), class: store.PushClassMail, message: &m.ID})
+	}
+	return out, nil
+}
+
+// messagePayload is the notification for one message (ADR-073): who wrote it, the
+// subject, the message's id for the buttons, and the words the service worker needs. The
+// worker has no catalog of its own, so its words travel with the notification, in the
+// language the user reads.
+func messagePayload(lang servertext.Locale, m store.PushMessage) ([]byte, error) {
+	title := notify.SenderLine(m.FromName, m.FromAddress)
+	if title == "" {
+		title = lang.T("server.push.noSender")
+	}
+	subject := notify.SubjectLine(m.Subject)
+	if subject == "" {
+		subject = lang.T("server.push.noSubject")
+	}
+	id := m.ID.String()
+	b, err := json.Marshal(pushPayload{
+		Title: title,
+		Body:  subject,
+		URL:   "/#/inbox?m=" + id,
+		Tag:   "message-" + id,
+		Ref:   id,
+		Actions: []pushAction{
+			{Action: "archive", Title: lang.T("server.push.archive")},
+			{Action: "reply", Title: lang.T("server.push.reply")},
+		},
+		Said: map[string]string{
+			"handled": lang.T("server.push.handled"),
+			"failed":  lang.T("server.push.failed"),
+		},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("syncrunner: marshal message push payload: %w", err)
+	}
+	return b, nil
 }
 
 // quietHoursOf converts the stored setting into internal/notify's terms.
@@ -257,11 +416,25 @@ func quietHoursOf(q store.QuietHours) notify.QuietHours {
 	}
 }
 
-// pushPayload is the minimal notification the service worker renders.
+// pushPayload is the notification the service worker renders. The part after URL is
+// there only for a notification about one message.
 type pushPayload struct {
 	Title string `json:"title"`
 	Body  string `json:"body"`
 	URL   string `json:"url"`
+	// Tag makes a repeated notification for one message replace the first.
+	Tag string `json:"tag,omitempty"`
+	// Ref is the message's id. It opens nothing without the user's sign-in.
+	Ref     string       `json:"ref,omitempty"`
+	Actions []pushAction `json:"actions,omitempty"`
+	// Said is what the worker says after a button: "handled" and "failed".
+	Said map[string]string `json:"said,omitempty"`
+}
+
+// pushAction is one button of a notification.
+type pushAction struct {
+	Action string `json:"action"`
+	Title  string `json:"title"`
 }
 
 // newMailPayload builds the small JSON body for a new-mail notification.
@@ -299,34 +472,7 @@ func (p *StorePushNotifier) PushReconnectNeeded(ctx context.Context, userID, acc
 	if err != nil {
 		return false, fmt.Errorf("syncrunner: marshal reconnect payload: %w", err)
 	}
-	err = p.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
-		subs, err := tx.ListActivePushSubscriptions(ctx)
-		if err != nil || len(subs) == 0 {
-			return err
-		}
-		prefs, err := tx.GetDeskPreferences(ctx)
-		if err != nil {
-			return err
-		}
-		if quietHoursOf(prefs.QuietHours).Active(p.now()) {
-			quiet = true
-			return nil
-		}
-		for _, sub := range subs {
-			res, serr := p.sender.Send(ctx, webpush.Subscription{
-				Endpoint: sub.Endpoint, P256dh: sub.KeysP256dh, Auth: sub.KeysAuth}, payload)
-			switch {
-			case serr != nil:
-				p.log.Warn("reconnect push failed; keeping subscription", "account_id", accountID.String(), "err", serr)
-			case res == webpush.Gone:
-				if merr := tx.MarkPushSubscriptionExpired(ctx, sub.ID); merr != nil {
-					return merr
-				}
-			}
-		}
-		return nil
-	})
-	return quiet, err
+	return p.pushEvent(ctx, userID, notify.Reconnect, payload, "account_id", accountID.String())
 }
 
 // NotifyAgentAlert pushes an API-key alert (#49, ADR-042 §6) to every active
@@ -339,32 +485,10 @@ func (p *StorePushNotifier) NotifyAgentAlert(ctx context.Context, userID ulid.UL
 	if err != nil {
 		return fmt.Errorf("syncrunner: marshal alert payload: %w", err)
 	}
-	return p.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
-		subs, err := tx.ListActivePushSubscriptions(ctx)
-		if err != nil || len(subs) == 0 {
-			return err
-		}
-		if !urgent {
-			prefs, err := tx.GetDeskPreferences(ctx)
-			if err != nil {
-				return err
-			}
-			if quietHoursOf(prefs.QuietHours).Active(p.now()) {
-				return nil
-			}
-		}
-		for _, sub := range subs {
-			res, serr := p.sender.Send(ctx, webpush.Subscription{
-				Endpoint: sub.Endpoint, P256dh: sub.KeysP256dh, Auth: sub.KeysAuth}, payload)
-			switch {
-			case serr != nil:
-				p.log.Warn("agent alert push failed; keeping subscription", "err", serr)
-			case res == webpush.Gone:
-				if merr := tx.MarkPushSubscriptionExpired(ctx, sub.ID); merr != nil {
-					return merr
-				}
-			}
-		}
-		return nil
-	})
+	event := notify.Approval
+	if urgent {
+		event = notify.SecurityAlert
+	}
+	_, err = p.pushEvent(ctx, userID, event, payload)
+	return err
 }

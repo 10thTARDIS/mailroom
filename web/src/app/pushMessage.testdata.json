@@ -1,0 +1,15 @@
+{
+  "title": "Ann",
+  "body": "Lunch",
+  "url": "/#/inbox?m=01J0EXAMP1EMESSAGE00000000",
+  "tag": "message-01J0EXAMP1EMESSAGE00000000",
+  "ref": "01J0EXAMP1EMESSAGE00000000",
+  "actions": [
+    { "action": "archive", "title": "Archive" },
+    { "action": "reply", "title": "Reply" }
+  ],
+  "said": {
+    "failed": "Not archived. Open Mailroom to try again.",
+    "handled": "Already handled"
+  }
+}

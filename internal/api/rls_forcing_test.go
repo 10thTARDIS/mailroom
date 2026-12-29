@@ -213,12 +213,21 @@ var crossUserProbedMethods = map[string]bool{
 	// First-party app devices (ADR-061): an app's own device row, never another
 	// user's.
 	"AppDevice/get": true,
+	// An app's own notifications: never another user's registration.
+	"AppDevice/setPush": true,
+	// The notifications that wait for it: never another user's, which name who wrote.
+	"AppDevice/collect": true,
 
 	// Agent access (#49): another user's keys, their audit and their approval
 	// queue.
-	"ApiKey/get":       true,
-	"ApiKey/set":       true,
-	"ApiKey/getEvents": true,
+	"ApiKey/get": true,
+	// Webhooks (#371): where another user's mail is announced, and the secret of it.
+	"Webhook/get":         true,
+	"Webhook/set":         true,
+	"Webhook/test":        true,
+	"Webhook/getAttempts": true,
+	"ApiKey/set":          true,
+	"ApiKey/getEvents":    true,
 	// The merged Activity list (ADR-053): every source it reads, for another user.
 	"Activity/list": true,
 	// One-click unsubscribe (ADR-070): another user's message, and what they

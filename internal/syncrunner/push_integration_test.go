@@ -14,6 +14,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -21,6 +22,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/oklog/ulid/v2"
 
+	"mailroom/internal/servertext"
 	"mailroom/internal/store"
 	"mailroom/internal/webpush"
 )
@@ -28,6 +30,10 @@ import (
 type recordingSender struct {
 	mu   sync.Mutex
 	sent map[string]string // endpoint -> body text
+	all  map[string][]pushPayload
+	raw  map[string][]string
+	// result is what the push service answers (zero: delivered).
+	result webpush.Result
 }
 
 func (r *recordingSender) Send(_ context.Context, sub webpush.Subscription, payload []byte) (webpush.Result, error) {
@@ -36,7 +42,12 @@ func (r *recordingSender) Send(_ context.Context, sub webpush.Subscription, payl
 	var p pushPayload
 	_ = json.Unmarshal(payload, &p)
 	r.sent[sub.Endpoint] = p.Body
-	return webpush.Delivered, nil
+	if r.all == nil {
+		r.all, r.raw = map[string][]pushPayload{}, map[string][]string{}
+	}
+	r.all[sub.Endpoint] = append(r.all[sub.Endpoint], p)
+	r.raw[sub.Endpoint] = append(r.raw[sub.Endpoint], string(payload))
+	return r.result, nil
 }
 
 type pushFixture struct {
@@ -132,12 +143,17 @@ func (f *pushFixture) quiet(t *testing.T, q store.QuietHours) {
 
 func (f *pushFixture) notify(t *testing.T, at time.Time, ids []ulid.ULID) map[string]string {
 	t.Helper()
-	rec := &recordingSender{sent: map[string]string{}}
+	return f.record(t, at, ids, webpush.Delivered).sent
+}
+
+func (f *pushFixture) record(t *testing.T, at time.Time, ids []ulid.ULID, answer webpush.Result) *recordingSender {
+	t.Helper()
+	rec := &recordingSender{sent: map[string]string{}, result: answer}
 	n := NewStorePushNotifier(f.st, rec, discardLogger()).WithClock(func() time.Time { return at })
 	if err := n.NotifyNewMail(context.Background(), f.user, f.account, len(ids), ids); err != nil {
 		t.Fatalf("NotifyNewMail: %v", err)
 	}
-	return rec.sent
+	return rec
 }
 
 func f64(v float64) *float64 { return &v }
@@ -224,5 +240,127 @@ func TestPushAccountSwitchedOff(t *testing.T) {
 	f.account.NotifyPush = true
 	if got := f.notify(t, time.Now(), ids)[all]; got != "1 new message in Work" {
 		t.Errorf("control, push on: told %q", got)
+	}
+}
+
+// showing turns "Show who wrote and the subject" on for a device.
+func (f *pushFixture) showing(t *testing.T, endpoint string) string {
+	t.Helper()
+	f.exec(t, `UPDATE app.push_subscriptions SET show_message = true WHERE endpoint = $1 AND user_id = $2`, endpoint, f.user.String())
+	return endpoint
+}
+
+func (f *pushFixture) written(t *testing.T, name, from, subject string, score *float64) ulid.ULID {
+	t.Helper()
+	id := f.message(t, from, score)
+	f.exec(t, `UPDATE app.messages SET from_name = $2, subject = $3 WHERE id = $1`, id.String(), name, subject)
+	return id
+}
+
+func bodies(ps []pushPayload) string {
+	var b []string
+	for _, p := range ps {
+		b = append(b, p.Title+": "+p.Body)
+	}
+	return strings.Join(b, " | ")
+}
+
+// ADR-073: a device that asked is told who wrote and the subject, one notification for
+// each message it would have been counted for, and every other device exactly what it was
+// told before.
+func TestPushNamesEachMessage(t *testing.T) {
+	f := newPushFixture(t)
+	f.vip(t, "boss@example.com")
+	plain := f.device(t, "plain", "all")
+	all := f.showing(t, f.device(t, "all", "all"))
+	above := f.showing(t, f.device(t, "above", "above_line"))
+	vip := f.showing(t, f.device(t, "vip", "vip"))
+	either := f.showing(t, f.device(t, "either", "above_line_or_vip"))
+	news := f.written(t, "News", "news@example.com", "Today", f64(0.9))
+	ids := []ulid.ULID{news,
+		f.written(t, "", "boss@example.com", "", f64(0.1)),
+		f.written(t, "pay@bank.example", "x@evil.example", "Act now", nil),
+	}
+	noon := time.Date(2026, 10, 14, 12, 0, 0, 0, time.UTC)
+	rec := f.record(t, noon, ids, webpush.Delivered)
+
+	const n, b, x = "News: Today", "boss@example.com: (no subject)", "pay@bank.example <x@evil.example>: Act now"
+	for ep, want := range map[string]string{
+		plain:  "New mail: 3 new messages in Work",
+		all:    n + " | " + b + " | " + x,
+		above:  n,
+		vip:    b,
+		either: n + " | " + b,
+	} {
+		if got := bodies(rec.all[ep]); got != want {
+			t.Errorf("%s: told %q, want %q", ep, got, want)
+		}
+	}
+	if raw := rec.raw[plain][0]; strings.Contains(raw, "ref") || strings.Contains(raw, "actions") || strings.Contains(raw, news.String()) {
+		t.Errorf("a device that did not ask got more than the count: %s", raw)
+	}
+	p := rec.all[all][0]
+	if p.Ref != news.String() || p.Tag != "message-"+news.String() || p.URL != "/#/inbox?m="+news.String() {
+		t.Errorf("payload does not name its message: %+v", p)
+	}
+	if len(p.Actions) != 2 || p.Actions[0] != (pushAction{"archive", "Archive"}) || p.Actions[1] != (pushAction{"reply", "Reply"}) {
+		t.Errorf("actions = %+v", p.Actions)
+	}
+
+	// Quiet hours still decide which mail: only the VIP's.
+	f.quiet(t, store.QuietHours{Enabled: true, Start: 0, End: 1439, Days: 127, Timezone: "UTC", AllowVIP: true})
+	if got := bodies(f.record(t, noon, ids, webpush.Delivered).all[all]); got != b {
+		t.Errorf("in quiet hours: told %q, want only the VIP", got)
+	}
+}
+
+// Three are named; four are counted.
+func TestPushNamesAtMostThree(t *testing.T) {
+	f := newPushFixture(t)
+	ep := f.showing(t, f.device(t, "d", "all"))
+	var ids []ulid.ULID
+	for i := 0; i < 4; i++ {
+		ids = append(ids, f.written(t, "Ann", "ann@example.com", "Hello", nil))
+	}
+	if got := len(f.record(t, time.Now(), ids[:3], webpush.Delivered).all[ep]); got != 3 {
+		t.Errorf("three messages: %d notifications, want 3", got)
+	}
+	if got := bodies(f.record(t, time.Now(), ids, webpush.Delivered).all[ep]); got != "New mail: 4 new messages in Work" {
+		t.Errorf("four messages: told %q, want the count", got)
+	}
+	// One was removed between the sync and the notification: the count, never a list
+	// that silently leaves one out.
+	if got := bodies(f.record(t, time.Now(), []ulid.ULID{ids[0], ulid.Make()}, webpush.Delivered).all[ep]); got != "New mail: 2 new messages in Work" {
+		t.Errorf("one of two gone: told %q, want the count", got)
+	}
+	// An endpoint that is gone is tried once, not once for each message.
+	if got := len(f.record(t, time.Now(), ids[:3], webpush.Gone).all[ep]); got != 1 {
+		t.Errorf("gone endpoint: %d sends, want 1", got)
+	}
+	if got := len(f.record(t, time.Now(), ids[:3], webpush.Delivered).all[ep]); got != 0 {
+		t.Errorf("gone endpoint was used again: %d sends", got)
+	}
+}
+
+// The worst text a message can carry still fits what a push service takes (4,096 bytes
+// encrypted), and the words follow the user's language.
+func TestPushPayloadSizeAndLanguage(t *testing.T) {
+	f := newPushFixture(t)
+	ep := f.showing(t, f.device(t, "d", "all"))
+	worst := strings.Repeat("<", 5000) // six bytes each in JSON
+	id := f.written(t, worst, "ann@example.com", worst, nil)
+	raw := f.record(t, time.Now(), []ulid.ULID{id}, webpush.Delivered).raw[ep][0]
+	if len(raw) > 3000 {
+		t.Errorf("payload is %d bytes", len(raw))
+	}
+	pseudo := servertext.Pseudo
+	if err := f.st.UserTx(context.Background(), f.user, func(tx *store.UserTx) error {
+		return tx.UpdateDeskPreferences(context.Background(), store.DeskPreferencesPatch{SetLanguage: true, Language: &pseudo})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	p := f.record(t, time.Now(), []ulid.ULID{id}, webpush.Delivered).all[ep][0]
+	if p.Actions[0].Title == "Archive" || p.Actions[0].Title == "" || p.Said["failed"] == "" {
+		t.Errorf("the words did not follow the language: %+v", p)
 	}
 }

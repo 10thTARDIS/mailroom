@@ -6,6 +6,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sort"
+	"strings"
 
 	"github.com/oklog/ulid/v2"
 
@@ -39,6 +41,10 @@ func savedSearchObject(s store.SavedSearch) map[string]any {
 		"query":     s.Query,
 		"inSidebar": s.InSidebar,
 		"position":  s.Position,
+
+		"showInInbox":      s.InInbox,
+		"inboxPosition":    s.InboxPosition,
+		"isInboxCollapsed": s.InboxCollapsed,
 	}
 }
 
@@ -106,6 +112,15 @@ type savedSearchWrite struct {
 	Query     *string `json:"query"`
 	InSidebar *bool   `json:"inSidebar"`
 	Position  *int    `json:"position"`
+
+	// How the Inbox shows it (ADR-069). Unlike the ones above, left out means unchanged.
+	ShowInInbox      *bool    `json:"showInInbox"`
+	InboxPosition    *float64 `json:"inboxPosition"`
+	IsInboxCollapsed *bool    `json:"isInboxCollapsed"`
+}
+
+func (w savedSearchWrite) inbox() store.SavedSearchInbox {
+	return store.SavedSearchInbox{Show: w.ShowInInbox, Position: w.InboxPosition, Collapsed: w.IsInboxCollapsed}
 }
 
 func (w savedSearchWrite) toStore() store.SavedSearch {
@@ -168,29 +183,43 @@ func (a *API) savedSearchSet(ctx context.Context, userID ulid.ULID, rawArgs json
 				res.NotCreated[cid] = SetError{Type: setInvalidProps, Description: e.Error()}
 				continue
 			}
-			s := w.toStore()
-			id, e := tx.CreateSavedSearch(ctx, s)
+			s, e := tx.CreateSavedSearch(ctx, w.toStore(), w.inbox())
 			if e != nil {
 				res.NotCreated[cid] = savedSearchSetError(e)
 				continue
 			}
-			s.ID = id
-			created[cid] = id
+			created[cid] = s.ID
 			res.Created[cid] = savedSearchObject(s)
 		}
 
+		// The ones that leave the Inbox go first, so that one call can put another in
+		// the place they free.
+		updates := map[string]savedSearchWrite{}
+		order := make([]string, 0, len(args.Update))
 		for id, raw := range args.Update {
-			sid, ok := resolveSetID(id, created)
-			if !ok {
-				res.NotUpdated[id] = SetError{Type: setNotFound}
-				continue
-			}
 			var w savedSearchWrite
 			if e := json.Unmarshal(raw, &w); e != nil {
 				res.NotUpdated[id] = SetError{Type: setInvalidProps, Description: e.Error()}
 				continue
 			}
-			found, e := tx.UpdateSavedSearch(ctx, sid, w.toStore())
+			updates[id] = w
+			order = append(order, id)
+		}
+		leaves := func(id string) bool { show := updates[id].ShowInInbox; return show != nil && !*show }
+		sort.Slice(order, func(i, j int) bool {
+			if a, b := leaves(order[i]), leaves(order[j]); a != b {
+				return a
+			}
+			return order[i] < order[j]
+		})
+		for _, id := range order {
+			w := updates[id]
+			sid, ok := resolveSetID(id, created)
+			if !ok {
+				res.NotUpdated[id] = SetError{Type: setNotFound}
+				continue
+			}
+			found, e := tx.UpdateSavedSearch(ctx, sid, w.toStore(), w.inbox())
 			if e != nil {
 				res.NotUpdated[id] = savedSearchSetError(e)
 				continue
@@ -249,6 +278,10 @@ func savedSearchSetError(err error) SetError {
 		return SetError{Type: setInvalidProps,
 			Description: "a saved search with that name already exists",
 			Properties:  []string{"name"}}
+	}
+	if errors.Is(err, store.ErrTooManyInboxSearches) {
+		return SetError{Type: setOverQuota, Properties: []string{"showInInbox"},
+			Description: strings.TrimPrefix(err.Error(), "store: ")}
 	}
 	return SetError{Type: setInvalidProps, Description: err.Error(),
 		Properties: []string{"name", "query"}}

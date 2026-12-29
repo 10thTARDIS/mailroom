@@ -106,6 +106,10 @@ type sidecarSavedSearch struct {
 	Query     string `json:"query"`
 	InSidebar bool   `json:"in_sidebar"`
 	Position  int    `json:"position"`
+	// The block above the Inbox list (ADR-069).
+	InInbox        bool    `json:"in_inbox"`
+	InboxPosition  float64 `json:"inbox_position"`
+	InboxCollapsed bool    `json:"inbox_collapsed"`
 }
 
 type sidecarTab struct {
@@ -534,6 +538,7 @@ func writeConfig(ctx context.Context, st *store.Store, opt Options) (map[string]
 	for _, s := range searches {
 		outSearches = append(outSearches, sidecarSavedSearch{
 			Name: s.Name, Query: s.Query, InSidebar: s.InSidebar, Position: s.Position,
+			InInbox: s.InInbox, InboxPosition: s.InboxPosition, InboxCollapsed: s.InboxCollapsed,
 		})
 	}
 	if err := writeJSON(opt.OutDir, "saved_searches.json", outSearches); err != nil {

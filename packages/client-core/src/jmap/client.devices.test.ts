@@ -46,8 +46,8 @@ async function clientWith(
   return { client, sent };
 }
 
-const answer = (name: string, value: unknown): Response =>
-  new Response(JSON.stringify({ methodResponses: [[name, value, "d"]], sessionState: "s1" }), {
+const answer = (name: string, value: unknown, id = "d"): Response =>
+  new Response(JSON.stringify({ methodResponses: [[name, value, id]], sessionState: "s1" }), {
     status: 200,
     headers: { "Content-Type": "application/json" },
   });
@@ -101,5 +101,36 @@ describe("signed-in devices on the wire", () => {
     const refused = await clientWith(true, () => answer("error", { type: "forbidden" }));
     expect(await refused.client.signedInDevices()).toBeNull();
     expect(await refused.client.signOutDevices("others")).toBeNull();
+  });
+});
+
+describe("an app registers the phone it runs on (#293)", () => {
+  const PUSH = { id: "P1", notifyMode: "all", showMessage: true, createdAt: "2026-10-01T00:00:00Z", expiredAt: null };
+
+  it("sends the registration under the devices capability and resolves to it", async () => {
+    const { client, sent } = await clientWith(true, (n) => answer(n, { accountId: "acct", push: PUSH }, "c0"));
+    const push = { endpoint: "https://push.example.com/x", keys: { p256dh: "p", auth: "a" }, showMessage: true };
+    expect(await client.setDevicePush(push)).toEqual(PUSH);
+    expect(sent[0]!.using).toContain(CAP_DEVICES);
+    expect(sent[0]!.methodCalls[0]!.slice(0, 2)).toEqual(["AppDevice/setPush", { accountId: "acct", push }]);
+  });
+
+  it("sends null to stop, not nothing", async () => {
+    const { client, sent } = await clientWith(true, (n) => answer(n, { accountId: "acct", push: null }, "c0"));
+    expect(await client.setDevicePush(null)).toBeNull();
+    expect(sent[0]!.methodCalls[0]![1]).toStrictEqual({ accountId: "acct", push: null });
+  });
+
+  it("fetches what waits for a phone, and says what it has shown", async () => {
+    const got = { push: { ...PUSH, collects: true }, list: [{ id: "N1", notification: { title: "New mail" } }] };
+    const { client, sent } = await clientWith(true, (n) => answer(n, { accountId: "acct", ...got }, "c0"));
+    expect(await client.collectPush(["N0"])).toMatchObject(got);
+    expect(sent[0]!.using).toContain(CAP_DEVICES);
+    expect(sent[0]!.methodCalls[0]!.slice(0, 2)).toEqual(["AppDevice/collect", { accountId: "acct", shown: ["N0"] }]);
+  });
+
+  it("rejects when the server refuses, so that the app can say so", async () => {
+    const { client } = await clientWith(true, () => answer("error", { type: "forbidden", description: "not set up" }, "c0"));
+    await expect(client.setDevicePush({ showMessage: true })).rejects.toThrow(/forbidden/);
   });
 });

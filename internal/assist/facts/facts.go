@@ -64,6 +64,12 @@ func Figures(answer string, sources []Source) []Invention {
 			out = append(out, Invention{Time, answer[c.Start:c.End]})
 		}
 	}
+	// "The 22nd" is a day, when the mail has 22 October.
+	for _, m := range ordinal.FindAllSubmatchIndex(rest, -1) {
+		if have.dayOfMonth(string(rest[m[2]:m[3]])) {
+			blank(rest, m[0], m[1])
+		}
+	}
 	for _, n := range numbers(string(rest)) {
 		if !have.numbers[n.value] {
 			out = append(out, Invention{Number, n.text})
@@ -76,6 +82,17 @@ func blank(b []byte, start, end int) {
 	for i := start; i < end; i++ {
 		b[i] = ' '
 	}
+}
+
+var ordinal = regexp.MustCompile(`\b(\d{1,2})(?:st|nd|rd|th)\b`)
+
+func (k known) dayOfMonth(n string) bool {
+	for d := range k.days {
+		if strings.TrimLeft(d[len(d)-2:], "0") == strings.TrimLeft(n, "0") {
+			return true
+		}
+	}
+	return false
 }
 
 type known struct {
@@ -95,6 +112,11 @@ func read(sources []Source) known {
 		for _, f := range dates.Find(s.Text, s.Sent) {
 			blank(rest, f.Start, f.End)
 			addDay(f.Day)
+			if f.Kind == dates.Relative { // "within 14 days" and "the 14 days"
+				for _, n := range numbers(s.Text[f.Start:f.End]) {
+					k.numbers[n.value] = true
+				}
+			}
 			if f.Unsure { // "next Friday" may be the coming one
 				addDay(f.Day.AddDate(0, 0, -7))
 				addDay(f.Day.AddDate(0, 0, 7))
@@ -111,12 +133,23 @@ func read(sources []Source) known {
 			if n, ok := dates.Numbers[w]; ok {
 				k.numbers[itoa(n)] = true
 			}
-			if d, ok := dates.Named(w); ok { // "closed on Sundays" names no date
+			d, ok := dates.Named(w)
+			if !ok {
+				d, ok = short[w]
+			}
+			if ok { // "closed on Sundays" names no date
 				k.weekdays[d] = true
 			}
 		}
 	}
 	return k
+}
+
+// short names of weekdays. In a source they are enough to know that the day is
+// mentioned. They are no dates by themselves: "sat" and "sun" are words too.
+var short = map[string]time.Weekday{
+	"sun": time.Sunday, "mon": time.Monday, "tue": time.Tuesday, "tues": time.Tuesday, "wed": time.Wednesday, "weds": time.Wednesday,
+	"thu": time.Thursday, "thur": time.Thursday, "thurs": time.Thursday, "fri": time.Friday, "sat": time.Saturday,
 }
 
 // date says whether a source has the day. The words "Friday" and "tomorrow" count from
@@ -230,7 +263,7 @@ func Names(answer string, sources []Source) []Invention {
 			continue
 		}
 		for _, w := range nameParts(strings.ToLower(word)) {
-			if !notNames[w] && !have[w] {
+			if _, day := dates.Named(w); !day && !notNames[w] && !have[w] {
 				out = append(out, Invention{Name, word})
 				break
 			}

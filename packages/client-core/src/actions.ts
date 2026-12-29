@@ -72,9 +72,9 @@ import { sectionFilter } from "./desk";
 import { labelNameProblem, owningArea } from "./labelNames";
 import { MAX_NAME_ATTEMPTS, bumpRuleName, nameTakenBy } from "./ruleIdentity";
 import type { OfflineActionQueue, QueuedAction } from "./queue";
-import type { QueuedSend } from "./sendQueue";
+import type { OutgoingFiles, QueuedFile, QueuedSend } from "./sendQueue";
 import type { Random } from "./host";
-import { asQueuedSend, newIdempotencyKey } from "./sendQueue";
+import { asQueuedSend, FileRefusedError, keyedDraft, newIdempotencyKey, withUploaded } from "./sendQueue";
 import { junkRestorePoints, notJunkPatch, notYetInJunk } from "./junk";
 import type { JunkRestorePoint } from "./junk";
 import { effectiveEmail } from "./store";
@@ -126,11 +126,95 @@ export type SetupApplyOutcome =
   | { kind: "busy" }
   | { kind: "failed"; message: string };
 
+/** A message to send, or to save. */
+export interface OutgoingMessage {
+  from: EmailAddress;
+  to: EmailAddress[];
+  cc?: EmailAddress[];
+  bcc?: EmailAddress[];
+  subject: string;
+  text: string;
+  /**
+   * The rich (HTML) body, when the user composed in rich-text mode. When
+   * present the draft becomes multipart/alternative: `text` is the plain-text
+   * fallback (RFC 2046 §5.1.4, least-rich first) and this is the text/html
+   * part. Absent = a plain-text-only send, exactly as before. The server
+   * SANITIZES this HTML before it is transmitted (internal/api/draft.go →
+   * SanitizeOutboundHTML) — the editor is a convenience, not a security
+   * boundary.
+   */
+  html?: string;
+  inReplyTo?: string[];
+  references?: string[];
+  /**
+   * The identity to submit through — sent ONLY when it is the exact,
+   * non-wildcard identity for `from`. The server re-derives the identity from
+   * the From address in the bytes it will transmit and REJECTS a submission
+   * whose `identityId` disagrees with that derivation (compose.Submit:
+   * `req.IdentityID != si.IdentityID` ⇒ ErrFromNotVerified). Sending a
+   * catchall's wildcard identity id alongside a concrete derived address is
+   * exactly that disagreement, so in the catchall case we let the server
+   * derive it — which is the whole point of spec §5's derived-alias model.
+   */
+  identityId?: Id;
+  /** Attachments, already uploaded (`JmapClient.upload` → blobId). The server
+   * checks that each blob belongs to this user before it reads a byte of it.
+   *
+   * `cid` + `disposition:"inline"` mark an INLINE image the user embedded in
+   * the HTML body: it is referenced from the body as `<img src="cid:…">` and
+   * disposed inline, so a recipient's client renders it in place and does NOT
+   * list it among the downloadable attachments (compose.Attachment.ContentID
+   * drives that server-side). A normal file attachment leaves both unset. */
+  attachments?: {
+    blobId: BlobId;
+    type: string;
+    name: string;
+    cid?: string;
+    disposition?: "inline" | "attachment";
+  }[];
+  /** Save only; do not submit. */
+  draftOnly?: boolean;
+  /** SEND LATER (#56): an RFC 3339 instant to hold the message until.
+   *
+   * The engine has always taken this — a submission IS a durable job with a
+   * fire-at time (spec §5/§16), and the default is "now + the undo window". So
+   * scheduling adds no new machinery; it only stops defaulting. Omitted means
+   * send now, exactly as before.
+   *
+   * Bounded by the session's `maxDelayedSend`, which the server now enforces
+   * rather than merely advertising. */
+  sendAt?: string;
+  /** SEND & ARCHIVE (#648): Emails the SERVER archives once this message has
+   * actually been sent — never on a failure, an Undo Send or exhausted
+   * retries. The client performs no archive of its own: v1.80.0 did, the
+   * moment the send was accepted, and a reply the provider then refused left
+   * its conversation archived. */
+  archiveOnSuccess?: Id[];
+  /** ENCRYPT (#47, ADR-038): ask the server to sign and encrypt to every To/Cc
+   * recipient and to the sender. Refused by the server (never downgraded) when it
+   * cannot; carried through the offline queue so a held send stays encrypted. */
+  encrypt?: boolean;
+  /** Ask recipients for a read receipt (RFC 8098). Off unless the user turned
+   * it on for THIS message. */
+  requestReceipt?: boolean;
+  /** REPLY/FORWARD (#456): the original this message quotes. The SERVER builds
+   * the quoted original into the body from its own stored bytes; the client
+   * sends only the user's own text. */
+  quoteOf?: QuoteOfInput;
+}
+
 /** How the app is told about a mutation that the server refused, or that
  * finally landed. The web shell renders these as toasts. */
 export interface ActionEvents {
   onError?: (message: string) => void;
   onInfo?: (message: string) => void;
+  /** A message left the queue for good, in place of `onInfo`. The submission can still
+   * be undone for as long as the server holds it. */
+  onSent?: (send: QueuedSend, submission: EmailSubmission | null) => void;
+  /** The server refused a message of the queue, which is about to forget it, in place
+   * of `onError`. With `send.draftId` it is still among the drafts. Without it, THIS IS
+   * THE ONLY COPY LEFT, so it is awaited. */
+  onSendRefused?: (send: QueuedSend, reason: string, accountId: Id) => void | Promise<void>;
 }
 
 /**
@@ -250,9 +334,14 @@ export class MailActions {
   private readonly events: ActionEvents;
   /** The host's randomness for idempotency keys, when it supplies one. */
   private readonly random: Random | undefined;
+  /** The files the host keeps for messages that wait, when it keeps any. */
+  private readonly files: OutgoingFiles | undefined;
   /** The drain in flight, or null. A PROMISE rather than a boolean so a
    * concurrent caller can await the one already running (see drain). */
   private draining: Promise<void> | null = null;
+  /** Somebody asked for a drain while one was running. */
+  private drainAsked = false;
+  private stopped = false;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   /** The coalescing state behind saveClientPreferences' debounce — see there. */
   private prefsTimer: ReturnType<typeof setTimeout> | null = null;
@@ -268,8 +357,10 @@ export class MailActions {
     sync: SyncEngine,
     events: ActionEvents = {},
     random?: Random,
+    files?: OutgoingFiles,
   ) {
     this.random = random;
+    this.files = files;
     this.client = client;
     this.store = store;
     this.queue = queue;
@@ -2618,6 +2709,42 @@ export class MailActions {
     }
   }
 
+  /**
+   * Changes how saved searches are shown in the Inbox (ADR-069): whether, where and
+   * folded or open. Shown at once, and put back when the server refuses.
+   */
+  async arrangeInboxSearches(
+    changes: Record<Id, Pick<SavedSearch, "showInInbox" | "inboxPosition" | "isInboxCollapsed">>,
+  ): Promise<boolean> {
+    const { accountId, savedSearches: before } = this.store.getState();
+    const update: Record<Id, Omit<SavedSearch, "id">> = {};
+    const after = { ...before };
+    for (const [id, change] of Object.entries(changes)) {
+      const cur = before[id];
+      if (!cur) continue;
+      after[id] = { ...cur, ...change };
+      // The server replaces the whole search on an update, apart from these three.
+      const { name, query, inSidebar, position } = cur;
+      update[id] = { name, query, inSidebar, position, ...change };
+    }
+    if (Object.keys(update).length === 0) return true;
+    this.store.putSavedSearches(Object.values(after));
+    let failed: string | null = null;
+    try {
+      const res = await this.client.savedSearchSet({ accountId, update });
+      const err = Object.values(res.notUpdated ?? {})[0];
+      if (err) failed = describeSetError(err, "Could not change the Inbox");
+    } catch (err) {
+      failed = describeError(err, "Could not change the Inbox");
+    }
+    if (failed !== null) {
+      this.store.putSavedSearches(Object.values(before));
+      this.events.onError?.(failed);
+    }
+    await this.loadSavedSearches();
+    return failed === null;
+  }
+
   async deleteSavedSearch(id: Id): Promise<boolean> {
     const accountId = this.store.getState().accountId;
     try {
@@ -3097,97 +3224,8 @@ export class MailActions {
 
   // -- compose / send --------------------------------------------------------
 
-  /**
-   * Saves a draft and (optionally) submits it.
-   *
-   * TWO round trips, on purpose: RFC 8620 result references are resolved only
-   * for TOP-LEVEL arguments (internal/api/request.go resolveReferences), so the
-   * submission's `emailId` — which lives inside `create` — cannot back-reference
-   * the Email/set that created the draft. The draft id has to come back to the
-   * client first.
-   *
-   * The From address is validated SERVER-SIDE against the user's verified
-   * identities (spec §5) and the failure comes back as a `forbiddenFrom`
-   * SetError. It is surfaced verbatim, because "your From is not verified" is
-   * information the user needs, not noise to swallow.
-   */
-  async sendMessage(input: {
-    from: EmailAddress;
-    to: EmailAddress[];
-    cc?: EmailAddress[];
-    bcc?: EmailAddress[];
-    subject: string;
-    text: string;
-    /**
-     * The rich (HTML) body, when the user composed in rich-text mode. When
-     * present the draft becomes multipart/alternative: `text` is the plain-text
-     * fallback (RFC 2046 §5.1.4, least-rich first) and this is the text/html
-     * part. Absent = a plain-text-only send, exactly as before. The server
-     * SANITIZES this HTML before it is transmitted (internal/api/draft.go →
-     * SanitizeOutboundHTML) — the editor is a convenience, not a security
-     * boundary.
-     */
-    html?: string;
-    inReplyTo?: string[];
-    references?: string[];
-    /**
-     * The identity to submit through — sent ONLY when it is the exact,
-     * non-wildcard identity for `from`. The server re-derives the identity from
-     * the From address in the bytes it will transmit and REJECTS a submission
-     * whose `identityId` disagrees with that derivation (compose.Submit:
-     * `req.IdentityID != si.IdentityID` ⇒ ErrFromNotVerified). Sending a
-     * catchall's wildcard identity id alongside a concrete derived address is
-     * exactly that disagreement, so in the catchall case we let the server
-     * derive it — which is the whole point of spec §5's derived-alias model.
-     */
-    identityId?: Id;
-    /** Attachments, already uploaded (`JmapClient.upload` → blobId). The server
-     * checks that each blob belongs to this user before it reads a byte of it.
-     *
-     * `cid` + `disposition:"inline"` mark an INLINE image the user embedded in
-     * the HTML body: it is referenced from the body as `<img src="cid:…">` and
-     * disposed inline, so a recipient's client renders it in place and does NOT
-     * list it among the downloadable attachments (compose.Attachment.ContentID
-     * drives that server-side). A normal file attachment leaves both unset. */
-    attachments?: {
-      blobId: BlobId;
-      type: string;
-      name: string;
-      cid?: string;
-      disposition?: "inline" | "attachment";
-    }[];
-    /** Save only; do not submit. */
-    draftOnly?: boolean;
-    /** SEND LATER (#56): an RFC 3339 instant to hold the message until.
-     *
-     * The engine has always taken this — a submission IS a durable job with a
-     * fire-at time (spec §5/§16), and the default is "now + the undo window". So
-     * scheduling adds no new machinery; it only stops defaulting. Omitted means
-     * send now, exactly as before.
-     *
-     * Bounded by the session's `maxDelayedSend`, which the server now enforces
-     * rather than merely advertising. */
-    sendAt?: string;
-    /** SEND & ARCHIVE (#648): Emails the SERVER archives once this message has
-     * actually been sent — never on a failure, an Undo Send or exhausted
-     * retries. The client performs no archive of its own: v1.80.0 did, the
-     * moment the send was accepted, and a reply the provider then refused left
-     * its conversation archived. */
-    archiveOnSuccess?: Id[];
-    /** ENCRYPT (#47, ADR-038): ask the server to sign and encrypt to every To/Cc
-     * recipient and to the sender. Refused by the server (never downgraded) when it
-     * cannot; carried through the offline queue so a held send stays encrypted. */
-    encrypt?: boolean;
-    /** Ask recipients for a read receipt (RFC 8098). Off unless the user turned
-     * it on for THIS message. */
-    requestReceipt?: boolean;
-    /** REPLY/FORWARD (#456): the original this message quotes. The SERVER builds
-     * the quoted original into the body from its own stored bytes; the client
-     * sends only the user's own text. */
-    quoteOf?: QuoteOfInput;
-  }): Promise<SendOutcome | null> {
-    const accountId = this.store.getState().accountId;
-
+  /** The queue's form of a message, with the key that makes every try of it one. */
+  private pendingSend(input: OutgoingMessage): QueuedSend {
     // A non-empty HTML body promotes the draft to multipart/alternative: the
     // plain `text` stays as the text/plain fallback and the HTML rides alongside
     // it. An absent/blank html leaves the message text/plain, unchanged.
@@ -3221,7 +3259,7 @@ export class MailActions {
     // key and the server answers with the submission it already made instead of
     // sending the message a second time (core/sendQueue.ts).
     const idempotencyKey = newIdempotencyKey(this.random);
-    const pending: QueuedSend = {
+    return {
       draft: draftCreate,
       draftId: null,
       submit: input.draftOnly !== true,
@@ -3232,10 +3270,42 @@ export class MailActions {
       ...(input.archiveOnSuccess?.length ? { archiveOnSuccess: input.archiveOnSuccess } : {}),
       ...(input.encrypt ? { encrypt: true } : {}),
     };
+  }
+
+  /**
+   * Sends by way of the queue: the message is on the device before anything is asked
+   * of the server, so it outlives the app at every moment (#306). For a host that the
+   * system may end at any time, and the only way to send files that still have to be
+   * uploaded. What becomes of it is told by `onSent` and `onSendRefused`.
+   */
+  async queueMessage(input: OutgoingMessage, files: readonly QueuedFile[] = []): Promise<void> {
+    await this.enqueueSend({ ...this.pendingSend(input), ...(files.length > 0 ? { files: [...files] } : {}) });
+    void this.drain();
+  }
+
+  /**
+   * Saves a draft and (optionally) submits it.
+   *
+   * TWO round trips, on purpose: RFC 8620 result references are resolved only
+   * for TOP-LEVEL arguments (internal/api/request.go resolveReferences), so the
+   * submission's `emailId` — which lives inside `create` — cannot back-reference
+   * the Email/set that created the draft. The draft id has to come back to the
+   * client first.
+   *
+   * The From address is validated SERVER-SIDE against the user's verified
+   * identities (spec §5) and the failure comes back as a `forbiddenFrom`
+   * SetError. It is surfaced verbatim, because "your From is not verified" is
+   * information the user needs, not noise to swallow.
+   */
+  async sendMessage(input: OutgoingMessage): Promise<SendOutcome | null> {
+    const accountId = this.store.getState().accountId;
+
+    const pending = this.pendingSend(input);
+    const { idempotencyKey } = pending;
 
     let draft: SetResult<Email>;
     try {
-      draft = await this.client.emailSet({ accountId, create: { d: draftCreate } });
+      draft = await this.client.emailSet({ accountId, create: { d: keyedDraft(pending) } });
     } catch (err) {
       if (isUnreachable(err)) return this.queueSend(pending, err);
       this.events.onError?.(describeError(err, "Could not save the draft"));
@@ -3633,6 +3703,46 @@ export class MailActions {
   }
 
   /**
+   * SENDS A FAILED MESSAGE AGAIN, as it is (#306): a new submission of the draft.
+   * The failed one is dismissed once the server took the new one, and not in the same
+   * call: that would dismiss it also when the new one is refused.
+   *
+   * The key is made from the failed submission's id. A second press, or a repeat after
+   * a lost answer, then gets the submission the first one made. When that fails too,
+   * it has an id of its own, and so a new key.
+   */
+  async resendFailed(submissionId: Id): Promise<EmailSubmission | null> {
+    const failed = this.store.getState().submissions[submissionId];
+    if (failed?.mailroomState !== "failed") return null;
+    try {
+      const res = await this.client.submissionSet({
+        accountId: this.store.getState().accountId,
+        create: {
+          s: {
+            emailId: failed.emailId,
+            identityId: failed.identityId,
+            idempotencyKey: `resend-${submissionId}`,
+            ...(failed.archiveOnSuccess?.length ? { archiveOnSuccess: failed.archiveOnSuccess } : {}),
+          },
+        },
+      });
+      const no = res.notCreated?.["s"];
+      const created = res.created?.["s"];
+      if (no || !created) {
+        this.events.onError?.(no ? describeSetError(no, "Could not send it again") : "Could not send it again.");
+        return null;
+      }
+      this.store.putSubmissions([created]);
+      await this.dismissSubmission(submissionId);
+      return created;
+    } catch (err) {
+      if (err instanceof JmapAuthError) this.store.setConn("unauthenticated");
+      this.events.onError?.(describeError(err, "Could not send it again"));
+      return null;
+    }
+  }
+
+  /**
    * Holds a send the server could not be told about, and reports it as held (#62).
    *
    * The alternative this replaces is losing the message: `sendMessage` used to
@@ -3645,6 +3755,15 @@ export class MailActions {
    * something is outstanding, and the toast returned from here is what says what.
    */
   private async queueSend(send: QueuedSend, cause: unknown): Promise<SendOutcome> {
+    const action = await this.enqueueSend(send);
+    if (cause instanceof JmapAuthError) this.store.setConn("unauthenticated");
+    // Scheduled rather than drained immediately: we have just this moment failed to
+    // reach the server, so an instant replay would fail for the same reason.
+    this.scheduleRetry([action]);
+    return { emailId: send.draftId, submissionId: null, queued: true };
+  }
+
+  private async enqueueSend(send: QueuedSend): Promise<QueuedAction> {
     const label = send.submit ? `Send “${send.subject}”` : `Save draft “${send.subject}”`;
     const action = await this.queue.enqueue({
       accountId: this.store.getState().accountId,
@@ -3656,12 +3775,23 @@ export class MailActions {
       payload: send as unknown as PatchObject,
       label,
     });
-    if (cause instanceof JmapAuthError) this.store.setConn("unauthenticated");
     await this.publishQueue();
-    // Scheduled rather than drained immediately: we have just this moment failed to
-    // reach the server, so an instant replay would fail for the same reason.
-    this.scheduleRetry([action]);
-    return { emailId: send.draftId, submissionId: null, queued: true };
+    return action;
+  }
+
+  /** The end of a queued message the server said no to. */
+  private async sendRefused(a: QueuedAction, send: QueuedSend, reason: string, said: string): Promise<void> {
+    // It stays, and the next session is told.
+    if (this.stopped) return;
+    // Before it is removed: a host that keeps the text must have it by then.
+    if (this.events.onSendRefused) {
+      try {
+        await this.events.onSendRefused(send, reason, a.accountId || this.store.getState().accountId);
+      } catch {
+        return; // It could not be kept, so it stays in the queue.
+      }
+    } else this.events.onError?.(said);
+    await this.queue.remove(a.queueId);
   }
 
   // -- the runner ------------------------------------------------------------
@@ -3678,33 +3808,63 @@ export class MailActions {
    * the labeling had left the client.
    */
   async drain(): Promise<void> {
-    if (this.draining) return this.draining;
+    if (this.draining) {
+      this.drainAsked = true;
+      return this.draining;
+    }
+    if (this.stopped) return;
     const run = (async () => {
+      // What a pass has tried is not tried again by the same drain: a server that
+      // cannot be reached is asked again by the retry, which waits.
+      const tried = new Set<string>();
       try {
-        const pending = await this.queue.list();
-        if (pending.length === 0) return;
-
-        // SENDS ARE NOT PATCHES, so they do not go through flushChunk — which
-        // builds exactly one Email/set out of a whole chunk, and a send is a create
-        // followed by a second method call whose argument only exists once the first
-        // has answered. They are replayed one at a time, first, because a message
-        // waiting to go out is the most consequential thing in the queue; a star
-        // that lands a second later is not.
-        for (const send of pending.filter((a) => a.entity === "EmailSubmission")) {
-          await this.flushSend(send);
-        }
-        const patches = pending.filter((a) => a.entity !== "EmailSubmission");
-        for (let i = 0; i < patches.length; i += SET_CHUNK) {
-          const chunk = patches.slice(i, i + SET_CHUNK);
-          await this.flushChunk(chunk);
-        }
-        await this.publishQueue();
+        do {
+          this.drainAsked = false;
+          await this.drainOnce(tried);
+          // Somebody queued something after the pass had read the queue, and joined
+          // this drain (#306). Without another pass it would lie there until the next
+          // reason to drain, and a message would look sent and not be.
+        } while (this.drainAsked && !this.stopped);
       } finally {
         this.draining = null;
       }
     })();
     this.draining = run;
     return run;
+  }
+
+  /**
+   * The end of this session in a program that goes on (#306): what is queued stays on
+   * the device, and nothing more of it is sent with these credentials. The retry would
+   * otherwise find the queue of whoever signs in next.
+   */
+  stop(): void {
+    this.stopped = true;
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+  }
+
+  private async drainOnce(tried: Set<string>): Promise<void> {
+    const pending = (await this.queue.list()).filter((a) => !tried.has(a.queueId));
+    if (pending.length === 0) return;
+    for (const a of pending) tried.add(a.queueId);
+
+    // SENDS ARE NOT PATCHES, so they do not go through flushChunk — which
+    // builds exactly one Email/set out of a whole chunk, and a send is a create
+    // followed by a second method call whose argument only exists once the first
+    // has answered. They are replayed one at a time, first, because a message
+    // waiting to go out is the most consequential thing in the queue; a star
+    // that lands a second later is not.
+    for (const send of pending.filter((a) => a.entity === "EmailSubmission")) {
+      await this.flushSend(send);
+    }
+    const patches = pending.filter((a) => a.entity !== "EmailSubmission");
+    for (let i = 0; i < patches.length; i += SET_CHUNK) {
+      if (this.stopped) return;
+      const chunk = patches.slice(i, i + SET_CHUNK);
+      await this.flushChunk(chunk);
+    }
+    await this.publishQueue();
   }
 
   /**
@@ -3717,12 +3877,16 @@ export class MailActions {
    *   2. `queue.setPayload`      — the draft id, DURABLY, before anything else
    *   3. `EmailSubmission/set`   — the send, carrying the idempotency key
    *
-   * Step 2 between them is what makes a crash-and-replay create at most one extra
-   * draft instead of a second message, and the key in step 3 is what makes a lost
+   * Step 2 is what lets a replay skip step 1. The key in step 1 covers a crash
+   * between the two, and the key in step 3 is what makes a lost
    * RESPONSE to step 3 resolve to the submission the server already made.
    */
   private async flushSend(a: QueuedAction): Promise<void> {
-    const send = asQueuedSend(a.payload);
+    // Somebody else's, on a device more than one person signs in on. It waits for
+    // them: its files must not reach this account, nor its subject this person.
+    const signedIn = this.store.getState().accountId;
+    if (a.accountId && signedIn && a.accountId !== signedIn) return;
+    let send = asQueuedSend(a.payload);
     if (!send) {
       // An entry we cannot read — a payload from an older shape, or a corrupted
       // one. Retrying it would fail identically forever, so it is dropped and said
@@ -3734,30 +3898,55 @@ export class MailActions {
     const accountId = a.accountId || this.store.getState().accountId;
     let draftId = send.draftId;
 
+    // The files first: a draft cannot name one that is not on the server. One at a
+    // time, each written down, so that a large one is not uploaded again.
+    for (let file = send.files?.[0]; file && !draftId; file = send.files?.[0]) {
+      if (this.stopped) return;
+      let uploaded: { blobId: BlobId } | null;
+      try {
+        uploaded = (await this.files?.upload(file, accountId)) ?? null;
+      } catch (err) {
+        if (err instanceof FileRefusedError) {
+          await this.sendRefused(a, send, err.message, `“${a.label}” was not sent: ${err.message}`);
+        } else await this.sendFailed(a, err, send);
+        return;
+      }
+      if (!uploaded) {
+        // Never without it: the message would say that it is there.
+        const reason = `“${file.name}” is no longer on this device`;
+        await this.sendRefused(a, send, reason, `“${a.label}” was not sent: ${reason}`);
+        return;
+      }
+      send = withUploaded(send, file, uploaded.blobId);
+      await this.queue.setPayload(a.queueId, send as unknown as PatchObject);
+    }
+
+    // Each step is written down, so the next session goes on from here.
+    if (this.stopped) return;
     if (!draftId) {
       let res: SetResult<Email>;
       try {
-        res = await this.client.emailSet({ accountId, create: { d: send.draft } });
+        res = await this.client.emailSet({ accountId, create: { d: keyedDraft(send) } });
       } catch (err) {
-        await this.sendFailed(a, err);
+        await this.sendFailed(a, err, send);
         return;
       }
       const rejected = res.notCreated?.["d"];
       if (rejected) {
-        await this.queue.remove(a.queueId);
-        this.events.onError?.(describeSetError(rejected, `“${a.label}” was rejected`));
+        await this.sendRefused(a, send, setErrorReason(rejected), describeSetError(rejected, `“${a.label}” was rejected`));
         return;
       }
       const created = res.created?.["d"];
       if (!created?.id) {
-        await this.queue.remove(a.queueId);
-        this.events.onError?.(`“${a.label}”: the server accepted the draft but returned no id.`);
+        const reason = "the server accepted the draft but returned no id.";
+        await this.sendRefused(a, send, reason, `“${a.label}”: ${reason}`);
         return;
       }
       this.store.putEmails([created]);
       draftId = created.id;
+      send = { ...send, draftId };
       // BEFORE the submission, and awaited. See the header comment.
-      await this.queue.setPayload(a.queueId, { ...send, draftId } as unknown as PatchObject);
+      await this.queue.setPayload(a.queueId, send as unknown as PatchObject);
     }
 
     if (!send.submit) {
@@ -3767,6 +3956,7 @@ export class MailActions {
       return;
     }
 
+    if (this.stopped) return;
     let sub: SetResult<EmailSubmission>;
     try {
       sub = await this.client.submissionSet({
@@ -3783,14 +3973,13 @@ export class MailActions {
         },
       });
     } catch (err) {
-      await this.sendFailed(a, err);
+      await this.sendFailed(a, err, send);
       return;
     }
 
     const notSent = sub.notCreated?.["s"];
     if (notSent) {
-      await this.queue.remove(a.queueId);
-      this.events.onError?.(describeSetError(notSent, `“${send.subject}” was not sent`));
+      await this.sendRefused(a, send, setErrorReason(notSent), describeSetError(notSent, `“${send.subject}” was not sent`));
       return;
     }
     const submission = sub.created?.["s"];
@@ -3802,7 +3991,8 @@ export class MailActions {
     await this.queue.remove(a.queueId);
     // The user hit Send some time ago and was told it was waiting. They are owed the
     // other half of that: it has now gone.
-    this.events.onInfo?.(`Sent: “${send.subject}”.`);
+    if (this.events.onSent) this.events.onSent(send, submission ?? null);
+    else this.events.onInfo?.(`Sent: “${send.subject}”.`);
     void this.sync.poll();
   }
 
@@ -3814,7 +4004,9 @@ export class MailActions {
    * sends. That costs the message text, which is the honest price of the server
    * having declined it; the toast names the subject so the user knows which one.
    */
-  private async sendFailed(a: QueuedAction, err: unknown): Promise<void> {
+  private async sendFailed(a: QueuedAction, err: unknown, send: QueuedSend): Promise<void> {
+    // The end is why it failed, and no more to be said about it.
+    if (this.stopped) return;
     if (err instanceof JmapAuthError) {
       // Not counted as an attempt: nothing is wrong with the send, the session
       // lapsed. Signing in drains the queue and the message goes out.
@@ -3828,8 +4020,7 @@ export class MailActions {
       return;
     }
     if (err instanceof JmapMethodError) {
-      await this.queue.remove(a.queueId);
-      this.events.onError?.(describeError(err, `“${a.label}” was not sent`));
+      await this.sendRefused(a, send, err.message, describeError(err, `“${a.label}” was not sent`));
       await this.publishQueue();
       return;
     }
@@ -3932,7 +4123,7 @@ export class MailActions {
   }
 
   private scheduleRetry(chunk: QueuedAction[]): void {
-    if (this.retryTimer) return;
+    if (this.retryTimer || this.stopped) return;
     const attempts = Math.max(...chunk.map((a) => a.attempts), 0);
     const delay = BACKOFF_MS[Math.min(attempts, BACKOFF_MS.length - 1)] ?? 60_000;
     this.retryTimer = setTimeout(() => {
@@ -3956,6 +4147,9 @@ export function describeSetError(err: SetError, prefix: string): string {
       return `${prefix} (${err.type}).`;
   }
 }
+
+/** What the server said, on its own. */
+const setErrorReason = (err: SetError): string => err.description?.trim() || err.type;
 
 /**
  * A SHORT phrase for the composer's `Not saved · <reason>` footer.

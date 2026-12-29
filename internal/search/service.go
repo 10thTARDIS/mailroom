@@ -39,6 +39,8 @@ const (
 	// TimingMeaning is the comparison of a text with all of a user's messages, for
 	// `about:` (ADR-067).
 	TimingMeaning TimingKind = "meaning"
+	// TimingMeaningWords is putting the closest of them in order by their words.
+	TimingMeaningWords TimingKind = "meaning-words"
 )
 
 // ServiceOption configures a Service.
@@ -177,6 +179,18 @@ func (s *Service) SnippetsFor(ctx context.Context, userID ulid.ULID, q Query, id
 		out[h.ID] = h.Snippets
 	}
 	return out, nil
+}
+
+// IndexedTo returns the Email change state the user's index has taken in. The index
+// follows the change log a few seconds behind, so a search can miss newer mail.
+func (s *Service) IndexedTo(ctx context.Context, userID ulid.ULID) (int64, error) {
+	ui, err := s.ix.index(ctx, userID)
+	if err != nil {
+		return 0, err
+	}
+	ui.mu.RLock()
+	defer ui.mu.RUnlock()
+	return ui.meta.Cursor, nil
 }
 
 // Reindex rebuilds a user's index from Postgres — the first-class operation

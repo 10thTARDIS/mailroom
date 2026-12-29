@@ -29,22 +29,45 @@
 // written, INTO THE QUEUED ACTION, before the submission is attempted. A replay that
 // finds it set skips phase 1 rather than creating a second draft.
 //
-// The window that remains, stated rather than implied: if the process dies after the
-// draft is created but before `draftId` is persisted, the replay creates a second
-// DRAFT. It does not send twice — the key still collapses the submissions onto the
-// first draft's — so the artifact is one orphaned draft in the Drafts folder, which is
-// visible and deletable. That is the trade taken deliberately: duplicate drafts are
-// recoverable, duplicate mail is not.
+// The process can also die after the draft is created but before `draftId` is
+// persisted. A phone ends apps all the time, so the draft carries the same key
+// (#306, `keyedDraft` below): the replay gets the draft that is there. A server
+// older than 2.5 ignores the key and makes a second DRAFT, which can be seen and
+// deleted. It never sends twice.
 //
-// Attachments are referenced by `blobId`, not held here. An upload needs the network,
-// so a send with attachments only ever gets queued AFTER its uploads succeeded, which
-// means those blob ids are real server-side rows; nothing reclaims an uploaded blob
-// while it is unreferenced (internal/purge reclaims only the blobs of purged
-// messages). The queue therefore never holds message bytes — only the small JSON
-// envelope below.
+// Attachments are referenced, not held here: an uploaded one by its `blobId`, which is
+// a real server-side row that nothing reclaims while it is unreferenced
+// (internal/purge reclaims only the blobs of purged messages), and one that still has
+// to be uploaded by the host's own name for it (`files` below, #306). The queue never
+// holds message bytes, only the small JSON envelope below.
 
-import type { Id, PatchObject } from "./jmap/types";
+import type { BlobId, Id, PatchObject } from "./jmap/types";
 import type { Random } from "./host";
+
+/** A file of a queued message that the host keeps and the server does not have yet. */
+export interface QueuedFile {
+  /** The host's own name for the bytes. */
+  key: string;
+  name: string;
+  type: string;
+}
+
+/**
+ * The files a host keeps for messages that wait (#306). Without it only files that
+ * were uploaded before can be sent.
+ */
+export interface OutgoingFiles {
+  /** Uploads the bytes to `accountId`, the account the message is from, and to no
+   * other. Null when the host does not have them any more. Throws
+   * `JmapTransportError` when the server could not be reached, and
+   * `FileRefusedError` when it said no. */
+  upload(file: QueuedFile, accountId: Id): Promise<{ blobId: BlobId } | null>;
+}
+
+/** The server will not take this file, however often it is asked. */
+export class FileRefusedError extends Error {
+  override name = "FileRefusedError";
+}
 
 /**
  * A send waiting to be replayed. Stored as the `payload` of a queued action whose
@@ -60,6 +83,9 @@ export interface QueuedSend {
   draftId: Id | null;
   /** False for a "save draft" that never reached the server: phase 2 is skipped. */
   submit: boolean;
+  /** Files to upload before the draft is made, in order. Each one that is uploaded
+   * moves into `draft.attachments`, and that is written down before the next. */
+  files?: QueuedFile[];
   /** The subject, so the toast that eventually reports the send can name the message
    * the user wrote minutes or hours earlier. */
   subject: string;
@@ -138,6 +164,15 @@ export function usableIdempotencyKey(key: string): boolean {
   return key.length >= KEY_MIN && key.length <= KEY_MAX;
 }
 
+/**
+ * The `Email/set` create of a send's draft. It carries the send's own key: a
+ * repeated create then gets the first draft, and the server keeps the keys of
+ * drafts and of sends apart.
+ */
+export function keyedDraft(send: QueuedSend): Record<string, unknown> {
+  return { ...send.draft, idempotencyKey: send.idempotencyKey };
+}
+
 /** Reads a queued action's payload back as a send, or null if it is not one. */
 export function asQueuedSend(payload: PatchObject | null): QueuedSend | null {
   if (!payload || typeof payload !== "object") return null;
@@ -158,5 +193,23 @@ export function asQueuedSend(payload: PatchObject | null): QueuedSend | null {
       ? { archiveOnSuccess: p.archiveOnSuccess }
       : {}),
     ...(p.encrypt === true ? { encrypt: true } : {}),
+    ...(Array.isArray(p.files) && p.files.length > 0 ? { files: p.files.filter(isQueuedFile) } : {}),
+  };
+}
+
+function isQueuedFile(f: unknown): f is QueuedFile {
+  const v = f as Partial<QueuedFile> | null;
+  return typeof v?.key === "string" && typeof v.name === "string" && typeof v.type === "string";
+}
+
+/** The send once `file`, the first of its files, was uploaded. */
+export function withUploaded(send: QueuedSend, file: QueuedFile, blobId: BlobId): QueuedSend {
+  const { files = [], ...rest } = send;
+  const left = files.slice(1);
+  const had = Array.isArray(send.draft["attachments"]) ? (send.draft["attachments"] as unknown[]) : [];
+  return {
+    ...rest,
+    draft: { ...send.draft, attachments: [...had, { blobId, name: file.name, type: file.type }] },
+    ...(left.length > 0 ? { files: left } : {}),
   };
 }

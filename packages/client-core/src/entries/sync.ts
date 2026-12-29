@@ -6,6 +6,7 @@
 export * from "../session";
 export * from "../sync";
 export * from "../store";
+export * from "../searchBlocks";
 export * from "../queue";
 export * from "../actions";
 export * from "../undo";

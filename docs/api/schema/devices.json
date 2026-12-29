@@ -19,9 +19,23 @@
         "deviceUnnamed": { "type": "boolean" },
         "platform": { "type": "string" },
         "browser": { "type": ["string", "null"] },
-        "system": { "type": ["string", "null"] }
+        "system": { "type": ["string", "null"] },
+        "push": { "anyOf": [{ "$ref": "#/$defs/DevicePush" }, { "type": "null" }] }
       },
-      "required": ["id", "description", "createdAt", "lastSeenAt", "lastAddr", "isCurrent", "kind", "expired", "browser", "system"],
+      "required": ["id", "description", "createdAt", "lastSeenAt", "lastAddr", "isCurrent", "kind", "expired", "browser", "system", "push"],
+      "additionalProperties": true
+    },
+    "DevicePush": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "notifyMode": { "type": "string" },
+        "showMessage": { "type": "boolean" },
+        "collects": { "type": "boolean" },
+        "createdAt": { "type": "string" },
+        "expiredAt": { "type": ["string", "null"] }
+      },
+      "required": ["id", "notifyMode", "showMessage", "collects", "createdAt", "expiredAt"],
       "additionalProperties": true
     },
     "SetError": {
@@ -93,6 +107,66 @@
           "device": { "$ref": "#/$defs/SignedInDevice" }
         },
         "required": ["accountId", "device"],
+        "additionalProperties": true
+      }
+    },
+    "AppDevice/collect": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": { "type": "string" },
+          "shown": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": { "type": "string" },
+          "push": { "anyOf": [{ "$ref": "#/$defs/DevicePush" }, { "type": "null" }] },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": { "id": { "type": "string" }, "notification": { "type": "object" } },
+              "required": ["id", "notification"],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": ["accountId", "push", "list"],
+        "additionalProperties": true
+      }
+    },
+    "AppDevice/setPush": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": { "type": "string" },
+          "push": {
+            "type": ["object", "null"],
+            "properties": {
+              "endpoint": { "type": "string" },
+              "keys": {
+                "type": "object",
+                "properties": { "p256dh": { "type": "string" }, "auth": { "type": "string" } },
+                "required": ["p256dh", "auth"]
+              },
+              "notifyMode": { "type": "string" },
+              "showMessage": { "type": "boolean" },
+              "collect": { "const": true }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": ["push"]
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": { "type": "string" },
+          "push": { "anyOf": [{ "$ref": "#/$defs/DevicePush" }, { "type": "null" }] }
+        },
+        "required": ["accountId", "push"],
         "additionalProperties": true
       }
     }

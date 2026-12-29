@@ -21,6 +21,10 @@ import type {
   PendingAction,
   SetError,
   SuppressedRefusal,
+  Webhook,
+  WebhookAttempt,
+  WebhookSettings,
+  WebhooksCapability,
 } from "@mailroom/client-core/jmap";
 import { useApp } from "../../../state";
 
@@ -28,7 +32,21 @@ export type Decision =
   | { ok: true; state: string; error: MethodErrorArgs | null }
   | { ok: false; error: SetError };
 
+/** A key's webhooks (#373). */
+export interface WebhooksApi {
+  capability(): WebhooksCapability | null;
+  list(): Promise<Webhook[] | null>;
+  /** The signing secret is in the answer exactly once. */
+  create(s: WebhookSettings): Promise<{ ok: true; webhook: Webhook; secret: string } | { ok: false; error: SetError }>;
+  update(id: Id, s: WebhookSettings): Promise<{ ok: true; secret: string | null } | { ok: false; error: SetError }>;
+  remove(id: Id): Promise<{ ok: true } | { ok: false; error: SetError }>;
+  test(id: Id): Promise<{ ok: true; attempt: WebhookAttempt; state: string } | { ok: false; error: SetError }>;
+  attempts(id: Id): Promise<WebhookAttempt[] | null>;
+}
+
 export interface ApiKeysApi {
+  /** One object for the life of this one. Its capability() is null without webhooks. */
+  webhooks: WebhooksApi;
   /** null: this server has no API keys (the capability is absent). */
   capability(): ApiKeysCapability | null;
   list(): Promise<ApiKey[] | null>;
@@ -56,6 +74,15 @@ export function useApiKeysApi(): ApiKeysApi {
   const { client } = useApp();
   return useMemo<ApiKeysApi>(
     () => ({
+      webhooks: {
+        capability: () => client.webhooksCapability(),
+        list: () => client.webhooksGet(),
+        create: (s) => client.webhookCreate(s),
+        update: (id, s) => client.webhookUpdate(id, s),
+        remove: (id) => client.webhookDelete(id),
+        test: (id) => client.webhookTest(id),
+        attempts: (id) => client.webhookAttempts(id),
+      },
       capability: () => client.apiKeysCapability(),
       list: () => client.apiKeysGet(),
       create: (settings) => client.apiKeyCreate(settings),

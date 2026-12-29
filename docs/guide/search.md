@@ -104,6 +104,19 @@ Open **Search options** beside the box for a form: **From**, **To**, **Subject**
 
 A saved search appears under **Smart folders** and behaves like a folder that fills itself. Change the name or query, or delete one, in Settings → **Sorting** → **Saved searches** (**Edit**, **Delete**).
 
+### Saved searches above the Inbox list
+
+Check **Show above the Inbox list** when you save a search, or later in Settings → **Sorting** → **Saved searches** → **Edit**. The **All** tab of the Inbox then starts with a box for that search: its name, how many messages it finds and the three newest conversations. You can have five.
+
+- **Choose the name** to see all results.
+- **The arrow** before the name folds the box. A folded search doesn't run.
+- **↑ and ↓** move it, and so does dragging its heading. **✕** takes it out of the Inbox. The search itself stays saved.
+- **On a phone** each box shows only its name and count. The arrow opens its messages in place.
+
+Order and folding are the same on all your devices. The boxes show results from all your accounts, so they are not there while you look at one account.
+
+A message in a box is also in its area, as usual. The boxes are updated after the Inbox itself, and a search that takes the server long is updated less often.
+
 ## Related
 
 - [Sorting your mail](sorting.md)

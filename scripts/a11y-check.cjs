@@ -110,7 +110,8 @@
 //                                 in and out, or fit at 360px; or the search
 //                                 by meaning (its name, state and results)
 //    22  NOTIFY <what>          — Settings › Notifications and › Senders
-//                                 (#59): a control whose computed name does not
+//                                 (#59), and the buttons of a notification
+//                                 (#366): a control whose computed name does not
 //                                 contain its visible label, a group with no
 //                                 name, or the in-run negative control staying
 //                                 green
@@ -1274,6 +1275,39 @@ const SURFACES = [
     async open(page) {
       await load(page, "#/inbox/all");
       await waitForDesk(page);
+    },
+  },
+  {
+    // SAVED SEARCHES ABOVE THE LIST (ADR-069): open ones with mail, one that finds
+    // nothing and a folded one, side by side. Then that they are kept and stay current.
+    name: "inbox-searches",
+    async open(page) {
+      await inboxSearches(page, true);
+      await load(page, "#/inbox/all");
+      await waitForDesk(page);
+      await untilBlocks(page, "the blocks have their mail", (b) => b.length === 4 && b[0].rows === 1 && b[1].rows === 3 && b[2].note !== "" && !b[3].open);
+    },
+    async after(page) {
+      await inboxSearchesAreKept(page);
+      await inboxSearches(page, false);
+    },
+  },
+  {
+    name: "inbox-searches-phone",
+    async open(page) {
+      await inboxSearches(page, true);
+      await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+      await load(page, "#/inbox/all");
+      await waitForDesk(page);
+      await untilBlocks(page, "every block is closed on a phone and has its count", (b) => b.length === 4 && b.every((x) => !x.open) && b[0].count === "2 messages");
+      await page.click(".inbox-block:nth-of-type(1) [aria-expanded]");
+      await untilBlocks(page, "one opens in place", (b) => b[0].open && b[0].rows === 1);
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      if (wide > 0) throw new Fail(21, "INBOXSEARCHES the phone page is " + wide + "px wider than the screen");
+    },
+    async after(page) {
+      await page.setViewport(DESKTOP_SIZE);
+      await inboxSearches(page, false);
     },
   },
   {
@@ -2968,7 +3002,144 @@ async function labelInNameProblems(page, cdp, scope) {
   return { count: controls.length, bad };
 }
 
+/**
+ * ARCHIVE FROM A NOTIFICATION (#366, ADR-073), in the browser's own service worker: a
+ * push is delivered through CDP, the notification it shows is pressed, and the mailbox is
+ * read back over JMAP. web/src/app/sw.test.ts covers every other answer; this is the one
+ * place where the worker, its sign-in, the CSRF guard and the server are all real.
+ *
+ * The press is an event made inside the worker, because no protocol presses a
+ * notification. Such an event may not extend the worker's life nor focus a tab, so
+ * waitUntil is replaced, and Reply is checked by opening the address it leads to.
+ *
+ * A BROWSER OF ITS OWN, because this lane is served over plain HTTP, where a browser has
+ * no service worker at all. The flag makes it treat this one address as secure; the rest
+ * of the lane keeps the browser it has always had.
+ */
+async function notificationButtons() {
+  const browser = await puppeteer.launch({
+    args: [
+      "--no-sandbox",
+      "--disable-setuid-sandbox",
+      "--disable-dev-shm-usage",
+      "--unsafely-treat-insecure-origin-as-secure=" + new URL(BASE).origin,
+    ],
+  });
+  try {
+    const page = await browser.newPage();
+    await page.goto(BASE + "/#/inbox/all", { waitUntil: "networkidle2", timeout: 60000 });
+    await pressNotification(browser, page, await page.createCDPSession());
+  } finally {
+    await browser.close();
+  }
+}
+
+async function pressNotification(browser, page, cdp) {
+  const fail = (why) => new Fail(22, "NOTIFY buttons: " + why);
+  const jmap = (calls) =>
+    page.evaluate(async (methodCalls) => {
+      const r = await fetch("/jmap", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ using: ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"], methodCalls }),
+      });
+      return (await r.json()).methodResponses.map((m) => m[1]);
+    }, calls);
+  const [boxes] = await jmap([["Mailbox/get", { ids: null, properties: ["id", "role"] }, "b"]]);
+  const box = (role) => (boxes.list.find((b) => b.role === role) || {}).id;
+  const inbox = box("inbox");
+  const archive = box("archive");
+  const [found] = await jmap([["Email/query", { filter: { inMailbox: inbox }, limit: 1 }, "q"]]);
+  const id = found.ids && found.ids[0];
+  if (!inbox || !archive || !id) throw fail("no Inbox, Archive or message to press on");
+  const where = async () => (await jmap([["Email/get", { ids: [id], properties: ["mailboxIds", "keywords", "subject"] }, "g"]]))[0].list[0];
+  const before = await where();
+
+  await browser.defaultBrowserContext().overridePermissions(new URL(BASE).origin, ["notifications"]);
+  const registration = new Promise((resolve) =>
+    cdp.on("ServiceWorker.workerRegistrationUpdated", (e) => {
+      const r = e.registrations.find((x) => !x.isDeleted);
+      if (r) resolve(r.registrationId);
+    }),
+  );
+  await cdp.send("ServiceWorker.enable");
+  const registrationId = await Promise.race([registration, new Promise((r) => setTimeout(r, 30000, null))]);
+  if (!registrationId) throw fail("the service worker is not registered");
+  // Registered is not active: a push that arrives while the worker is still being installed
+  // is dropped, and nothing says so.
+  const active = await page.evaluate(
+    () => Promise.race([navigator.serviceWorker.ready.then(async ({ active: w }) => {
+      while (w.state !== "activated") await new Promise((r) => w.addEventListener("statechange", r, { once: true }));
+      return true;
+    }), new Promise((r) => setTimeout(r, 30000, false))]),
+  );
+  if (!active) throw fail("the service worker does not become active");
+
+  const tag = "message-" + id;
+  await cdp.send("ServiceWorker.deliverPushMessage", {
+    origin: new URL(BASE).origin,
+    registrationId,
+    data: JSON.stringify({
+      title: "Ann",
+      body: "Lunch",
+      url: "/#/inbox?m=" + id,
+      tag,
+      ref: id,
+      actions: [{ action: "archive", title: "Archive" }, { action: "reply", title: "Reply" }],
+      said: { handled: "Already handled", failed: "Not archived" },
+    }),
+  });
+  const target = await browser.waitForTarget((x) => x.type() === "service_worker" && x.url().endsWith("/sw.js"), { timeout: 30000 });
+  const worker = await target.worker();
+  const shown = () =>
+    worker.evaluate(
+      async (t) => (await self.registration.getNotifications({ tag: t })).map((n) => ({ title: n.title, body: n.body, actions: n.actions.map((a) => a.title) })),
+      tag,
+    );
+  await until("NOTIFY buttons: the notification is shown", 15000, async () => (await shown()).length === 1, 22);
+  const first = (await shown())[0];
+  if (first.title !== "Ann" || first.body !== "Lunch" || first.actions.join() !== "Archive,Reply") {
+    throw fail("shown as " + JSON.stringify(first));
+  }
+  const press = () =>
+    worker.evaluate(async (t) => {
+      const [notification] = await self.registration.getNotifications({ tag: t });
+      const waits = [];
+      const event = new NotificationEvent("notificationclick", { notification, action: "archive" });
+      Object.defineProperty(event, "waitUntil", { value: (p) => waits.push(p) });
+      self.dispatchEvent(event);
+      await Promise.all(waits);
+    }, tag);
+
+  await press();
+  const after = await where();
+  if (!after.mailboxIds[archive] || after.mailboxIds[inbox]) throw fail("pressed Archive, and the message is in " + JSON.stringify(after.mailboxIds));
+  if ((await shown()).length !== 0) throw fail("archived, and still shown: " + JSON.stringify(await shown()));
+
+  // Pressed again on the same message: nothing moves, and it says so. That it says
+  // something here is also what shows that saying nothing above was an answer.
+  await worker.evaluate((t, ref) => self.registration.showNotification("Ann", { tag: t, data: { ref, url: "/", said: { handled: "Already handled", failed: "Not archived" } } }), tag, id);
+  await press();
+  const again = await shown();
+  if (again.length !== 1 || again[0].body !== "Already handled") throw fail("a second press said " + JSON.stringify(again));
+
+  // As it was, for the checks that follow.
+  const back = { ["mailboxIds/" + inbox]: true };
+  if (!before.keywords.$seen) back["keywords/$seen"] = null;
+  await jmap([["Email/set", { update: { [id]: back } }, "s"]]);
+  const restored = await where();
+  if (!restored.mailboxIds[inbox]) throw fail("could not put the message back: " + JSON.stringify(restored));
+  await worker.evaluate(async (t) => (await self.registration.getNotifications({ tag: t })).forEach((n) => n.close()), tag);
+
+  await page.goto(BASE + "/#/inbox?m=" + id + "&compose=reply:" + id, { waitUntil: "networkidle2", timeout: 60000 });
+  await waitForSelectorD(page, ".compose", { timeout: 30000 });
+  const subject = await until("NOTIFY buttons: Reply's address opens a reply", 15000, () =>
+    page.evaluate(() => [...document.querySelectorAll(".compose input")].map((i) => i.value).find((v) => /^Re:/i.test(v)) || null), 22);
+  console.log("notify-buttons    Archive moved the message, a second press moved nothing, Reply opens " + JSON.stringify(subject));
+}
+
 async function notifySurfaces(page, cdp) {
+  await notificationButtons();
   await load(page, "#/settings/notifications");
   await waitForSelectorD(page, "form.quiet-hours", { timeout: 30000 });
   await injectAxe(page);
@@ -5339,6 +5510,152 @@ async function apiKeysSurfaces(page, cdp) {
     await chooseTheme(page, THEMES[0]);
   }
   tally.apiKeys = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Webhooks (#373): the whole way, with this check as the receiver
+// ---------------------------------------------------------------------------
+//
+// A webhook is added in the page to a fixture key, its secret is read from the dialog that
+// shows it once, and a test starts it. Then one message is changed, and the request that
+// arrives here has to be about that message and signed with that secret. The receiver
+// refuses the first test, so an accepted one is shown to depend on its answer. axe on the
+// dialogs and on the page, in light and dark.
+
+const HOOK_PORT = 8099;
+
+/** A receiver that keeps what it got and answers with `status`. */
+function webhookReceiver() {
+  const r = { got: [], status: 500 };
+  r.server = require("http")
+    .createServer((req, res) => {
+      const parts = [];
+      req.on("data", (d) => parts.push(d));
+      req.on("end", () => {
+        r.got.push({ headers: req.headers, body: Buffer.concat(parts).toString("utf8") });
+        res.writeHead(r.status);
+        res.end();
+      });
+    })
+    .listen(HOOK_PORT);
+  return r;
+}
+
+/** Checks a signature the way docs/webhooks.md tells a receiver to. */
+function webhookIsSigned(q, secret) {
+  const h = q.headers;
+  const key = Buffer.from(secret.replace(/^whsec_/, ""), "base64");
+  const want = "v1," + require("crypto").createHmac("sha256", key).update(h["webhook-id"] + "." + h["webhook-timestamp"] + "." + q.body).digest("base64");
+  return Math.abs(Date.now() / 1000 - Number(h["webhook-timestamp"])) < 300 && String(h["webhook-signature"]).split(" ").includes(want);
+}
+
+async function webhookSurfaces(page, cdp) {
+  const fail = (what) => new Fail(31, "WEBHOOKS " + what);
+  const press = (label) =>
+    page.evaluate((l) => {
+      const root = document.querySelector('.key-dialog[role="dialog"]') || document.querySelector(".apikey-detail");
+      const b = [...root.querySelectorAll("button")].find((x) => (x.textContent || "").trim() === l);
+      if (!b) throw new Error("no button " + l + " in " + (root.textContent || "").slice(0, 300));
+      b.focus();
+      b.click();
+    }, label);
+  const says = (what, text) =>
+    until("webhooks: " + what, 20000, () => page.evaluate((x) => (document.querySelector(".apikey-detail").textContent || "").includes(x), text), 31, () =>
+      page.evaluate(() => "WEBHOOKS page: " + (document.querySelector(".apikey-detail").textContent || "").slice(0, 1200)),
+    );
+  const openDetail = async () => {
+    await load(page, "#/settings/api-keys");
+    await until("webhooks: the keys are drawn", 30000, () => page.evaluate(() => /Fixture cleaner/.test((document.querySelector(".apikey-list") || {}).textContent || "")), 31);
+    await page.evaluate(() => {
+      const li = [...document.querySelectorAll(".apikey-list > li")].find((x) => /Fixture cleaner/.test(x.textContent || ""));
+      [...li.querySelectorAll("button")].find((b) => (b.textContent || "").trim() === "Details").click();
+    });
+    await waitForSelectorD(page, ".apikey-detail", { timeout: 15000 });
+    await until("webhooks: the section is read", 15000, () =>
+      page.evaluate(() => [...document.querySelectorAll(".apikey-detail button")].some((b) => (b.textContent || "").trim() === "Add webhook" && !b.disabled)), 31);
+  };
+  const receiver = webhookReceiver();
+  try {
+    await chooseTheme(page, THEMES[0]);
+    await openDetail();
+    await press("Add webhook");
+    await waitForSelectorD(page, '.key-dialog[role="dialog"] input[type="url"]', { timeout: 5000 });
+    await injectAxe(page);
+    await axeAA(page, "settings-webhook-add", THEMES[0].name);
+    await namedModal(cdp, '.key-dialog[role="dialog"]', "Add a webhook");
+    await page.keyboard.type("Automation");
+    await page.focus('.key-dialog input[type="url"]');
+    await page.keyboard.type("http://hooks:" + HOOK_PORT + "/in?key=hunter2");
+    await page.click('.key-dialog input[value="mail.changed"]');
+    await shoot(page, "desktop-light-webhook-add");
+    await press("Add webhook");
+    await waitForSelectorD(page, ".key-dialog .apikey-token-value", { timeout: 15000 });
+    await injectAxe(page);
+    await axeAA(page, "settings-webhook-secret", THEMES[0].name);
+    await shoot(page, "desktop-light-webhook-secret");
+    const secret = await page.$eval(".key-dialog .apikey-token-value", (i) => i.value);
+    if (!/^whsec_.{40,}$/.test(secret)) throw fail("the dialog shows no signing secret");
+    await press("Done, I've saved the secret");
+    await says("a new one waits for a test", "Not started.");
+
+    await press("Send a test");
+    await says("a refused test says so", "The receiver answered with an error (500).");
+    receiver.status = 204;
+    await press("Send a test");
+    await says("an accepted test starts it", "accepted the test and is now on.");
+    if (receiver.got.length !== 2) throw fail("two tests made " + receiver.got.length + " requests");
+
+    const changed = FIX.messages[2].id;
+    await page.evaluate(async (id) => {
+      const sess = await (await fetch("/jmap/session", { credentials: "include" })).json();
+      const accountId = Object.values(sess.primaryAccounts)[0];
+      for (const on of [true, null]) {
+        const r = await fetch(sess.apiUrl, { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({
+          using: ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"],
+          methodCalls: [["Email/set", { accountId, update: { [id]: { "keywords/a11yhook": on } } }, "e"]] }) });
+        const a = (await r.json()).methodResponses[0][1];
+        if (!a.updated || !(id in a.updated)) throw new Error("Email/set: " + JSON.stringify(a));
+      }
+    }, changed);
+    const about = () => receiver.got.slice(2).filter((q) => q.body.includes(changed));
+    await until("webhooks: the changed message is announced", 40000, async () => about().length > 0, 31, async () =>
+      "WEBHOOKS the receiver got " + JSON.stringify(receiver.got.map((q) => q.body)));
+    const said = JSON.parse(about()[0].body);
+    if (said.type !== "mail.changed" || said.data.emails) throw fail("the request says " + about()[0].body);
+    for (const q of receiver.got) if (!webhookIsSigned(q, secret)) throw fail("a request is not signed with the secret shown: " + q.body);
+    if (webhookIsSigned({ ...about()[0], body: about()[0].body + " " }, secret)) throw fail("the signature check accepts a changed body");
+
+    for (const theme of [THEMES[0], THEMES[1]]) {
+      await chooseTheme(page, theme);
+      await openDetail();
+      await says("its last requests are listed", "A message is moved, labeled or marked (");
+      if (await page.evaluate(() => document.body.innerHTML.includes("hunter2"))) throw fail("the page shows the whole address");
+      await injectAxe(page);
+      await axeAA(page, "settings-webhooks", theme.name);
+      if (SHOTS) {
+        for (const phone of [false, true]) {
+          if (phone) {
+            await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+            await openDetail(); // a change to a phone loads the page again
+            await says("its last requests are listed on a phone", "A message is moved, labeled or marked (");
+          }
+          await page.evaluate(() => [...document.querySelectorAll(".apikey-detail h4")].find((h) => h.textContent === "Webhooks").scrollIntoView({ block: "start" }));
+          await sleep(300);
+          await page.screenshot({ path: "/tmp/shots/" + (phone ? "phone-" : "desktop-") + theme.name + "-webhooks.png" });
+          if (phone) await page.setViewport({ width: 1680, height: 1100 });
+        }
+      }
+    }
+    await chooseTheme(page, THEMES[0]);
+    await openDetail();
+    await press("Delete…");
+    await waitForSelectorD(page, '.key-dialog[role="dialog"]', { timeout: 5000 });
+    await press("Delete webhook");
+    await says("it is deleted", "Deleted \"Automation\".");
+    console.log("webhooks requests=" + receiver.got.length + " about the changed message=" + about().length);
+  } finally {
+    receiver.server.close();
+  }
 }
 
 /** Deny every request the fixture left, so no later stage sees a banner. */
@@ -8412,6 +8729,85 @@ async function aiHelp(page, on) {
     return (await res.json()).methodResponses[0];
   }, on);
   if (got[0] === "error" || (got[1].provider !== null) !== on) throw new Fail(21, "AIHELP could not be turned " + (on ? "on" : "off") + ": " + JSON.stringify(got));
+}
+
+async function savedSearchSet(page, args) {
+  const got = await page.evaluate(async (args) => {
+    const sess = await (await fetch("/jmap/session", { credentials: "include" })).json();
+    const res = await fetch(sess.apiUrl, {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ using: ["urn:ietf:params:jmap:core", "urn:mailroom:savedsearches"], methodCalls: [["SavedSearch/set", args, "s"]] }),
+    });
+    return (await res.json()).methodResponses[0];
+  }, args);
+  const refused = ["notCreated", "notUpdated", "notDestroyed"].filter((k) => Object.keys(got[1][k] || {}).length > 0);
+  if (got[0] === "error" || refused.length > 0) throw new Fail(21, "INBOXSEARCHES SavedSearch/set: " + JSON.stringify(got));
+  return got[1];
+}
+
+let inboxSearchIds = [];
+
+/** Puts four saved searches in the Inbox, or takes them away. */
+async function inboxSearches(page, on) {
+  if (!on) {
+    await savedSearchSet(page, { destroy: inboxSearchIds });
+    inboxSearchIds = [];
+    return;
+  }
+  const of = (name, query, inboxPosition, isInboxCollapsed = false) => ({ name, query, inSidebar: false, showInInbox: true, inboxPosition, isInboxCollapsed });
+  const { created } = await savedSearchSet(page, {
+    create: {
+      a: of("Compiler notes", 'subject:"compiler notes"', 0),
+      b: of("Fixtures", "subject:fixture", 1),
+      c: of("Nothing yet", "subject:zebrafinch", 2),
+      d: of("Unread", "is:unread", 3, true),
+    },
+  });
+  inboxSearchIds = Object.values(created).map((s) => s.id);
+}
+
+/** Waits until what the blocks show satisfies `ok`. */
+async function untilBlocks(page, label, ok) {
+  const read = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll(".inbox-block")].map((b) => ({
+        name: b.querySelector("h2").textContent,
+        open: b.querySelector("[aria-expanded]").getAttribute("aria-expanded") === "true",
+        count: (b.querySelector(".inbox-block-count") || { textContent: "" }).textContent,
+        rows: b.querySelectorAll(".inbox-block-row").length,
+        note: (b.querySelector(".inbox-block-note:not(.is-loading)") || { textContent: "" }).textContent,
+      })),
+    );
+  await until("INBOXSEARCHES " + label, 40000, async () => ok(await read()), 21, async () => JSON.stringify(await read()));
+}
+
+/** Moved and folded by the keyboard, both survive a reload; and mail that arrives is in
+ * its block without one. */
+async function inboxSearchesAreKept(page) {
+  await page.focus('.inbox-block [aria-label="Move Compiler notes later"]');
+  await page.keyboard.press("Enter");
+  await page.focus('.inbox-block [aria-label="Messages of Fixtures"]');
+  await page.keyboard.press("Enter");
+  const arranged = (b) => b.length === 4 && b[0].name === "Fixtures" && !b[0].open && b[1].name === "Compiler notes" && b[1].rows === 1;
+  await untilBlocks(page, "moved and folded", arranged);
+  await load(page, "#/inbox/all");
+  await untilBlocks(page, "still moved and folded after a reload", arranged);
+
+  await page.evaluate(() => (window.__sameDocument = true));
+  const [made] = await bundleCall(page, [
+    ["Mailbox/get", { ids: null }],
+  ]);
+  const drafts = (made.value.list || []).find((m) => m.role === "drafts");
+  const [set] = await bundleCall(page, [
+    ["Email/set", { create: { n: { mailboxIds: { [drafts.id]: true }, keywords: { $draft: true }, subject: "The zebrafinch has landed", textBody: [{ partId: "1", type: "text/plain" }], bodyValues: { 1: { value: "Hello." } } } } }],
+  ]);
+  const draft = set.value.created && set.value.created.n;
+  if (!draft) throw new Fail(21, "INBOXSEARCHES could not make a message: " + JSON.stringify(set));
+  await untilBlocks(page, "new mail is in its block without a reload", (b) => b[2].name === "Nothing yet" && b[2].rows === 1 && b[2].count === "1 message");
+  if (!(await page.evaluate(() => window.__sameDocument === true))) throw new Fail(21, "INBOXSEARCHES the page was reloaded");
+  await bundleCall(page, [["Email/set", { destroy: [draft.id] }]]);
 }
 
 /** Presses the first button with these words inside `scope`. */
@@ -12637,6 +13033,7 @@ async function main() {
     // the approve dialog with the requests this step leaves waiting; they are
     // denied right after it, so nothing later carries the banner.
     await apiKeysSurfaces(page, cdp);
+    await webhookSurfaces(page, cdp);
     // Mail-provider sign-in (#52) before the phone-width pass, which measures
     // the same surfaces with the same in-page fixture.
     await oauthSurfaces(page, cdp);

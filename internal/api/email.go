@@ -1050,6 +1050,12 @@ type queryResult struct {
 	// rather than presenting the number as every match (#722).
 	SearchCapped int `json:"searchCapped,omitempty"`
 
+	// SearchBehind (urn:mailroom:search) is present, and true, only when the search
+	// index had not yet taken in every change to mail that QueryState counts, so
+	// the newest mail may be missing here. The same query finds it a little later,
+	// with no further change to announce that.
+	SearchBehind bool `json:"searchBehind,omitempty"`
+
 	// FoundByMeaning (urn:mailroom:search, ADR-067) holds those of ids that an
 	// `about:` found only by meaning, so that a client can say why they are there:
 	// they need not have a word of the search in them.
@@ -1371,6 +1377,7 @@ func (a *API) emailQueryWith(ctx context.Context, svc *search.Service, userID ul
 		Total:               total,
 		IDs:                 ulidStrings(ids),
 		Limit:               serverLimit,
+		SearchBehind:        found.asked && found.indexedTo < state,
 	}
 	if filled {
 		res.SearchCapped = search.MaxByMeaning
@@ -1952,6 +1959,13 @@ func (a *API) emailSet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMe
 				return err
 			}
 		}
+		// A session's creates with an idempotencyKey (#306), first for the same
+		// reason. Two repeats at once would otherwise both find no draft.
+		if principalFrom(ctx) == nil && draftKeyed(args.Create) {
+			if err := tx.LockDraftCreateKeys(ctx); err != nil {
+				return err
+			}
+		}
 		oldState, err := tx.ChangeState(ctx, store.ObjectEmail)
 		if err != nil {
 			return err
@@ -1998,7 +2012,26 @@ func (a *API) emailSet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMe
 						"version and destroying the old one in the same call"}
 				continue
 			}
-			obj, id, serr := a.createDraft(ctx, tx, userID, raw)
+			key, serr := draftCreateKey(raw)
+			if serr != nil {
+				res.NotCreated[cid] = *serr
+				continue
+			}
+			var (
+				obj map[string]any
+				id  ulid.ULID
+			)
+			if key == "" {
+				obj, id, serr = a.createDraft(ctx, tx, userID, raw)
+			} else {
+				if obj, id, serr, err = a.keyedCreateDraft(ctx, tx, userID, key, raw); err != nil {
+					return err
+				}
+				if serr == nil && slices.Contains(args.Destroy, id.String()) {
+					stateErr = errDraftKeyDestroyed
+					return errMethodRollback
+				}
+			}
 			if serr != nil {
 				res.NotCreated[cid] = *serr
 				continue

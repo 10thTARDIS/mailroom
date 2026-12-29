@@ -62,7 +62,7 @@ Escrow both roots: [key escrow](../key-escrow.md).
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `MAILROOM_DATABASE_URL` | none (required) | Connection URL for the `mailroom_app` role. Compose sets it, without a password. |
+| `MAILROOM_DATABASE_URL` | none (required) | Connection URL for the `mailroom_app` role. Compose sets it, without a password. Mailroom turns PostgreSQL's just-in-time compiler (`jit`) off for its connections, because it made large queries slower. Add `jit=on` to the URL to keep it. |
 | `MAILROOM_DATABASE_PASSWORD_FILE` | `/run/secrets/mailroom_app_password` in compose | Password file merged into the URL in memory. Setting this and a password in the URL is an error. |
 | `MAILROOM_MIGRATE_DATABASE_URL` | set by compose | URL for the `migrate` job, which connects as `mailroom_owner`. |
 | `MAILROOM_MIGRATE_DATABASE_PASSWORD_FILE` | `/run/secrets/mailroom_owner_password` in compose | Password file for the migrate job. |
@@ -137,6 +137,8 @@ server. The secret files need a `compose.override.yml` `secrets:` entry. See
 | `MAILROOM_GMAIL_LABEL_SWEEP_INTERVAL` | `6h` | How often Gmail labels are re-read. `0` disables. |
 | `MAILROOM_ALLOW_PRIVATE_ACCOUNT_HOSTS` | off | Lets IMAP and SMTP hosts resolve to private, loopback or link-local addresses. Needed only when the mail server is on the same network. Off blocks port-scanning through account validation. |
 | `MAILROOM_PRIVATE_ADDRESS_BOOK_HOSTS` | empty (none) | Address book (CardDAV) servers, by host name, comma-separated, that may have a private or loopback address. Needed only when such a server is on the same network. Every user can connect to the servers listed. Link-local addresses stay refused. A malformed name stops the server at start-up. |
+| `MAILROOM_WEBHOOK_PRIVATE_HOSTS` | empty (none) | Hosts on the server's own network that webhooks may be sent to, by name or IP address and port, comma-separated, such as `automation.example.com:5678`. Without a port, only 80 and 443 are open. For a program such as an automation tool that runs there. A listed host may also use plain `http`, but only while its name leads to a private address. Every user can send to the hosts listed. Link-local addresses stay refused. A malformed entry stops the server at start-up. |
+| `MAILROOM_WEBHOOKS_DISABLED` | `false` | Turns webhooks off for the whole server. None are sent and none can be made. Those that exist stay stored. |
 | `MAILROOM_WRITEBACK_DISABLED` | off | Instance-wide ingest-only switch: nothing is written back to any provider and nothing is sent. See [accounts](accounts.md#ingest-only-mode). |
 | `MAILROOM_AUTHSERV_IDS` | empty | Authentication-Results ids you trust. See [security](security.md#trust-sender-authentication-results). |
 | `MAILROOM_LINK_WARN_SIGNALS` | empty | Link signals that send a click through a Mailroom warning page, comma-separated from `userinfo`, `lookalikeKnown`, `textMismatch`, `confusableHost`, `ipLiteral`. `punycode` and `insecure` only ever annotate; naming either stops the server at start-up (ADR-063). Empty means every signal only annotates and no link is changed. An unknown name stops the server starting. Nothing is fetched to judge a link. |

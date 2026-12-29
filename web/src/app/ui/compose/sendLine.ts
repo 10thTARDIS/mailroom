@@ -43,7 +43,7 @@
 
 import type { MessageKey } from "../../i18n";
 import type { Identity } from "@mailroom/client-core/jmap";
-import type { ChipKeyFact } from "./chips";
+import type { ChipKeyFact } from "@mailroom/client-core/mail";
 
 /**
  * Whether this send will be signed — the server's own verdict, not a client

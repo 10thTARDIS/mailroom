@@ -312,6 +312,9 @@ const (
 	// capAssist is AI help (ADR-068). A session has it only on a server whose
 	// operator set up a language model, and an API key's session never does.
 	capAssist = "urn:mailroom:assist"
+	// capWebhooks is webhooks (ADR-076). Absent when the operator turned them off, and
+	// from an API key's session.
+	capWebhooks = "urn:mailroom:webhooks"
 )
 
 // maxRequestBytes caps the POST /jmap body (advertised as maxSizeRequestObject).
@@ -498,6 +501,8 @@ type API struct {
 	// assist asks language models (ADR-068). Nil, the usual case, means AI help is
 	// not offered: no capability, and its methods are unknown.
 	assist *assist.Service
+	// webhooks is nil when the operator turned them off (WithWebhooks).
+	webhooks *webhooks
 	// custody is the crypto process's key verbs for own-key management (#796,
 	// user_key_manage.go). Nil means those methods answer
 	// keyManagementUnavailable.
@@ -837,6 +842,10 @@ func New(st *store.Store, opts ...Option) *API {
 		"Unsubscribe/check":             a.unsubscribeCheck,
 		"Unsubscribe/send":              a.unsubscribeSend,
 		"Assist/get":                    a.assistGet,
+		"Webhook/get":                   a.webhookGet,
+		"Webhook/set":                   a.webhookSet,
+		"Webhook/test":                  a.webhookTest,
+		"Webhook/getAttempts":           a.webhookGetAttempts,
 		"Assist/turnOn":                 a.assistTurnOn,
 		"Assist/turnOff":                a.assistTurnOff,
 		"Assist/summarize":              a.assistSummarize,
@@ -852,6 +861,8 @@ func New(st *store.Store, opts ...Option) *API {
 		"PendingAction/get":             a.pendingGet,
 		"PendingAction/set":             a.pendingSet,
 		"AppDevice/get":                 a.appDeviceGet,
+		"AppDevice/setPush":             a.appDeviceSetPush,
+		"AppDevice/collect":             a.appDeviceCollect,
 	}
 	return a
 }

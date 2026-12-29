@@ -197,6 +197,12 @@ var keyPolicies = map[string]keyPolicy{
 	"ApiKey/get":       sessionOnly(whyKeyManagement),
 	"ApiKey/set":       sessionOnly(whyKeyManagement),
 	"ApiKey/getEvents": sessionOnly(whyKeyManagement),
+	// Where a key's mail is announced (ADR-076). A key must not choose that: whoever
+	// stole one could go on receiving after its owner took it back.
+	"Webhook/get":         sessionOnly(whyKeyManagement),
+	"Webhook/set":         sessionOnly(whyKeyManagement),
+	"Webhook/test":        sessionOnly(whyKeyManagement),
+	"Webhook/getAttempts": sessionOnly(whyKeyManagement),
 
 	// The Activity list records what keys and other sessions did, including
 	// refusals and anomalies (ADR-053): a key must not read the record of its
@@ -299,6 +305,8 @@ var keyPolicies = map[string]keyPolicy{
 	"WebPushSubscription/get": sessionOnly("push devices are registered by a browser"),
 	"WebPushSubscription/set": sessionOnly("push devices are registered by a browser"),
 	"AppDevice/get":           deviceOnlyMethod("it describes the calling app's own device; an app is the only caller"),
+	"AppDevice/setPush":       deviceOnlyMethod("it registers the phone the calling app runs on; an app is the only caller"),
+	"AppDevice/collect":       deviceOnlyMethod("it fetches the notifications of the phone the calling app runs on; an app is the only caller"),
 	"SignedInDevice/get":      sessionOnly(whySessions),
 	"SignedInDevice/set":      sessionOnly(whySessions),
 	"Rule/set":                sessionOnly("a rule acts on future mail without asking; a person writes it"),

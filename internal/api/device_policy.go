@@ -72,7 +72,7 @@ const (
 	whyDevCreds   = "accounts, identities and their credentials are for a person in a browser"
 	whyDevOutlive = "it would outlive the device: a forward, an auto-reply or a standing filter is decided in a browser"
 	whyDevBypass  = "it bypasses a safeguard (quarantine) and is a person's decision in a browser"
-	whyDevPush    = "browser push registration; an app registers for native push through its own method"
+	whyDevPush    = "browser push registration; an app registers for notifications with AppDevice/setPush"
 	whyDevSetup   = "day-one setup reorganises the whole mailbox"
 	whyDevSelf    = "an app may sign ITSELF out, and no other session"
 	whyDevHold    = "approving an agent's held send or delete is for a person in a browser: a thief could release it"
@@ -155,6 +155,10 @@ var devicePolicies = map[string]deviceDecision{
 
 	// --- Denied in increment 1 ------------------------------------------------
 	"ApiKey/get":              deviceDeny(whyDevKeys),
+	"Webhook/get":             deviceDeny(whyDevKeys),
+	"Webhook/set":             deviceDeny(whyDevKeys),
+	"Webhook/test":            deviceDeny(whyDevKeys),
+	"Webhook/getAttempts":     deviceDeny(whyDevKeys),
 	"ApiKey/set":              deviceDeny(whyDevKeys),
 	"ApiKey/getEvents":        deviceDeny(whyDevKeys),
 	"OAuthClient/get":         deviceDeny(whyDevKeys),

@@ -1,0 +1,1423 @@
+{
+ "about": "Queries and their answers, checked against the server's search (internal/search/local_search_cases_test.go) and client-core's (localSearch.test.ts). `now` is what newer_than: and older_than: count back from. All of it is made up.",
+ "now": "2026-06-15T12:00:00Z",
+ "labels": {
+  "L1": "Work",
+  "L2": "Client Work"
+ },
+ "messages": [
+  {
+   "id": "A",
+   "receivedAt": "2026-06-15T10:00:00Z",
+   "subject": "Quarterly revenue report",
+   "from": [
+    {
+     "name": "Ana Lopez",
+     "email": "ana@shop.example"
+    }
+   ],
+   "to": [
+    {
+     "name": "Sam Reader",
+     "email": "sam@example.com"
+    }
+   ],
+   "cc": [],
+   "keywords": {
+    "$seen": true
+   },
+   "mailboxIds": {
+    "inbox": true
+   },
+   "size": 6291456,
+   "hasAttachment": true,
+   "attachments": [
+    {
+     "partId": null,
+     "blobId": "b",
+     "size": 1,
+     "name": "report-q2.pdf",
+     "type": "application/pdf",
+     "charset": null,
+     "disposition": "attachment",
+     "cid": null
+    },
+    {
+     "partId": null,
+     "blobId": "b",
+     "size": 1,
+     "name": "numbers.xlsx",
+     "type": "application/octet-stream",
+     "charset": null,
+     "disposition": "attachment",
+     "cid": null
+    }
+   ],
+   "preview": "",
+   "deliveredTo": "work@example.com",
+   "listId": null,
+   "labelIds": {
+    "L1": true
+   },
+   "unsubscribe": null,
+   "textBody": [
+    {
+     "partId": "1",
+     "blobId": "b",
+     "size": 1,
+     "name": null,
+     "type": "text/plain",
+     "charset": null,
+     "disposition": "attachment",
+     "cid": null
+    }
+   ],
+   "htmlBody": [
+    {
+     "partId": "1",
+     "blobId": "b",
+     "size": 1,
+     "name": null,
+     "type": "text/plain",
+     "charset": null,
+     "disposition": "attachment",
+     "cid": null
+    }
+   ],
+   "bodyValues": {
+    "1": {
+     "value": "The numbers for spring are attached. Please read them before Monday."
+    }
+   }
+  },
+  {
+   "id": "B",
+   "receivedAt": "2026-06-14T09:00:00Z",
+   "subject": "Lunch on Friday?",
+   "from": [
+    {
+     "name": "Ben (Ops)",
+     "email": "ben@mail.shop.example"
+    }
+   ],
+   "to": [
+    {
+     "name": "Sam Reader",
+     "email": "sam@example.com"
+    },
+    {
+     "name": "Ana Lopez",
+     "email": "ana@shop.example"
+    }
+   ],
+   "cc": [],
+   "keywords": {
+    "$flagged": true
+   },
+   "mailboxIds": {
+    "inbox": true
+   },
+   "size": 1000,
+   "hasAttachment": false,
+   "attachments": [],
+   "preview": "",
+   "deliveredTo": "sam@example.com",
+   "listId": null,
+   "labelIds": {},
+   "unsubscribe": null,
+   "textBody": [
+    {
+     "partId": "1",
+     "blobId": "b",
+     "size": 1,
+     "name": null,
+     "type": "text/plain",
+     "charset": null,
+     "disposition": "attachment",
+     "cid": null
+    }
+   ],
+   "htmlBody": [
+    {
+     "partId": "1",
+     "blobId": "b",
+     "size": 1,
+     "name": null,
+     "type": "text/plain",
+     "charset": null,
+     "disposition": "attachment",
+     "cid": null
+    }
+   ],
+   "bodyValues": {
+    "1": {
+     "value": "Shall we eat at the harbour? See https://example.com/Foo_(bar) for the menu."
+    }
+   }
+  },
+  {
+   "id": "C",
+   "receivedAt": "2026-05-31T23:59:59Z",
+   "subject": "Your invoice 4711",
+   "from": [
+    {
+     "name": "Acme Billing",
+     "email": "billing@acme.example"
+    }
+   ],
+   "to": [
+    {
+     "name": "Sam Reader",
+     "email": "sam@example.com"
+    }
+   ],
+   "cc": [],
+   "keywords": {
+    "$seen": true,
+    "$answered": true
+   },
+   "mailboxIds": {
+    "inbox": true
+   },
+   "size": 2048,
+   "hasAttachment": false,
+   "attachments": [],
+   "preview": "",
+   "deliveredTo": "shop@alias.example.com",
+   "listId": "\"News\" <news.lists.example.org>",
+   "labelIds": {},
+   "unsubscribe": {
+    "url": "https://example.com/u",
+    "email": null
+   },
+   "htmlBody": [
+    {
+     "partId": "1",
+     "blobId": "b",
+     "size": 1,
+     "name": null,
+     "type": "text/html",
+     "charset": null,
+     "disposition": "attachment",
+     "cid": null
+    }
+   ],
+   "textBody": [
+    {
+     "partId": "1",
+     "blobId": "b",
+     "size": 1,
+     "name": null,
+     "type": "text/html",
+     "charset": null,
+     "disposition": "attachment",
+     "cid": null
+    }
+   ],
+   "bodyValues": {
+    "1": {
+     "value": "<style>.revenue{}</style><p>Amount due: 30&nbsp;EUR</p><b>in</b>voice"
+    }
+   }
+  },
+  {
+   "id": "D",
+   "receivedAt": "2025-12-31T12:00:00Z",
+   "subject": "Holiday photos",
+   "from": [
+    {
+     "name": null,
+     "email": "zoe@example.org"
+    }
+   ],
+   "to": [
+    {
+     "name": "Sam Reader",
+     "email": "sam@example.com"
+    }
+   ],
+   "cc": [],
+   "keywords": {
+    "$seen": true,
+    "Custom": true
+   },
+   "mailboxIds": {
+    "inbox": true
+   },
+   "size": 500,
+   "hasAttachment": true,
+   "attachments": [
+    {
+     "partId": null,
+     "blobId": "b",
+     "size": 1,
+     "name": "beach.JPG",
+     "type": "application/octet-stream",
+     "charset": null,
+     "disposition": "attachment",
+     "cid": null
+    },
+    {
+     "partId": null,
+     "blobId": "b",
+     "size": 1,
+     "name": "notes.txt",
+     "type": "text/plain; charset=utf-8",
+     "charset": null,
+     "disposition": "attachment",
+     "cid": null
+    }
+   ],
+   "preview": "",
+   "deliveredTo": null,
+   "listId": null,
+   "labelIds": {
+    "L1": true,
+    "L2": true
+   },
+   "unsubscribe": null,
+   "textBody": [
+    {
+     "partId": "1",
+     "blobId": "b",
+     "size": 1,
+     "name": null,
+     "type": "text/plain",
+     "charset": null,
+     "disposition": "attachment",
+     "cid": null
+    }
+   ],
+   "htmlBody": [
+    {
+     "partId": "1",
+     "blobId": "b",
+     "size": 1,
+     "name": null,
+     "type": "text/plain",
+     "charset": null,
+     "disposition": "attachment",
+     "cid": null
+    }
+   ],
+   "bodyValues": {
+    "1": {
+     "value": "From the beach."
+    }
+   }
+  },
+  {
+   "id": "T",
+   "receivedAt": "2026-06-13T08:00:00Z",
+   "subject": "Old revenue draft",
+   "from": [
+    {
+     "name": "Ana Lopez",
+     "email": "ana@shop.example"
+    }
+   ],
+   "to": [
+    {
+     "name": "Sam Reader",
+     "email": "sam@example.com"
+    }
+   ],
+   "cc": [],
+   "keywords": {
+    "$seen": true
+   },
+   "mailboxIds": {
+    "trash": true
+   },
+   "size": 1000,
+   "hasAttachment": false,
+   "attachments": [],
+   "preview": "",
+   "deliveredTo": null,
+   "listId": null,
+   "labelIds": {},
+   "unsubscribe": null,
+   "textBody": [
+    {
+     "partId": "1",
+     "blobId": "b",
+     "size": 1,
+     "name": null,
+     "type": "text/plain",
+     "charset": null,
+     "disposition": "attachment",
+     "cid": null
+    }
+   ],
+   "htmlBody": [
+    {
+     "partId": "1",
+     "blobId": "b",
+     "size": 1,
+     "name": null,
+     "type": "text/plain",
+     "charset": null,
+     "disposition": "attachment",
+     "cid": null
+    }
+   ],
+   "bodyValues": {
+    "1": {
+     "value": "revenue revenue"
+    }
+   }
+  },
+  {
+   "id": "J",
+   "receivedAt": "2026-06-12T08:00:00Z",
+   "subject": "Win revenue now",
+   "from": [
+    {
+     "name": "Prize",
+     "email": "win@bad.example"
+    }
+   ],
+   "to": [
+    {
+     "name": "Sam Reader",
+     "email": "sam@example.com"
+    }
+   ],
+   "cc": [],
+   "keywords": {},
+   "mailboxIds": {
+    "junk": true
+   },
+   "size": 1000,
+   "hasAttachment": false,
+   "attachments": [],
+   "preview": "",
+   "deliveredTo": null,
+   "listId": null,
+   "labelIds": {},
+   "unsubscribe": null,
+   "textBody": [
+    {
+     "partId": "1",
+     "blobId": "b",
+     "size": 1,
+     "name": null,
+     "type": "text/plain",
+     "charset": null,
+     "disposition": "attachment",
+     "cid": null
+    }
+   ],
+   "htmlBody": [
+    {
+     "partId": "1",
+     "blobId": "b",
+     "size": 1,
+     "name": null,
+     "type": "text/plain",
+     "charset": null,
+     "disposition": "attachment",
+     "cid": null
+    }
+   ],
+   "bodyValues": {
+    "1": {
+     "value": "click revenue"
+    }
+   }
+  },
+  {
+   "id": "K",
+   "receivedAt": "2026-06-01T00:00:00Z",
+   "subject": "Straße und Café",
+   "from": [
+    {
+     "name": "Jörg",
+     "email": "joerg@example.net"
+    }
+   ],
+   "to": [
+    {
+     "name": "Team",
+     "email": "team@example.com"
+    }
+   ],
+   "cc": [
+    {
+     "name": "Sam Reader",
+     "email": "sam@example.com"
+    }
+   ],
+   "keywords": {
+    "$draft": true,
+    "$seen": true
+   },
+   "mailboxIds": {
+    "inbox": true
+   },
+   "size": 1000,
+   "hasAttachment": false,
+   "attachments": [],
+   "preview": "",
+   "deliveredTo": null,
+   "listId": null,
+   "labelIds": {},
+   "unsubscribe": null,
+   "textBody": [
+    {
+     "partId": "1",
+     "blobId": "b",
+     "size": 1,
+     "name": null,
+     "type": "text/plain",
+     "charset": null,
+     "disposition": "attachment",
+     "cid": null
+    }
+   ],
+   "htmlBody": [
+    {
+     "partId": "1",
+     "blobId": "b",
+     "size": 1,
+     "name": null,
+     "type": "text/plain",
+     "charset": null,
+     "disposition": "attachment",
+     "cid": null
+    }
+   ],
+   "bodyValues": {
+    "1": {
+     "value": "Größe 42, OR maybe 43."
+    }
+   }
+  }
+ ],
+ "cases": [
+  {
+   "q": "invoice",
+   "want": [
+    "C"
+   ]
+  },
+  {
+   "q": "INVOICE",
+   "want": [
+    "C"
+   ]
+  },
+  {
+   "q": "revenue",
+   "want": [
+    "A"
+   ]
+  },
+  {
+   "q": "\"quarterly revenue\"",
+   "want": [
+    "A"
+   ]
+  },
+  {
+   "q": "\"revenue quarterly\"",
+   "want": []
+  },
+  {
+   "q": "quarter*",
+   "want": [
+    "A"
+   ]
+  },
+  {
+   "q": "quarterly report",
+   "want": [
+    "A"
+   ]
+  },
+  {
+   "q": "quarterly lunch",
+   "want": []
+  },
+  {
+   "q": "quarterly OR lunch",
+   "want": [
+    "A",
+    "B"
+   ]
+  },
+  {
+   "q": "quarterly or lunch",
+   "want": []
+  },
+  {
+   "q": "(quarterly OR lunch) -is:starred",
+   "want": [
+    "A"
+   ]
+  },
+  {
+   "q": "-(quarterly OR lunch)",
+   "want": [
+    "C",
+    "D",
+    "K"
+   ]
+  },
+  {
+   "q": "quarterly OR lunch is:starred",
+   "want": [
+    "A",
+    "B"
+   ]
+  },
+  {
+   "q": "( quarterly",
+   "want": [
+    "A"
+   ]
+  },
+  {
+   "q": "quarterly )",
+   "want": [
+    "A"
+   ]
+  },
+  {
+   "q": "()",
+   "want": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "K"
+   ]
+  },
+  {
+   "q": "OR lunch",
+   "want": [
+    "B"
+   ]
+  },
+  {
+   "q": "OR",
+   "want": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "K"
+   ]
+  },
+  {
+   "q": "\"OR\"",
+   "want": [
+    "K"
+   ]
+  },
+  {
+   "q": "",
+   "want": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "K"
+   ]
+  },
+  {
+   "q": "from:ana@shop.example",
+   "want": [
+    "A"
+   ]
+  },
+  {
+   "q": "from:ANA@Shop.Example",
+   "want": [
+    "A"
+   ]
+  },
+  {
+   "q": "from:shop.example",
+   "want": [
+    "A",
+    "B"
+   ]
+  },
+  {
+   "q": "from:*.shop.example",
+   "want": [
+    "A",
+    "B"
+   ]
+  },
+  {
+   "q": "from:@shop.example",
+   "want": [
+    "A",
+    "B"
+   ]
+  },
+  {
+   "q": "from:.mail.shop.example",
+   "want": [
+    "B"
+   ]
+  },
+  {
+   "q": "from:example",
+   "want": []
+  },
+  {
+   "q": "from:ana",
+   "want": []
+  },
+  {
+   "q": "from:*ana",
+   "want": []
+  },
+  {
+   "q": "from:@",
+   "want": []
+  },
+  {
+   "q": "from:",
+   "want": []
+  },
+  {
+   "q": "from: ana",
+   "want": []
+  },
+  {
+   "q": "to:ana@shop.example",
+   "want": [
+    "B"
+   ]
+  },
+  {
+   "q": "to:shop.example",
+   "want": [
+    "B"
+   ]
+  },
+  {
+   "q": "cc:sam@example.com",
+   "want": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "K"
+   ]
+  },
+  {
+   "q": "recipient:team@example.com",
+   "want": [
+    "K"
+   ]
+  },
+  {
+   "q": "alias:work@example.com",
+   "want": [
+    "A"
+   ]
+  },
+  {
+   "q": "deliveredto:example.com",
+   "want": [
+    "A",
+    "B",
+    "C"
+   ]
+  },
+  {
+   "q": "alias:alias.example.com",
+   "want": [
+    "C"
+   ]
+  },
+  {
+   "q": "ana@shop.example",
+   "want": [
+    "A",
+    "B"
+   ]
+  },
+  {
+   "q": "ben@mail.shop.example",
+   "want": [
+    "B"
+   ]
+  },
+  {
+   "q": "shop.example",
+   "want": [
+    "A",
+    "B"
+   ]
+  },
+  {
+   "q": "ana",
+   "want": [
+    "A",
+    "B"
+   ]
+  },
+  {
+   "q": "lopez",
+   "want": [
+    "A",
+    "B"
+   ]
+  },
+  {
+   "q": "subject:invoice",
+   "want": [
+    "C"
+   ]
+  },
+  {
+   "q": "subject:eur",
+   "want": []
+  },
+  {
+   "q": "subject:\"your invoice\"",
+   "want": [
+    "C"
+   ]
+  },
+  {
+   "q": "subject:\"invoice your\"",
+   "want": []
+  },
+  {
+   "q": "subject:inv*",
+   "want": [
+    "C"
+   ]
+  },
+  {
+   "q": "subject:\"Holiday photos\"",
+   "want": [
+    "D"
+   ]
+  },
+  {
+   "q": "body:eur",
+   "want": [
+    "C"
+   ]
+  },
+  {
+   "q": "body:\"30 eur\"",
+   "want": [
+    "C"
+   ]
+  },
+  {
+   "q": "body:voice",
+   "want": [
+    "C"
+   ]
+  },
+  {
+   "q": "body:invoice",
+   "want": []
+  },
+  {
+   "q": "body:harbour",
+   "want": [
+    "B"
+   ]
+  },
+  {
+   "q": "body:\"amount due\"",
+   "want": [
+    "C"
+   ]
+  },
+  {
+   "q": "filename:pdf",
+   "want": [
+    "A"
+   ]
+  },
+  {
+   "q": "filename:report",
+   "want": [
+    "A"
+   ]
+  },
+  {
+   "q": "filename:report-q2.pdf",
+   "want": [
+    "A"
+   ]
+  },
+  {
+   "q": "filename:report.pdf",
+   "want": []
+  },
+  {
+   "q": "filename:.pdf",
+   "want": [
+    "A"
+   ]
+  },
+  {
+   "q": "filename:\"beach\"",
+   "want": [
+    "D"
+   ]
+  },
+  {
+   "q": "filename:be*",
+   "want": [
+    "D"
+   ]
+  },
+  {
+   "q": "larger:5M",
+   "want": [
+    "A"
+   ]
+  },
+  {
+   "q": "larger:5mb",
+   "want": [
+    "A"
+   ]
+  },
+  {
+   "q": "larger:6M",
+   "want": []
+  },
+  {
+   "q": "smaller:1K",
+   "want": [
+    "B",
+    "D",
+    "K"
+   ]
+  },
+  {
+   "q": "smaller:500",
+   "want": []
+  },
+  {
+   "q": "smaller:501",
+   "want": [
+    "D"
+   ]
+  },
+  {
+   "q": "larger:big",
+   "want": []
+  },
+  {
+   "q": "smaller:0",
+   "want": []
+  },
+  {
+   "q": "larger:1.5K",
+   "want": [
+    "A",
+    "C"
+   ]
+  },
+  {
+   "q": "list:news.lists.example.org",
+   "want": [
+    "C"
+   ]
+  },
+  {
+   "q": "list:lists.example.org",
+   "want": [
+    "C"
+   ]
+  },
+  {
+   "q": "list:example.org",
+   "want": [
+    "C"
+   ]
+  },
+  {
+   "q": "list:org",
+   "want": []
+  },
+  {
+   "q": "list:news@lists.example.org",
+   "want": [
+    "C"
+   ]
+  },
+  {
+   "q": "is:unread",
+   "want": [
+    "B"
+   ]
+  },
+  {
+   "q": "is:read",
+   "want": [
+    "A",
+    "C",
+    "D",
+    "K"
+   ]
+  },
+  {
+   "q": "is:starred",
+   "want": [
+    "B"
+   ]
+  },
+  {
+   "q": "is:flagged",
+   "want": [
+    "B"
+   ]
+  },
+  {
+   "q": "is:answered",
+   "want": [
+    "C"
+   ]
+  },
+  {
+   "q": "is:draft",
+   "want": [
+    "K"
+   ]
+  },
+  {
+   "q": "is:nonsense",
+   "want": []
+  },
+  {
+   "q": "-is:nonsense",
+   "want": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "K"
+   ]
+  },
+  {
+   "q": "has:attachment",
+   "want": [
+    "A",
+    "D"
+   ]
+  },
+  {
+   "q": "has:pdf",
+   "want": [
+    "A"
+   ]
+  },
+  {
+   "q": "has:image",
+   "want": [
+    "D"
+   ]
+  },
+  {
+   "q": "has:photos",
+   "want": [
+    "D"
+   ]
+  },
+  {
+   "q": "has:document",
+   "want": [
+    "D"
+   ]
+  },
+  {
+   "q": "has:spreadsheet",
+   "want": [
+    "A"
+   ]
+  },
+  {
+   "q": "has:presentation",
+   "want": []
+  },
+  {
+   "q": "has:unsubscribe",
+   "want": [
+    "C"
+   ]
+  },
+  {
+   "q": "is:trashed",
+   "want": [
+    "T"
+   ]
+  },
+  {
+   "q": "in:trash",
+   "want": [
+    "T"
+   ]
+  },
+  {
+   "q": "in:junk",
+   "want": [
+    "J"
+   ]
+  },
+  {
+   "q": "is:spam",
+   "want": [
+    "J"
+   ]
+  },
+  {
+   "q": "in:anywhere revenue",
+   "want": [
+    "A",
+    "T",
+    "J"
+   ]
+  },
+  {
+   "q": "revenue in:anywhere",
+   "want": [
+    "A",
+    "T",
+    "J"
+   ]
+  },
+  {
+   "q": "-in:anywhere revenue",
+   "want": [
+    "A"
+   ]
+  },
+  {
+   "q": "revenue -in:trash",
+   "want": [
+    "A"
+   ]
+  },
+  {
+   "q": "revenue OR in:trash",
+   "want": [
+    "A",
+    "T"
+   ]
+  },
+  {
+   "q": "revenue OR -in:trash",
+   "want": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "K"
+   ]
+  },
+  {
+   "q": "-(-in:trash)",
+   "want": []
+  },
+  {
+   "q": "-(-in:junk -revenue)",
+   "want": [
+    "A"
+   ]
+  },
+  {
+   "q": "in:nowhere",
+   "want": []
+  },
+  {
+   "q": "keyword:Custom",
+   "want": [
+    "D"
+   ]
+  },
+  {
+   "q": "keyword:custom",
+   "want": []
+  },
+  {
+   "q": "after:2026-06-14",
+   "want": [
+    "A",
+    "B"
+   ]
+  },
+  {
+   "q": "after:2026-06",
+   "want": [
+    "A",
+    "B",
+    "K"
+   ]
+  },
+  {
+   "q": "since:2026",
+   "want": [
+    "A",
+    "B",
+    "C",
+    "K"
+   ]
+  },
+  {
+   "q": "before:2026-06-01",
+   "want": [
+    "C",
+    "D"
+   ]
+  },
+  {
+   "q": "until:2026",
+   "want": [
+    "D"
+   ]
+  },
+  {
+   "q": "on:2026-06-14",
+   "want": [
+    "B"
+   ]
+  },
+  {
+   "q": "on:2026-06",
+   "want": [
+    "K"
+   ]
+  },
+  {
+   "q": "date:2026-06-14",
+   "want": [
+    "B"
+   ]
+  },
+  {
+   "q": "date:2026-06",
+   "want": [
+    "A",
+    "B",
+    "K"
+   ]
+  },
+  {
+   "q": "date:2026-05",
+   "want": [
+    "C"
+   ]
+  },
+  {
+   "q": "date:2025",
+   "want": [
+    "D"
+   ]
+  },
+  {
+   "q": "date:2026-13",
+   "want": []
+  },
+  {
+   "q": "after:yesterday",
+   "want": []
+  },
+  {
+   "q": "newer_than:1d",
+   "want": [
+    "A",
+    "B"
+   ]
+  },
+  {
+   "q": "newer_than:2d",
+   "want": [
+    "A",
+    "B"
+   ]
+  },
+  {
+   "q": "newer_than:1w",
+   "want": [
+    "A",
+    "B"
+   ]
+  },
+  {
+   "q": "newer_than:1m",
+   "want": [
+    "A",
+    "B",
+    "C",
+    "K"
+   ]
+  },
+  {
+   "q": "older_than:1m",
+   "want": [
+    "D"
+   ]
+  },
+  {
+   "q": "older_than:2w",
+   "want": [
+    "C",
+    "D"
+   ]
+  },
+  {
+   "q": "newer_than:1y",
+   "want": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "K"
+   ]
+  },
+  {
+   "q": "newer_than:3x",
+   "want": []
+  },
+  {
+   "q": "older_than:",
+   "want": []
+  },
+  {
+   "q": "label:work",
+   "want": [
+    "A",
+    "D"
+   ]
+  },
+  {
+   "q": "label:\"Client Work\"",
+   "want": [
+    "D"
+   ]
+  },
+  {
+   "q": "label:none",
+   "want": []
+  },
+  {
+   "q": "-label:work",
+   "want": [
+    "B",
+    "C",
+    "K"
+   ]
+  },
+  {
+   "q": "https://example.com/Foo_(bar)",
+   "want": [
+    "B"
+   ]
+  },
+  {
+   "q": "foo:baz",
+   "want": []
+  },
+  {
+   "q": "straße",
+   "want": [
+    "K"
+   ]
+  },
+  {
+   "q": "café",
+   "want": [
+    "K"
+   ]
+  },
+  {
+   "q": "GRÖßE",
+   "want": [
+    "K"
+   ]
+  },
+  {
+   "q": "42",
+   "want": [
+    "K"
+   ]
+  },
+  {
+   "q": "4711",
+   "want": [
+    "C"
+   ]
+  },
+  {
+   "q": "friday?",
+   "want": [
+    "B"
+   ]
+  },
+  {
+   "q": "?",
+   "want": []
+  },
+  {
+   "q": "-lunch",
+   "want": [
+    "A",
+    "C",
+    "D",
+    "K"
+   ]
+  },
+  {
+   "q": "--lunch",
+   "want": [
+    "A",
+    "C",
+    "D",
+    "K"
+   ]
+  },
+  {
+   "q": "- lunch",
+   "want": [
+    "B"
+   ]
+  },
+  {
+   "q": "\"unclosed phrase",
+   "want": []
+  },
+  {
+   "q": "\"your invoice",
+   "want": [
+    "C"
+   ]
+  },
+  {
+   "q": "subject:\"your invoice\" from:acme.example",
+   "want": [
+    "C"
+   ]
+  },
+  {
+   "q": "is:read (from:shop.example OR from:acme.example) has:attachment",
+   "want": [
+    "A"
+   ]
+  },
+  {
+   "q": "-(is:read -has:attachment)",
+   "want": [
+    "A",
+    "B",
+    "D"
+   ]
+  }
+ ]
+}

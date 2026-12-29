@@ -193,7 +193,7 @@ export const DESK_ALL = "all";
  * (URLs are case-normalized by some clients, so the param stays lowercase
  * while the TS key stays camelCase). It reconstructs the same way `reply`
  * does — from the parent's id — and differs only in which recipients
- * `ui/compose/recipients.ts` computes from it.
+ * `client-core recipients.ts` computes from it.
  */
 export type ComposeRef =
   | "new"

@@ -1305,6 +1305,7 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 			"update": map[string]any{
 				b.SavedID.String(): map[string]any{
 					"name": rlsSentinel, "query": rlsSentinel, "inSidebar": false,
+					"showInInbox": true, "inboxPosition": 7, "isInboxCollapsed": true,
 				},
 			},
 			"destroy": []string{b.SavedID.String()},
@@ -1315,6 +1316,11 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 		assertSetRefused(t, "SavedSearch/set", res, b.SavedID.String())
 		assertRowExists(t, h, "saved_searches", b.SavedID)
 		assertRowUnchanged(t, h, "saved_searches", "query", b.SavedID)
+		var shown, folded bool
+		if err := h.super.QueryRow(context.Background(), `SELECT in_inbox, inbox_collapsed FROM app.saved_searches WHERE id = $1`,
+			b.SavedID.String()).Scan(&shown, &folded); err != nil || shown || folded {
+			t.Errorf("A changed how B's Inbox shows it: shown %v, folded %v, %v", shown, folded, err)
+		}
 	},
 
 	// #219. A read must show A their OWN five tabs and nothing of B's. Note the
@@ -2404,6 +2410,105 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 		// A's device token naming B's JMAP account is accountNotFound.
 		if _, mErr := h.api.appDeviceGet(actx, a.UserID, mustJSON(t, map[string]any{"accountId": b.UserID.String()})); mErr == nil || mErr.Type != errAccountNotFound {
 			t.Errorf("AppDevice/get naming B's account: got %+v, want accountNotFound", mErr)
+		}
+	},
+
+	// ---- Webhook/* (#371): where B's mail is announced -----------------------
+	"Webhook/get":         func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeWebhook(t, h, a, b, "get") },
+	"Webhook/set":         func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeWebhook(t, h, a, b, "set") },
+	"Webhook/test":        func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeWebhook(t, h, a, b, "test") },
+	"Webhook/getAttempts": func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeWebhook(t, h, a, b, "getAttempts") },
+
+	// ---- AppDevice/setPush (#293): only the calling device's own registration ---
+	"AppDevice/setPush": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		h.api.vapidPublicKey = "BTestKey"
+		_, actx := makeDeviceWith(t, h.apiHarness, a.UserID, "Phone A", nil)
+		bdev, bctx := makeDeviceWith(t, h.apiHarness, b.UserID, "Phone B", nil)
+		reg := func(e string) json.RawMessage {
+			return mustJSON(t, pushArg(map[string]any{"endpoint": e, "keys": phoneKeys(t)}))
+		}
+		if _, mErr := h.api.appDeviceSetPush(bctx, b.UserID, reg(phone1)); mErr != nil {
+			t.Fatalf("B registers: %+v", mErr)
+		}
+		// A registers, changes and stops its own. B's stays as it was throughout.
+		for _, args := range []json.RawMessage{reg(phone2), mustJSON(t, pushArg(map[string]any{"showMessage": true})), json.RawMessage(`{"push":null}`)} {
+			if _, mErr := h.api.appDeviceSetPush(actx, a.UserID, args); mErr != nil {
+				t.Fatalf("A: %+v", mErr)
+			}
+		}
+		if got := pushRows(t, h.apiHarness, b.UserID); got[phone1] != bdev.String() {
+			t.Errorf("B's registration after A's calls: %v", got)
+		}
+		// A's token naming B's account, and A's identity with B's device session.
+		if _, mErr := h.api.appDeviceSetPush(actx, a.UserID, mustJSON(t, map[string]any{"accountId": b.UserID.String(), "push": nil})); mErr == nil || mErr.Type != errAccountNotFound {
+			t.Errorf("naming B's account: %+v, want accountNotFound", mErr)
+		}
+		if err := h.store.UserTx(context.Background(), a.UserID, func(tx *store.UserTx) error {
+			if p, err := tx.DevicePush(context.Background(), bdev); err != nil || p != nil {
+				t.Errorf("A reads B's registration: %v %v", p, err)
+			}
+			if found, err := tx.ClearDevicePush(context.Background(), bdev); err != nil || found {
+				t.Errorf("A clears B's registration: %v %v", found, err)
+			}
+			_, err := tx.SetDevicePush(context.Background(), store.PushSubscriptionInput{Endpoint: phone2, KeysP256dh: "k", KeysAuth: "a", SessionID: &bdev})
+			if !errors.Is(err, store.ErrSessionEnded) {
+				t.Errorf("A registers for B's device: %v, want ErrSessionEnded", err)
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if got := pushRows(t, h.apiHarness, b.UserID); got[phone1] != bdev.String() {
+			t.Errorf("B's registration is gone: %v", got)
+		}
+	},
+
+	// ---- AppDevice/collect (#308): what waits for B's phone names who wrote to B ---
+	"AppDevice/collect": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		ctx := context.Background()
+		_, actx := makeDeviceWith(t, h.apiHarness, a.UserID, "Phone A", nil)
+		bdev, bctx := makeDeviceWith(t, h.apiHarness, b.UserID, "Phone B", nil)
+		for _, d := range []struct {
+			ctx  context.Context
+			user ulid.ULID
+		}{{actx, a.UserID}, {bctx, b.UserID}} {
+			if _, mErr := h.api.appDeviceSetPush(d.ctx, d.user, json.RawMessage(`{"push":{"collect":true}}`)); mErr != nil {
+				t.Fatal(mErr)
+			}
+		}
+		var sub ulid.ULID
+		if err := h.store.UserTx(ctx, b.UserID, func(tx *store.UserTx) error {
+			p, err := tx.DevicePush(ctx, bdev)
+			if err != nil {
+				return err
+			}
+			sub = p.ID
+			return tx.KeepPush(ctx, sub, store.PushNote{Topic: "t", Class: store.PushClassMail, Payload: json.RawMessage(`{"title":"for B only"}`)})
+		}); err != nil {
+			t.Fatal(err)
+		}
+		own := callCtx(t, bctx, h.api.appDeviceCollect, b.UserID, map[string]any{})
+		if len(asArr(own["list"])) != 1 {
+			t.Fatalf("B's own = %v, want one", own)
+		}
+		noteID := asArr(own["list"])[0].(map[string]any)["id"]
+		// A says that B's was shown, and asks for its own.
+		if got := callCtx(t, actx, h.api.appDeviceCollect, a.UserID, map[string]any{"shown": []any{noteID}}); len(asArr(got["list"])) != 0 {
+			t.Errorf("A was given %v", got["list"])
+		}
+		if _, mErr := h.api.appDeviceCollect(actx, a.UserID, mustJSON(t, map[string]any{"accountId": b.UserID.String()})); mErr == nil || mErr.Type != errAccountNotFound {
+			t.Errorf("naming B's account: %+v, want accountNotFound", mErr)
+		}
+		if err := h.store.UserTx(ctx, a.UserID, func(tx *store.UserTx) error {
+			if l, err := tx.WaitingPush(ctx, sub, nil); err != nil || len(l) != 0 {
+				t.Errorf("A reads what waits for B's phone: %v %v", l, err)
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if got := callCtx(t, bctx, h.api.appDeviceCollect, b.UserID, map[string]any{}); len(asArr(got["list"])) != 1 {
+			t.Errorf("after A's calls B has %v, want it still there", got["list"])
 		}
 	},
 
@@ -3696,5 +3801,59 @@ func importFailuresProbe(method string) func(t *testing.T, h *rlsHarness, a, b r
 		if n, _ := res["changed"].(float64); n != 1 {
 			t.Errorf("control: %s on A's own row changed %v, want 1", method, res["changed"])
 		}
+	}
+}
+
+// probeWebhook: A asks about, changes, tests and deletes B's webhook, and makes one for
+// B's key. B's own call shows that it is there.
+func probeWebhook(t *testing.T, h *rlsHarness, a, b rlsUser, method string) {
+	t.Helper()
+	rec := h.withHooks()
+	hb := &hookHarness{apiHarness: h.apiHarness, rec: rec, user: b.UserID}
+	hb.key = hb.newKey(t, "wh "+method, nil)
+	id, _ := hb.made(t, "B-secret-hook "+method, nil)
+	hb.test(t, id)
+	fn := h.api.methods["Webhook/"+method]
+	sent := len(rec.got)
+	clean := func(what string, raw json.RawMessage, mErr *MethodError) {
+		t.Helper()
+		if mErr != nil {
+			raw = mustJSON(t, mErr)
+		}
+		for _, leak := range []string{"B-secret-hook", "hunter2", "hooks.example.com"} {
+			if strings.Contains(string(raw), leak) {
+				t.Errorf("%s tells A %q: %s", what, leak, raw)
+			}
+		}
+	}
+	if _, mErr := fn(context.Background(), a.UserID, mustJSON(t, map[string]any{"accountId": b.UserID.String(), "id": id})); mErr == nil || mErr.Type != errAccountNotFound {
+		t.Errorf("naming B's account: %+v, want accountNotFound", mErr)
+	}
+	switch method {
+	case "get":
+		raw, mErr := fn(context.Background(), a.UserID, json.RawMessage(`{"ids":null}`))
+		clean("get all", raw, mErr)
+		raw, mErr = fn(context.Background(), a.UserID, mustJSON(t, map[string]any{"ids": []string{id}}))
+		clean("get B's id", raw, mErr)
+	case "test", "getAttempts":
+		raw, mErr := fn(context.Background(), a.UserID, mustJSON(t, map[string]any{"id": id}))
+		if mErr == nil || mErr.Type != errInvalidArguments {
+			t.Errorf("%s of B's webhook: %s %+v", method, raw, mErr)
+		}
+		clean(method, raw, mErr)
+	case "set":
+		raw, mErr := fn(context.Background(), a.UserID, mustJSON(t, map[string]any{
+			"create":  map[string]any{"w": hb.settings("mine", nil)}, // for B's key
+			"update":  map[string]any{id: map[string]any{"name": "taken over"}},
+			"destroy": []string{id}}))
+		clean("set", raw, mErr)
+		var res map[string]any
+		_ = json.Unmarshal(raw, &res)
+		if !mapHasKey(res, "notCreated", "w") || !mapHasKey(res, "notUpdated", id) || !mapHasKey(res, "notDestroyed", id) {
+			t.Errorf("A's set on B's webhook = %v", res)
+		}
+	}
+	if g := hb.get(t, id); g["name"] != "B-secret-hook "+method || g["state"] != "on" || len(rec.got) != sent {
+		t.Errorf("B's webhook after A's %s: %v, %d requests sent", method, g, len(rec.got)-sent)
 	}
 }

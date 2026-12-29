@@ -106,6 +106,27 @@ identities or mail accounts, or set up forwards, auto-replies or filters. Reusin
 signs the whole device out. Under dev-auth the provider step is skipped and a device is never
 re-checked.
 
+**If you publish your own build of the app**, [Publish an app](app-publishing.md) says what its
+website needs, and has a command that checks it.
+
+**Let people sign in with their email address.** In the app, people can type the server's
+address or their email address. For an email address, the app asks the website of the mail domain
+where the server is. If your mail is `ann@example.com` and Mailroom runs at `mail.example.com`,
+add one redirect to the web server of `example.com`. With Caddy:
+
+```
+redir /.well-known/jmap https://mail.example.com/.well-known/jmap 302
+```
+
+With nginx:
+
+```
+location = /.well-known/jmap { return 302 https://mail.example.com/.well-known/jmap; }
+```
+
+Without it, the app asks for the server's address. Both addresses need https with a certificate
+that phones trust. Whoever can change that website decides where new sign-ins from its addresses go.
+
 ## What an anonymous visitor reaches
 
 | Route | Anonymous request gets |

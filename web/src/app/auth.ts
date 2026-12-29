@@ -26,6 +26,7 @@
 // authentication signal available to the client is "did /jmap/session answer".
 
 import { clearOfflineCacheNow } from "./offline";
+import { closeShownNotifications } from "./push";
 
 /** The sign-in page. A real page — see the note above. */
 export const LOGIN_PATH = "/auth/login";
@@ -54,11 +55,17 @@ export function logout(): void {
   void logoutWith((url) => window.location.assign(url));
 }
 
+/** p, or nothing once the limit has passed: a browser that never answers must not keep
+ * somebody signed in. */
+function withinLimit(p: Promise<void>, ms = 2000): Promise<void> {
+  return Promise.race([p, new Promise<void>((done) => setTimeout(done, ms))]);
+}
+
 /** The body of `logout`, with the navigation passed in so a test can observe
  * the ORDER: the cache is cleared, and only then does the browser leave. */
 export async function logoutWith(navigate: (url: string) => void, timeoutMs?: number): Promise<void> {
   try {
-    await clearOfflineCacheNow(timeoutMs);
+    await Promise.all([clearOfflineCacheNow(timeoutMs), withinLimit(closeShownNotifications(), timeoutMs)]);
   } finally {
     navigate(LOGOUT_PATH);
   }

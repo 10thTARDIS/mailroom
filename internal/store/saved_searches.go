@@ -36,6 +36,55 @@ type SavedSearch struct {
 	InSidebar bool
 	// Position orders the sidebar. Ties break by name so the order is total.
 	Position int
+	// InInbox shows it as a block above the Inbox list (ADR-069), InboxPosition orders
+	// the blocks, and InboxCollapsed folds one to its heading.
+	InInbox        bool
+	InboxPosition  float64
+	InboxCollapsed bool
+}
+
+// SavedSearchInbox changes how a saved search is shown in the Inbox. Nil leaves a value as
+// it is: a client from before ADR-069 sends whole objects without these, and renaming a
+// search there must not take its block away.
+type SavedSearchInbox struct {
+	Show      *bool
+	Position  *float64
+	Collapsed *bool
+}
+
+// MaxInboxSearches is how many saved searches the Inbox shows (ADR-069 section 3).
+const MaxInboxSearches = 5
+
+// ErrTooManyInboxSearches is returned when the Inbox has MaxInboxSearches already.
+var ErrTooManyInboxSearches = fmt.Errorf("store: the Inbox shows at most %d saved searches", MaxInboxSearches)
+
+const maxInboxPosition = 1e6
+
+func (in SavedSearchInbox) validate() error {
+	if p := in.Position; p != nil && !(*p >= -maxInboxPosition && *p <= maxInboxPosition) {
+		return fmt.Errorf("%w: a position is between -%d and %d", ErrSavedSearchInvalid, int(maxInboxPosition), int(maxInboxPosition))
+	}
+	return nil
+}
+
+// roomInInbox makes sure one more block fits beside the ones other than id, and returns
+// the place after the last. Two devices adding the fifth at once wait for each other.
+func (tx *UserTx) roomInInbox(ctx context.Context, id ulid.ULID) (last float64, err error) {
+	if _, err := tx.tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`,
+		"inbox-searches:"+tx.userID.String()); err != nil {
+		return 0, fmt.Errorf("store: lock inbox searches: %w", err)
+	}
+	var others int
+	if err := tx.tx.QueryRow(ctx, `
+		SELECT count(*), LEAST(COALESCE(max(inbox_position) + 1, 0), $3)
+		  FROM app.saved_searches WHERE user_id = $1 AND id <> $2 AND in_inbox`,
+		tx.userID.String(), id.String(), float64(maxInboxPosition)).Scan(&others, &last); err != nil {
+		return 0, fmt.Errorf("store: count inbox searches: %w", err)
+	}
+	if others >= MaxInboxSearches {
+		return 0, ErrTooManyInboxSearches
+	}
+	return last, nil
 }
 
 // ErrSavedSearchInvalid is returned for a saved search this table will not hold.
@@ -80,7 +129,7 @@ func validateSavedSearch(name, query string) (string, string, error) {
 // would be two queries to save nothing.
 func (tx *UserTx) ListSavedSearches(ctx context.Context) ([]SavedSearch, error) {
 	rows, err := tx.tx.Query(ctx, `
-		SELECT id, name, query, in_sidebar, position
+		SELECT id, name, query, in_sidebar, position, in_inbox, inbox_position, inbox_collapsed
 		  FROM app.saved_searches
 		 WHERE user_id = $1
 		 ORDER BY position, name`,
@@ -96,7 +145,8 @@ func (tx *UserTx) ListSavedSearches(ctx context.Context) ([]SavedSearch, error) 
 			id string
 			s  SavedSearch
 		)
-		if err := rows.Scan(&id, &s.Name, &s.Query, &s.InSidebar, &s.Position); err != nil {
+		if err := rows.Scan(&id, &s.Name, &s.Query, &s.InSidebar, &s.Position,
+			&s.InInbox, &s.InboxPosition, &s.InboxCollapsed); err != nil {
 			return nil, fmt.Errorf("store: scan saved search: %w", err)
 		}
 		parsed, err := ulid.Parse(id)
@@ -110,12 +160,17 @@ func (tx *UserTx) ListSavedSearches(ctx context.Context) ([]SavedSearch, error) 
 }
 
 // CreateSavedSearch stores one and appends its change_log row in the same transaction
-// (the load-bearing invariant — a JMAP-visible object).
-func (tx *UserTx) CreateSavedSearch(ctx context.Context, s SavedSearch) (ulid.ULID, error) {
+// (the load-bearing invariant — a JMAP-visible object). It returns the search as stored:
+// a block without a place of its own goes after the others.
+func (tx *UserTx) CreateSavedSearch(ctx context.Context, s SavedSearch, in SavedSearchInbox) (SavedSearch, error) {
 	name, query, err := validateSavedSearch(s.Name, s.Query)
 	if err != nil {
-		return ulid.ULID{}, err
+		return SavedSearch{}, err
 	}
+	if err := in.validate(); err != nil {
+		return SavedSearch{}, err
+	}
+	s.Name, s.Query = name, query
 
 	// UNDER A SAVEPOINT, and this is not optional. A UNIQUE(user_id, name) violation is a
 	// RECOVERABLE outcome the caller reports in notCreated and continues past — but a
@@ -126,39 +181,61 @@ func (tx *UserTx) CreateSavedSearch(ctx context.Context, s SavedSearch) (ulid.UL
 	// (Found by a test asserting exactly that: a batch with four bad creates and one good
 	// one. The good one came back as serverFail.)
 	id := NewULID()
+	s.ID = id
+	s.InInbox = in.Show != nil && *in.Show
+	s.InboxCollapsed = in.Collapsed != nil && *in.Collapsed
+	if s.InInbox {
+		if s.InboxPosition, err = tx.roomInInbox(ctx, id); err != nil {
+			return SavedSearch{}, err
+		}
+	}
+	if in.Position != nil {
+		s.InboxPosition = *in.Position
+	}
 	sp, err := tx.tx.Begin(ctx) // SAVEPOINT
 	if err != nil {
-		return ulid.ULID{}, fmt.Errorf("store: create saved search (savepoint): %w", err)
+		return SavedSearch{}, fmt.Errorf("store: create saved search (savepoint): %w", err)
 	}
 	if _, err := sp.Exec(ctx, `
-		INSERT INTO app.saved_searches (id, user_id, name, query, in_sidebar, position)
-		VALUES ($1, $2, $3, $4, $5, $6)`,
+		INSERT INTO app.saved_searches (id, user_id, name, query, in_sidebar, position,
+		                                in_inbox, inbox_position, inbox_collapsed)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
 		id.String(), tx.userID.String(), name, query, s.InSidebar, s.Position,
+		s.InInbox, s.InboxPosition, s.InboxCollapsed,
 	); err != nil {
 		_ = sp.Rollback(ctx) // ROLLBACK TO SAVEPOINT — the outer tx stays usable
 		if isUniqueViolation(err) {
-			return ulid.ULID{}, fmt.Errorf("%w: %q", ErrSavedSearchNameTaken, name)
+			return SavedSearch{}, fmt.Errorf("%w: %q", ErrSavedSearchNameTaken, name)
 		}
-		return ulid.ULID{}, fmt.Errorf("store: create saved search: %w", err)
+		return SavedSearch{}, fmt.Errorf("store: create saved search: %w", err)
 	}
 	if err := sp.Commit(ctx); err != nil { // RELEASE SAVEPOINT
-		return ulid.ULID{}, fmt.Errorf("store: create saved search (release): %w", err)
+		return SavedSearch{}, fmt.Errorf("store: create saved search (release): %w", err)
 	}
 	if _, err := tx.AppendChange(ctx, ObjectSavedSearch, id, OpCreated); err != nil {
-		return ulid.ULID{}, err
+		return SavedSearch{}, err
 	}
-	return id, nil
+	return s, nil
 }
 
-// UpdateSavedSearch replaces the mutable fields of one.
+// UpdateSavedSearch replaces the mutable fields of one, except how the Inbox shows it.
 //
 // A FULL-OBJECT update, like ComposeSnippet's and for the same reason: name, query and
 // in_sidebar together decide what the thing IS and where it appears, and a partial write
 // that changed one without the others is the class of bug #170 hit.
-func (tx *UserTx) UpdateSavedSearch(ctx context.Context, id ulid.ULID, s SavedSearch) (found bool, err error) {
+func (tx *UserTx) UpdateSavedSearch(ctx context.Context, id ulid.ULID, s SavedSearch, in SavedSearchInbox) (found bool, err error) {
 	name, query, err := validateSavedSearch(s.Name, s.Query)
 	if err != nil {
 		return false, err
+	}
+	if err := in.validate(); err != nil {
+		return false, err
+	}
+	var last float64
+	if in.Show != nil && *in.Show {
+		if last, err = tx.roomInInbox(ctx, id); err != nil {
+			return false, err
+		}
 	}
 
 	// Under a savepoint for the same reason the create is: a rename onto a name already
@@ -171,10 +248,16 @@ func (tx *UserTx) UpdateSavedSearch(ctx context.Context, id ulid.ULID, s SavedSe
 	var updated string
 	err = sp.QueryRow(ctx, `
 		UPDATE app.saved_searches
-		   SET name = $3, query = $4, in_sidebar = $5, position = $6, updated_at = now()
+		   SET name = $3, query = $4, in_sidebar = $5, position = $6, updated_at = now(),
+		       in_inbox = COALESCE($7, in_inbox),
+		       inbox_position = CASE WHEN $8::float8 IS NOT NULL THEN $8
+		                             WHEN $7 AND NOT in_inbox THEN $10
+		                             ELSE inbox_position END,
+		       inbox_collapsed = COALESCE($9, inbox_collapsed)
 		 WHERE user_id = $1 AND id = $2
 		 RETURNING id`,
 		tx.userID.String(), id.String(), name, query, s.InSidebar, s.Position,
+		in.Show, in.Position, in.Collapsed, last,
 	).Scan(&updated)
 	if err != nil {
 		_ = sp.Rollback(ctx)

@@ -8,7 +8,7 @@
 // reply belongs, and From is only the fallback. And there was no Reply all, so
 // answering a conversation meant retyping its other recipients.
 //
-// These are pure functions, like the rest of compose's decisions (./from.ts),
+// These are pure functions, like the rest of compose's decisions (./sendingAddress.ts),
 // because there is no DOM test harness here and "who does this go to" is the
 // part worth pinning.
 //
@@ -19,7 +19,7 @@
 // them — and, worse, keep an alias the user was deliberately not using on the
 // thread.
 
-import type { EmailAddress, Identity } from "@mailroom/client-core/jmap";
+import type { EmailAddress, Identity } from "./jmap/types";
 import type { Chip } from "./chips";
 
 /** The two kinds of reply. */

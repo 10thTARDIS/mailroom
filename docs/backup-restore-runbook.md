@@ -36,9 +36,10 @@ procedure. This document owns **the sequence you follow when the box is gone.**
 
 **The wrapped key store is inside `postgres.dump`.** In 0.5 the sealed key
 material is a set of columns — `app.accounts.credentials_ct`,
-`app.user_keys.private_key_ct`, `app.api_keys.api_key_ct`, and the address book
+`app.user_keys.private_key_ct`, `app.api_keys.api_key_ct`, the address book
 password and cards (`app.address_book_accounts.credentials_ct`,
-`app.address_book_cards.raw_ct`) — not a separate store, so the dump carries it. (See §6 for an important caveat about how 0.5
+`app.address_book_cards.raw_ct`), and webhook secrets and addresses
+(`app.webhooks.secret_ct`, `old_secret_ct`, `address_ct`) — not a separate store, so the dump carries it. (See §6 for an important caveat about how 0.5
 derives its keys.)
 
 ### What is deliberately NOT in the artifact

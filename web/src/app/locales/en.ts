@@ -124,6 +124,10 @@ export const en = {
   "search.clear": "Clear search",
   "search.unavailable":
     "This view needs the search index, and this server has none (or it is disabled).",
+  "list.fromDevice": "Couldn't reach the server. This is from the mail saved on this device, so there may be more.",
+  "list.fromDevice.waiting":
+    "The server hasn't answered yet. Until it does, this is from the mail saved on this device.",
+  "search.onlyServer": "Only the server can search with {parts}. Try again when Mailroom can reach it.",
   "search.help":
     "Operators: from: to: cc: alias: subject: body: label: area: list: is: has: in: filename: attachment: larger: smaller: account: before: after: on: date: newer_than: older_than: — prefix any with “-” to exclude; combine with OR and (brackets).",
   // #57. The suggestion list is now the real documentation for the operators; the
@@ -137,6 +141,8 @@ export const en = {
   "search.save": "Save this search",
   "search.saveAs": "Save as",
   "search.pinToSidebar": "Show in the sidebar",
+  "search.showInInbox": "Show above the Inbox list",
+  "search.showInInbox.full": "The Inbox already shows {max} searches. Take one out first.",
   "search.saved": "Saved {name}.",
   // The search box, #724: the options form, the sort toggle, and the bound.
   "search.options": "Search options",
@@ -185,10 +191,11 @@ export const en = {
   "savedSearch.manage": "Saved searches",
   "savedSearch.none": "You have not saved a search yet.",
   "savedSearch.explain":
-    "A saved search runs the same query you typed. Show one in the sidebar and it behaves like a folder that fills itself.",
+    "A saved search runs the same query you typed. Show one in the sidebar and it behaves like a folder that fills itself. Show one above the Inbox list and you see its newest messages there.",
   "savedSearch.query": "Query",
   "savedSearch.deleteConfirm": "Delete the saved search {name}?",
   "savedSearch.notPinned": "not in the sidebar",
+  "savedSearch.inInbox": "in the Inbox",
   "savedSearch.nameRequired": "Give it a name so you can find it in the sidebar.",
   "savedSearch.queryRequired": "It needs a query to run.",
 
@@ -245,7 +252,7 @@ export const en = {
   "action.reply": "Reply",
   // #646. The decision of who this goes to (Reply-To over From, plus the
   // parent's To/Cc minus the user's own addresses) lives in
-  // ui/compose/recipients.ts.
+  // client-core recipients.ts.
   "action.replyAll": "Reply all",
   // #582. The composer for this shipped in #448; nothing outside the attachment
   // viewer opened it, so a message with no attachment could not be forwarded.
@@ -2485,6 +2492,9 @@ export const en = {
   "settings.notify.mode.above_line_or_vip": "Important mail or mail from VIPs",
   "settings.notify.mode.hint":
     "Important mail is mail above the line, plus mail a “Mark important” rule marked. Mail Mailroom has not judged yet does not count.",
+  "settings.notify.show.label": "Show who wrote and the subject",
+  "settings.notify.show.hint":
+    "Anyone who can see this device can read them, also while it is locked. You get a notification for each message, with Archive and Reply where the device shows buttons. When more than three messages arrive together, you see only how many.",
   "settings.notify.mode.refused": "the server did not change this device",
   "settings.quiet.legend": "Quiet hours",
   "settings.quiet.enabled": "Turn on quiet hours",
@@ -2861,6 +2871,13 @@ export const en = {
   // (mailroom-admin, logs, API error descriptions) stays English: docs/server-text.md.
 
   // Pages that show an error.
+  // New-mail notifications that name the message (#365). The service worker shows these.
+  "server.push.noSender": "Unknown sender",
+  "server.push.noSubject": "(no subject)",
+  "server.push.archive": "Archive",
+  "server.push.reply": "Reply",
+  "server.push.handled": "Already handled",
+  "server.push.failed": "Not archived. Open Mailroom to try again.",
   "server.page.errorTitle": "This request cannot continue - Mailroom",
   "server.page.errorHeading": "This request cannot continue",
   "server.page.tooLongTitle": "Mailroom",
@@ -3212,6 +3229,20 @@ export const en = {
   // this app has no ICU library on purpose (see the file header), and a
   // catalog that pretends one form fits every language is worse than one that
   // is honestly two keys.
+  // Saved searches above the Inbox list (ADR-069).
+  "inboxBlock.open": "Show all results of the search {query}",
+  "inboxBlock.fold": "Messages of {name}",
+  "inboxBlock.earlier": "Move {name} earlier",
+  "inboxBlock.later": "Move {name} later",
+  "inboxBlock.remove": "Take {name} out of the Inbox",
+  "inboxBlock.moved": "{name} is now number {n} of {total}.",
+  "inboxBlock.removed": "{name} is out of the Inbox. It is still in your saved searches.",
+  "inboxBlock.count.one": "1 message",
+  "inboxBlock.count.other": "{count} messages",
+  "inboxBlock.countAtLeast": "at least {count} messages",
+  "inboxBlock.loading": "Searching…",
+  "inboxBlock.empty": "No messages match right now.",
+  "inboxBlock.error": "This search could not run: {reason}",
   "desk.pane": "Inbox",
   "desk.header.inbox": "Inbox",
   "desk.header.allAccounts": "all accounts",
@@ -4913,6 +4944,13 @@ export const en = {
   "activity.key.pending.approve": "You approved a waiting request from AI tool {name}.",
   "activity.key.pending.deny": "You refused a waiting request from AI tool {name}.",
   "activity.key.family_revoke": "The connection for AI tool {name} was ended.",
+  // A key's webhooks. webhook_off is the server's doing, never the person's.
+  "activity.key.webhook_create": "A webhook was added to the key for {name}.",
+  "activity.key.webhook_update": "A webhook of the key for {name} was changed.",
+  "activity.key.webhook_new_secret": "A webhook of the key for {name} got a new signing secret.",
+  "activity.key.webhook_delete": "A webhook of the key for {name} was deleted.",
+  "activity.key.webhook_on": "A webhook of the key for {name} started.",
+  "activity.key.webhook_off": "Mailroom turned off a webhook of the key for {name}: its receiver stopped accepting requests.",
   "activity.key.other": "The key for AI tool {name} was updated.",
   "activity.decrypt.body": "message",
   "activity.decrypt.attachment": "attachment",
@@ -5080,6 +5118,95 @@ export const en = {
   "apiKeys.revoke.submit": "Revoke key",
   "apiKeys.revoke.busy": "Revoking…",
   "apiKeys.revoke.done": "Revoked.",
+  // A key's webhooks (docs/guide/webhooks.md). "The receiver" is the program at the
+  // address.
+  "webhooks.heading": "Webhooks",
+  "webhooks.intro": "A webhook tells another program when mail arrives or changes, so that it does not have to keep asking.",
+  "webhooks.asking": "Reading the webhooks…",
+  "webhooks.unavailable": "The webhooks couldn't be read.",
+  "webhooks.cannotRead": "This key cannot read mail, so it cannot have webhooks.",
+  "webhooks.busy": "Working…",
+  "webhooks.add": "Add webhook",
+  "webhooks.add.title": "Add a webhook",
+  "webhooks.add.submit": "Add webhook",
+  "webhooks.edit": "Edit",
+  "webhooks.edit.title": "Edit \"{name}\"",
+  "webhooks.name": "Name",
+  "webhooks.url": "Address",
+  "webhooks.url.hint": "Where the receiver listens. It starts with https.",
+  "webhooks.url.editHint": "With a new address, the webhook waits for a test before it runs again.",
+  "webhooks.events": "Tell it when",
+  "webhooks.event.mail.received": "A message arrives",
+  "webhooks.event.mail.changed": "A message is moved, labeled or marked",
+  "webhooks.event.mail.deleted": "A message is deleted for good",
+  "webhooks.event.mail.resync": "Changes were missed",
+  "webhooks.event.webhook.test": "Test",
+  "webhooks.event.other": "{value}",
+  "webhooks.events.limited": "Not for a key limited to some accounts.",
+  "webhooks.events.loop": "If the receiver changes mail, its own changes are announced to it too.",
+  "webhooks.details": "Include the sender and subject",
+  "webhooks.details.hint": "Without this, the receiver gets only message ids and reads the messages with this key. The text of a message is never sent.",
+  "webhooks.details.on": "with sender and subject",
+  "webhooks.details.off": "message ids only",
+  // {host}: the server name in the webhook's address.
+  "webhooks.sendsTo": "Sends to {host}",
+  "webhooks.state.new": "Not started. Send a test to start it.",
+  "webhooks.state.on": "On",
+  "webhooks.state.off": "Off",
+  "webhooks.state.failures": "Off: the receiver took nothing for about 3 days.",
+  "webhooks.state.gone": "Off: the receiver said it is gone.",
+  "webhooks.state.paused": "Paused while this key is suspended.",
+  "webhooks.test": "Send a test",
+  "webhooks.test.accepted": "\"{name}\" accepted the test.",
+  "webhooks.test.started": "\"{name}\" accepted the test and is now on.",
+  // {result}: one of the webhooks.result sentences.
+  "webhooks.test.failed": "The test to \"{name}\" failed. {result}",
+  "webhooks.turnOn": "Turn on",
+  "webhooks.turnOff": "Turn off",
+  "webhooks.turnedOn": "\"{name}\" is on. What happened while it was off is not sent.",
+  "webhooks.turnedOff": "\"{name}\" is off.",
+  "webhooks.saved": "Saved.",
+  "webhooks.savedNewAddress": "Saved. Send a test to start it at the new address.",
+  "webhooks.delete": "Delete…",
+  "webhooks.delete.title": "Delete \"{name}\"?",
+  "webhooks.delete.what": "Nothing more is sent to its address, and its signing secret is deleted.",
+  "webhooks.delete.submit": "Delete webhook",
+  "webhooks.deleted": "Deleted \"{name}\".",
+  "webhooks.newSecret": "New secret…",
+  "webhooks.newSecret.title": "Make a new signing secret for \"{name}\"?",
+  "webhooks.newSecret.what": "The current secret goes on working for 24 hours. Change it in the receiver before then.",
+  "webhooks.newSecret.submit": "Make new secret",
+  "webhooks.newSecret.next": "Put it in the receiver within 24 hours. Until then, the current secret works too.",
+  "webhooks.secret.title": "Signing secret of \"{name}\"",
+  "webhooks.secret.once": "Copy this secret now. You won't see it again.",
+  "webhooks.secret.label": "Signing secret",
+  "webhooks.secret.copy": "Copy secret",
+  "webhooks.secret.next": "Put it in the receiver, which uses it to check that a request comes from Mailroom. Then send a test to start the webhook.",
+  "webhooks.secret.done": "Done, I've saved the secret",
+  "webhooks.attempts": "Last requests",
+  "webhooks.attempts.none": "None yet.",
+  "webhooks.attempts.unavailable": "The last requests couldn't be read.",
+  // {event}: one of the webhooks.event words. {n}: how many messages it was about.
+  "webhooks.attempt.messages": "{event} ({n})",
+  // What became of a request. {status} is the number the receiver answered with.
+  "webhooks.result.accepted": "Accepted ({status}).",
+  "webhooks.result.status": "The receiver answered with an error ({status}).",
+  "webhooks.result.gone": "The receiver said it is gone ({status}).",
+  "webhooks.result.redirect": "The receiver pointed to another address ({status}). Enter that address instead.",
+  "webhooks.result.notAllowed": "This server does not connect to that address.",
+  "webhooks.result.timeout": "No answer in 10 seconds.",
+  "webhooks.result.certificate": "The receiver's certificate is not valid for its address.",
+  "webhooks.result.noConnection": "The receiver couldn't be reached. If it is on this server's own network, the person who runs the server has to allow it.",
+  "webhooks.result.other": "It was not accepted.",
+  "webhooks.problem.name": "Enter a name of 1 to 100 characters.",
+  "webhooks.problem.url": "Enter an address that starts with https, without a user name or a part after #. It must be on the internet, unless the person who runs this server allowed it.",
+  "webhooks.problem.events": "Choose at least one event.",
+  "webhooks.error.nameTaken": "You already have a webhook with this name.",
+  "webhooks.error.missing": "This webhook is no longer there.",
+  "webhooks.error.tooMany": "You have too many webhooks. A key can have {key}, and you can have {user} in all.",
+  "webhooks.error.tests": "Too many tests. Wait a minute and send it again.",
+  "webhooks.error.key": "This key can no longer have webhooks.",
+  "webhooks.revoke": "Its webhooks are deleted.",
   "apiKeys.activity.heading": "Activity",
   "apiKeys.activity.asking": "Reading the activity…",
   "apiKeys.activity.unavailable": "The activity couldn't be read.",

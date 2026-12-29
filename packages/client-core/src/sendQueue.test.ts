@@ -42,6 +42,11 @@ class FakeServer {
   /** Submissions with no key at all — the ones that are deliberately not deduped. */
   keyless = 0;
   failEmailSet: Error | null = null;
+  /** The draft is made, and the answer never arrives. */
+  loseEmailSetAnswer: Error | null = null;
+  /** Answer a repeated create with the first draft (#306). Off = older than 2.5. */
+  knowsDraftKeys = false;
+  draftByKey = new Map<string, string>();
   failSubmissionSet: Error | null = null;
   /** A SetError to return instead of creating (the server answering "no"). */
   refuseEmailSet: { type: string; description?: string } | null = null;
@@ -66,8 +71,16 @@ class FakeServer {
       return { created: null, notCreated: { d: this.refuseEmailSet }, newState: "s" };
     }
     const obj = create["d"] ?? {};
-    this.drafts.push(obj);
-    const id = `M${this.drafts.length}`;
+    const key = typeof obj["idempotencyKey"] === "string" ? obj["idempotencyKey"] : "";
+    const known = this.knowsDraftKeys ? this.draftByKey.get(key) : undefined;
+    if (!known) this.drafts.push(obj);
+    const id = known ?? `M${this.drafts.length}`;
+    if (key !== "") this.draftByKey.set(key, id);
+    if (this.loseEmailSetAnswer) {
+      const err = this.loseEmailSetAnswer;
+      this.loseEmailSetAnswer = null;
+      throw err;
+    }
     return {
       created: { d: { ...draftShape(id), ...obj, id } },
       notCreated: null,
@@ -325,6 +338,34 @@ describe("a lost response to the submission", () => {
     expect(h.server.drafts).toHaveLength(2);
     // Even then, the KEY still holds the line on what matters: one message sent.
     expect(h.server.sends).toBe(1);
+  });
+
+  // #306. Nothing on the device says that the draft exists: the answer was lost, or
+  // the app ended before it wrote the id down. Only the server can know.
+  it.each([
+    [true, 1],
+    [false, 2],
+  ])("a draft whose id was never written down is made once (server knows keys: %s)", async (knows, drafts) => {
+    const h = harness();
+    h.server.knowsDraftKeys = knows;
+    h.server.loseEmailSetAnswer = new JmapTransportError("connection reset");
+    await send(h);
+    expect(asQueuedSend((await h.queue.list())[0]?.payload ?? null)?.draftId).toBeNull();
+    expect(h.server.drafts).toHaveLength(1);
+
+    await h.actions.drain();
+    expect(h.server.drafts).toHaveLength(drafts);
+    expect(h.server.sends).toBe(1);
+    expect(h.server.asked.at(-1)?.["emailId"]).toBe(`M${drafts}`);
+    expect(await h.queue.list()).toEqual([]);
+  });
+
+  it("two sends never share a draft key", async () => {
+    const h = harness();
+    h.server.knowsDraftKeys = true;
+    await send(h, "one");
+    await send(h, "two");
+    expect(h.server.drafts).toHaveLength(2);
   });
 
   it("NEGATIVE CONTROL: a keyless replay of the same send would go out twice", async () => {

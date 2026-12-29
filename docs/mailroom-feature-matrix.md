@@ -274,7 +274,7 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 | MCP server | Hardened defaults: no send+delete keys by default, agent deletes always soft, mandatory rate/budget (spec §13a, ADR-042, ADR-044). Reference: `docs/mcp.md` | **shipped (v1.95.0)** |
 | Scoped API keys (read/send/organize/delete etc.) | Presets plus separate send and delete grants, optional account restriction, rate limit and daily budget, revocable | **shipped (v1.95.0)** |
 | Per-key human-in-the-loop confirm mode | "Ask me first" for sending and deleting, on by default: a banner and a push notification, unanswered requests denied after 24 hours | **shipped (v1.95.0)** |
-| Webhooks | | v2 — #9 |
+| Webhooks | Signed requests to an address the user chose when mail arrives or changes, within what an API key may read (ADR-076). Reference: `docs/webhooks.md` | v2.5 — #9 |
 | CalDAV / calendar hooks | iTIP accept/decline in mail shipped in v1.90.0; CalDAV sync stays here | v3 — #15 |
 | Third-party JMAP clients can connect | **[v0.4]** Falls out of the RFC 8620 core conformance committed in spec §13. The internal conformance suite exists; exercising a real third-party client (aerc) in CI (`.github/workflows/`) is not wired yet | v1.x (partial) — #33 |
 | Plugin/extension system | | — (revisit) |

@@ -8,6 +8,8 @@ import (
 	"net/netip"
 	"strings"
 	"testing"
+
+	"mailroom/internal/clientaddr"
 )
 
 func prefixes(t *testing.T, ss ...string) []netip.Prefix {
@@ -28,7 +30,7 @@ func prefixes(t *testing.T, ss ...string) []netip.Prefix {
 // choose what it shows.
 func TestForwardedClientAddr(t *testing.T) {
 	trusted := prefixes(t, "10.0.0.0/8", "172.18.0.5/32", "fd00::/8")
-	many := strings.Repeat("203.0.113.9, ", maxForwardedHops) + "203.0.113.1"
+	many := strings.Repeat("203.0.113.9, ", clientaddr.MaxForwardedHops) + "203.0.113.1"
 
 	tests := []struct {
 		name    string

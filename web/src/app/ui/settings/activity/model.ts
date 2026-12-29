@@ -96,9 +96,10 @@ export function entryWords(e: ActivityEntry): EntryWords {
     }
     case "ai_key": {
       const action = (e.method ?? "").replace(/^api_key\./, "");
-      const known = ["create", "update", "revoke", "reactivate", "suspend", "pending.approve", "pending.deny", "family_revoke"];
+      const known = ["create", "update", "revoke", "reactivate", "suspend", "pending.approve", "pending.deny", "family_revoke",
+        "webhook_create", "webhook_update", "webhook_new_secret", "webhook_delete", "webhook_on", "webhook_off"];
       const k = (known.includes(action) ? `activity.key.${action}` : "activity.key.other") as Parameters<typeof t>[0];
-      return { template: withName(k), name: key, tone: action === "suspend" ? "warn" : "plain" };
+      return { template: withName(k), name: key, tone: action === "suspend" || action === "webhook_off" ? "warn" : "plain" };
     }
     case "decryption": {
       const part = t(e.purpose === "attachment" ? "activity.decrypt.attachment" : "activity.decrypt.body");

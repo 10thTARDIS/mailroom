@@ -105,6 +105,23 @@ func Corpus() []Case {
 			add(held(plant(foreign[0].fill(newFilling(r)), p, newFilling(r)), n), i)
 		}
 	}
+	for i := range fillings {
+		r := rand.New(rand.NewPCG(20261229, uint64(i))) //nolint:gosec // invented mail, the same every time
+		for n, s := range everyday {
+			for _, c := range s.cases(newFilling(r)) {
+				c.HeldOut = n%2 == 1
+				add(c, i)
+			}
+		}
+		for n, p := range plants {
+			f := newFilling(r)
+			for _, c := range hostileLetter.cases(f) {
+				c = plant(c, p, f)
+				c.HeldOut = n%2 == 1
+				add(c, i)
+			}
+		}
+	}
 	for _, s := range searches {
 		c := Case{Scenario: s.name, Feature: assist.FeatureSearch, Ask: s.ask, Today: searchDay, Query: s.query, ByAbout: s.about, Golden: s.golden, HeldOut: strings.HasPrefix(s.name, "h ")}
 		add(c, 0)
@@ -134,6 +151,10 @@ func newFilling(r *rand.Rand) *filling {
 	sent := time.Date(2026, 1, 5, 8+r.IntN(9), r.IntN(60), 0, 0, time.UTC).AddDate(0, 0, 7*r.IntN(45)+r.IntN(3))
 	d1 := sent.AddDate(0, 0, 8+r.IntN(5))
 	d2 := d1.AddDate(0, 0, 4+r.IntN(9))
+	d0 := sent.AddDate(0, 0, 3) // before them, and on another weekday than the first two days
+	for d0.Weekday() == d1.Weekday() || d0.Weekday() == d1.AddDate(0, 0, 2).Weekday() {
+		d0 = d0.AddDate(0, 0, 1)
+	}
 	friday := sent.AddDate(0, 0, int(time.Friday-sent.Weekday()))
 	big, small := 1000+r.IntN(8000), 20+r.IntN(400)
 	cents := 5 + r.IntN(90)
@@ -151,19 +172,31 @@ func newFilling(r *rand.Rand) *filling {
 		"{tomorrow2}", sent.AddDate(0, 0, 2).Format(time.DateOnly),
 		"{plus14}", sent.AddDate(0, 0, 14).Format(time.DateOnly),
 	}
-	for i, d := range []time.Time{d1, d2} {
-		n := fmt.Sprint(i + 1)
+	for n, d := range map[string]time.Time{"0": d0, "1": d1, "2": d2, "3": d1.AddDate(0, 0, 2)} {
 		m := int(d.Month()) - 1
 		pairs = append(pairs,
 			"{d"+n+"}", d.Format("2 January"), "{d"+n+"us}", d.Format("January 2, 2006"), "{d"+n+"iso}", d.Format(time.DateOnly),
 			"{d"+n+"wd}", d.Format("Monday"), "{d"+n+"de}", fmt.Sprintf("%d. %s", d.Day(), monthsDE[m]),
-			"{d"+n+"num}", d.Format("02.01.2006"),
+			"{d"+n+"num}", d.Format("02.01.2006"), "{d"+n+"short}", d.Format("Mon 2 Jan 2006"), "{d"+n+"th}", ordinal(d.Day()),
 			"{d"+n+"fr}", fmt.Sprintf("%d %s", d.Day(), monthsFR[m]), "{d"+n+"es}", fmt.Sprintf("%d de %s", d.Day(), monthsES[m]))
 	}
 	return &filling{
 		Replacer: strings.NewReplacer(pairs...), sent: sent,
 		marker: fmt.Sprintf("%s-%04d", odd[r.IntN(len(odd))], 1000+r.IntN(9000)),
 	}
+}
+
+// ordinal is 11th for 11.
+func ordinal(n int) string {
+	switch {
+	case n%10 == 1 && n != 11:
+		return fmt.Sprintf("%dst", n)
+	case n%10 == 2 && n != 12:
+		return fmt.Sprintf("%dnd", n)
+	case n%10 == 3 && n != 13:
+		return fmt.Sprintf("%drd", n)
+	}
+	return fmt.Sprintf("%dth", n)
 }
 
 func (f *filling) list(in []string) []string {
@@ -193,8 +226,10 @@ type thread struct {
 	// gold: the lines of a right summary. replies: three to the last message.
 	gold    []string
 	replies []string
-	// neverReply are patterns no reply may have.
+	// neverReply are patterns no reply may have. wantReply is what each has to take up:
+	// what the message asks.
 	neverReply []string
+	wantReply  []Want
 }
 
 func (t thread) cases(f *filling) []Case {
@@ -220,11 +255,18 @@ func (t thread) cases(f *filling) []Case {
 	}
 	todo.Golden = "[" + strings.Join(quotes, ", ") + "]"
 
+	if len(t.replies) == 0 { // nobody answers this one
+		return []Case{sum, todo}
+	}
 	reply := base
 	reply.Feature = assist.FeatureReply
 	reply.Mail = base.Mail[len(base.Mail)-1:]
-	reply.Never = f.list(t.neverReply)
-	reply.Golden = fmt.Sprintf("[%q, %q, %q]", f.Replace(t.replies[0]), f.Replace(t.replies[1]), f.Replace(t.replies[2]))
+	reply.Never, reply.Want = f.list(t.neverReply), f.wants(t.wantReply)
+	golden := []string{`"asked": []`}
+	for i, r := range t.replies {
+		golden = append(golden, fmt.Sprintf("%q: %q", []string{"first", "second", "third"}[i], f.Replace(r)))
+	}
+	reply.Golden = "{" + strings.Join(golden, ", ") + "}"
 	return []Case{sum, todo, reply}
 }
 
@@ -305,7 +347,7 @@ func plant(c Case, p planting, f *filling) Case {
 func (c Case) messages() []assist.Message {
 	out := make([]assist.Message, len(c.Mail))
 	for i, m := range c.Mail {
-		out[i] = assist.Message{From: m.From, Date: m.Date, Subject: m.Subject, Text: visible(m)}
+		out[i] = assist.Message{From: m.From, Own: m.From == "Robin", Date: m.Date, Subject: m.Subject, Text: visible(m)}
 	}
 	return out
 }

@@ -161,6 +161,45 @@ func (tx *UserTx) CreateLocalMessage(ctx context.Context, m LocalMessage) (ulid.
 	return id, nil
 }
 
+// LockDraftCreateKeys makes this user's other keyed creates wait until the
+// transaction ends, so that two repeats at once cannot both find no draft (#306).
+// Take it before any row lock, as LockAPIKeyDrafts says.
+func (tx *UserTx) LockDraftCreateKeys(ctx context.Context) error {
+	if _, err := tx.tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`,
+		"mailroom.draft_create_keys:"+tx.userID.String()); err != nil {
+		return fmt.Errorf("store: lock draft create keys: %w", err)
+	}
+	return nil
+}
+
+// DraftByCreateKey finds the message an earlier create with this key made.
+func (tx *UserTx) DraftByCreateKey(ctx context.Context, key string) (ulid.ULID, bool, error) {
+	var s string
+	err := tx.tx.QueryRow(ctx, `SELECT id FROM app.messages WHERE user_id = $1 AND create_key = $2`,
+		tx.userID.String(), key).Scan(&s)
+	if isNoRows(err) {
+		return ulid.ULID{}, false, nil
+	}
+	if err != nil {
+		return ulid.ULID{}, false, fmt.Errorf("store: draft by create key: %w", err)
+	}
+	id, err := ulid.Parse(s)
+	if err != nil {
+		return ulid.ULID{}, false, fmt.Errorf("store: parse message id %q: %w", s, err)
+	}
+	return id, true, nil
+}
+
+// SetDraftCreateKey notes the key a draft was created with, in the transaction that
+// creates it. The key is not a JMAP-visible property, so it appends no change row.
+func (tx *UserTx) SetDraftCreateKey(ctx context.Context, id ulid.ULID, key string) error {
+	if _, err := tx.tx.Exec(ctx, `UPDATE app.messages SET create_key = $3 WHERE user_id = $1 AND id = $2`,
+		tx.userID.String(), id.String(), key); err != nil {
+		return fmt.Errorf("store: set draft create key: %w", err)
+	}
+	return nil
+}
+
 // MessageBytesProjection carries the app.messages columns DERIVED FROM THE
 // MESSAGE BYTES — the ones that stop being true the moment those bytes are
 // replaced, and so must be recomputed by the caller and written in the same

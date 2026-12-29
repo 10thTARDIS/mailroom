@@ -56,6 +56,9 @@ func (s *Server) AuthorizationServer() http.Handler {
 		if s.apps != nil {
 			// RFC 9449 section 5.1: first-party apps may bind their tokens to a key.
 			doc["dpop_signing_alg_values_supported"] = []string{"ES256"}
+			// How an app knows this is a Mailroom server it can sign in to (ADR-078
+			// section 2). RFC 8414 section 2 allows members of one's own.
+			doc["mailroom_app_sign_in"] = true
 		}
 		writeDoc(w, doc)
 	})

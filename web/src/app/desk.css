@@ -191,6 +191,111 @@
   outline-offset: -2px;
 }
 
+/* ---- saved searches above the list (ADR-069) ---------------------------- */
+
+/* Side by side where there is room for the text of both, so a wide window uses its
+   width and the list below keeps its height. Measured against the list's own width. */
+.inbox-blocks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.inbox-block {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+}
+
+.inbox-block.is-over { outline: 2px solid var(--accent); outline-offset: -2px; }
+.inbox-block.is-dragged { border-style: dashed; }
+
+.inbox-block-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+}
+
+.inbox-block-head[draggable="true"] { cursor: grab; }
+
+.inbox-block-head h2 {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 1rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  unicode-bidi: isolate;
+}
+
+.inbox-block-head a { color: var(--fg); }
+
+.inbox-block-count {
+  flex: 0 0 auto;
+  color: var(--fg);
+  font-size: 0.8571rem;
+}
+
+.inbox-block-controls {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+
+.inbox-block-controls .icon-button:disabled { background: none; opacity: 0.45; cursor: default; }
+
+.inbox-block ul { margin: 0; padding: 0; list-style: none; }
+
+.inbox-block-row {
+  display: grid;
+  grid-template-columns: minmax(7em, 28%) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 2.4286rem;
+  padding: 4px 12px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: var(--bg-raised);
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.inbox-block-row:hover { background: var(--bg-hover); }
+.inbox-block-row.is-open { background: var(--bg-selected); }
+.inbox-block-row.is-unread { font-weight: 600; }
+.inbox-block-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.inbox-block-from,
+.inbox-block-subject {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  unicode-bidi: isolate;
+}
+
+.inbox-block-time { font-size: 0.8571rem; font-variant-numeric: tabular-nums; }
+
+.inbox-block-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+}
+
+/* As tall as the three messages that are about to be there, so that the list below
+   does not jump when they arrive. */
+.inbox-block-note.is-loading { min-height: calc(3 * 2.4286rem + 3px); }
+
 /* ---- follow up (#58) ---------------------------------------------------- */
 
 /* Under the tray strip, in the same sunken band: it is the same kind of thing

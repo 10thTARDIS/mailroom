@@ -78,6 +78,7 @@ import { DeskStrip } from "../desk/DeskStrip";
 import { UNSORTED, expandedKey } from "../desk/flatten";
 import { BundleHeadRow, BundleMemberActions, BundleMemberRow, BundlePartialNote } from "../desk/BundleRows";
 import { DigestView } from "../desk/DigestView";
+import { InboxBlocks } from "../desk/InboxBlocks";
 import { digestIds } from "../desk/digest";
 import { focusMessageListSoon } from "../focusTrap";
 import { BundleUnsubscribe } from "../desk/BundleUnsubscribe";
@@ -1591,6 +1592,10 @@ export function DeskRoute(): JSX.Element {
               ? { "aria-labelledby": deskTabId(view) }
               : {})}
           >
+            {/* Not when one account is chosen: a saved search looks in all of them. */}
+            {view === "all" && scope === null ? (
+              <InboxBlocks openId={openId} onOpen={openFromRow} phone={phone} now={now} />
+            ) : null}
             <VirtualList
               items={items}
               scrollRef={paneRef}

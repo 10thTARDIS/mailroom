@@ -19,8 +19,15 @@ package api
 //      take down a batch and the client can point at the field to fix.
 
 import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"sort"
 	"strings"
+	"sync"
 	"testing"
+
+	"github.com/oklog/ulid/v2"
 
 	"mailroom/internal/store"
 )
@@ -195,5 +202,137 @@ func TestSavedSearchChangesTracksWrites(t *testing.T) {
 	})
 	if len(res["notDestroyed"].(map[string]any)) != 1 {
 		t.Errorf("destroying an unknown id was not reported: %#v", res)
+	}
+}
+
+// savedInbox is what SavedSearch/get says about the Inbox: name, position and fold.
+func savedInbox(t *testing.T, h *apiHarness, u ulid.ULID) (ids map[string]string, shown []string) {
+	t.Helper()
+	got := call(t, h.api.savedSearchGet, u, map[string]any{})
+	ids = map[string]string{}
+	type row struct {
+		name   string
+		pos    float64
+		folded bool
+	}
+	var rows []row
+	for _, x := range got["list"].([]any) {
+		o := x.(map[string]any)
+		ids[o["name"].(string)] = o["id"].(string)
+		if o["showInInbox"].(bool) {
+			rows = append(rows, row{o["name"].(string), o["inboxPosition"].(float64), o["isInboxCollapsed"].(bool)})
+		}
+	}
+	sort.Slice(rows, func(i, j int) bool { return rows[i].pos < rows[j].pos })
+	for _, r := range rows {
+		s := r.name
+		if r.folded {
+			s += " folded"
+		}
+		shown = append(shown, s)
+	}
+	return ids, shown
+}
+
+func TestSavedSearchInTheInbox(t *testing.T) {
+	h := newAPIHarness(t)
+	a, _ := seedTwo(t, h.super)
+	full := func(name string, more map[string]any) map[string]any {
+		o := map[string]any{"name": name, "query": "from:" + name + "@example.com", "inSidebar": false, "position": 3}
+		for k, v := range more {
+			o[k] = v
+		}
+		return o
+	}
+	create := map[string]any{}
+	for _, n := range []string{"ann", "bob", "cy", "dee", "eve", "fay"} {
+		create[n] = full(n, nil)
+	}
+	call(t, h.api.savedSearchSet, a.UserID, map[string]any{"create": create})
+	ids, shown := savedInbox(t, h, a.UserID)
+	if len(shown) != 0 {
+		t.Fatalf("in the Inbox without being asked: %v", shown)
+	}
+
+	// Every one of these is one edit, and one row of the change log.
+	step := func(what, name string, more map[string]any, want ...string) {
+		t.Helper()
+		before, err := decodeState(call(t, h.api.savedSearchGet, a.UserID, map[string]any{})["state"].(string))
+		if err != nil {
+			t.Fatal(err)
+		}
+		res := call(t, h.api.savedSearchSet, a.UserID, map[string]any{"update": map[string]any{ids[name]: full(name, more)}})
+		if len(res["notUpdated"].(map[string]any)) != 0 {
+			t.Fatalf("%s: %v", what, res["notUpdated"])
+		}
+		var rows int
+		if err := h.super.QueryRow(context.Background(), `SELECT count(*) FROM app.change_log WHERE user_id = $1 AND object_type = 'SavedSearch' AND seq > $2`,
+			a.UserID.String(), before).Scan(&rows); err != nil || rows != 1 {
+			t.Errorf("%s wrote %d change rows, want 1 (%v)", what, rows, err)
+		}
+		if _, got := savedInbox(t, h, a.UserID); strings.Join(got, ",") != strings.Join(want, ",") {
+			t.Errorf("%s: %v, want %v", what, got, want)
+		}
+	}
+	on := map[string]any{"showInInbox": true}
+	step("put one in", "ann", on, "ann")
+	step("a second goes after it", "bob", on, "ann", "bob")
+	step("and a third", "cy", on, "ann", "bob", "cy")
+	step("put in again, it keeps its place", "ann", on, "ann", "bob", "cy")
+	step("move one between two", "cy", map[string]any{"inboxPosition": 0.5}, "ann", "cy", "bob")
+	step("fold one", "cy", map[string]any{"isInboxCollapsed": true}, "ann", "cy folded", "bob")
+	step("a client that knows nothing of this renames one", "cy", nil, "ann", "cy folded", "bob")
+	step("take one out", "ann", map[string]any{"showInInbox": false}, "cy folded", "bob")
+
+	// The limit, and one call that swaps one for another at the limit.
+	step("four", "dee", on, "cy folded", "bob", "dee")
+	step("five", "eve", on, "cy folded", "bob", "dee", "eve")
+	step("the fifth", "ann", on, "cy folded", "bob", "dee", "eve", "ann")
+	res := call(t, h.api.savedSearchSet, a.UserID, map[string]any{
+		"update": map[string]any{ids["fay"]: full("fay", on)},
+		"create": map[string]any{"new": full("new", on)},
+	})
+	for _, e := range []any{res["notUpdated"].(map[string]any)[ids["fay"]], res["notCreated"].(map[string]any)["new"]} {
+		m, _ := e.(map[string]any)
+		if m["type"] != "overQuota" || !strings.Contains(m["description"].(string), "at most 5") {
+			t.Errorf("a sixth: %v", e)
+		}
+	}
+	in, out := "bob", "fay"
+	for range 8 { // the order of a JSON object is random
+		res = call(t, h.api.savedSearchSet, a.UserID, map[string]any{"update": map[string]any{
+			ids[out]: full(out, on), ids[in]: full(in, map[string]any{"showInInbox": false})}})
+		if len(res["notUpdated"].(map[string]any)) != 0 {
+			t.Fatalf("swap: %v", res["notUpdated"])
+		}
+		in, out = out, in
+	}
+	for _, bad := range []any{1e9, -1e9, "first"} {
+		res = call(t, h.api.savedSearchSet, a.UserID, map[string]any{"update": map[string]any{ids["cy"]: full("cy", map[string]any{"inboxPosition": bad})}})
+		if m, _ := res["notUpdated"].(map[string]any)[ids["cy"]].(map[string]any); m["type"] != "invalidProperties" {
+			t.Errorf("position %v: %v", bad, res)
+		}
+	}
+}
+
+// Two devices can both see a free place and take it.
+func TestSavedSearchInboxLimitHoldsForTwoDevices(t *testing.T) {
+	h := newAPIHarness(t)
+	a, _ := seedTwo(t, h.super)
+	var wg sync.WaitGroup
+	for i := range 12 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			raw, _ := json.Marshal(map[string]any{"create": map[string]any{"n": map[string]any{
+				"name": fmt.Sprint("search ", i), "query": "x", "showInInbox": true}}})
+			if _, mErr := h.api.savedSearchSet(context.Background(), a.UserID, raw); mErr != nil {
+				t.Errorf("%+v", mErr)
+			}
+		}()
+	}
+	wg.Wait()
+	if _, shown := savedInbox(t, h, a.UserID); len(shown) != store.MaxInboxSearches {
+		t.Errorf("%d in the Inbox: %v", len(shown), shown)
 	}
 }

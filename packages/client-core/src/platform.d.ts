@@ -68,6 +68,9 @@ interface Response {
   readonly ok: boolean;
   readonly status: number;
   readonly type: string;
+  /** Empty or absent in runtimes that do not say. */
+  readonly url?: string;
+  readonly redirected?: boolean;
   readonly headers: Headers;
   json(): Promise<unknown>;
   arrayBuffer(): Promise<ArrayBuffer>;

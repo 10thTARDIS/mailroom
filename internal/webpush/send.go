@@ -5,7 +5,9 @@ package webpush
 import (
 	"bytes"
 	"context"
+	"crypto/ecdh"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -111,6 +113,22 @@ func (s *Sender) Send(ctx context.Context, sub Subscription, payload []byte) (Re
 	default:
 		return Transient, fmt.Errorf("webpush: push service returned %d", resp.StatusCode)
 	}
+}
+
+// CheckKeys reports whether a subscription's keys can be encrypted to: a P-256 point
+// and 16 secret bytes. With others every notification fails, and nobody would see why.
+func CheckKeys(p256dh, authSecret string) error {
+	pub, err := decodeKey(p256dh)
+	if err != nil {
+		return errors.New("webpush: p256dh is not base64url")
+	}
+	if _, err := ecdh.P256().NewPublicKey(pub); err != nil {
+		return errors.New("webpush: p256dh is not a P-256 public key")
+	}
+	if a, err := decodeKey(authSecret); err != nil || len(a) != 16 {
+		return errors.New("webpush: auth is not 16 bytes of base64url")
+	}
+	return nil
 }
 
 // decodeKey decodes a base64url subscription key, tolerating both padded and

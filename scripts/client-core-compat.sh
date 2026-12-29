@@ -207,6 +207,7 @@ docker create --name "$SRV" --network "$NET" --network-alias mailroom -w /src \
     set -eu
     go build -buildvcs=false -o /out/mailroom ./cmd/mailroom
     go build -buildvcs=false -o /out/mailroom-import ./cmd/mailroom-import
+    go build -buildvcs=false -o /out/mailroom-admin ./cmd/mailroom-admin
     mkdir -p /data/blobs /data/search
     # Once per container, not per start: reset_to_seed restarts the server, and a
     # new master key would leave every stored key (and so every body, attachment
@@ -224,6 +225,10 @@ wait_for "mailroom /readyz" 600 "$SRV" docker exec "$SRV" curl -sf http://127.0.
 echo "--- seed"
 n=$(sql -tA -c "WITH u AS (UPDATE app.accounts SET sync_enabled = false WHERE name = 'compat' RETURNING 1) SELECT count(*) FROM u")
 [ "$n" = 1 ] || { echo "FATAL: expected to find the declared account 'compat' (found $n); server log:" >&2; docker logs --tail 40 "$SRV" >&2; exit 1; }
+# The checker for people who publish an app (docs/admin/app-publishing.md) has to accept
+# the test client, which is a complete app website.
+echo "--- app-client-check"
+docker exec -e SSL_CERT_FILE=/cert/cert.pem "$SRV" /out/mailroom-admin app-client-check --allow-private "$CLIENT_ID"
 docker exec "$SRV" /out/mailroom-import --subject compat-operator --account compat --quiet /seed/Inbox
 # The roles an IMAP sync would have given the folders: the importer files mail into
 # "Imported/Inbox" with no role on purpose, and archive, trash, drafts and sent have
@@ -266,6 +271,15 @@ reset_to_seed() {
   got=$(sql -tA -c "SELECT count(*) FROM app.messages")
   [ "$got" = 8 ] || { echo "FATAL: reset to the seed gave $got messages, want 8" >&2; exit 1; }
 }
+
+# COMPAT_SERVE=1 stops here and leaves the seeded server up, for a run in another
+# runtime (packages/client-core/compat/runtimes).
+if [ "${COMPAT_SERVE:-}" = 1 ]; then
+  COMPAT_KEEP=1
+  echo "server: $SRV (its network: --network container:$SRV)"
+  echo "helper: COMPAT_ORIGIN=http://127.0.0.1:8080 COMPAT_CLIENT_ID=$CLIENT_ID COMPAT_REDIRECT_URI=$REDIRECT_URI COMPAT_SINK_URL=http://sink:8025"
+  exit 0
+fi
 
 # ---- the suite --------------------------------------------------------------------
 # In the server's network namespace (127.0.0.1:8080 is the server) with the same

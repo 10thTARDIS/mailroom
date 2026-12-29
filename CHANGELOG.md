@@ -10,6 +10,154 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+## [2.5.0] — 2026-12-29
+
+**Mailroom 2.5 puts your saved searches at the top of your Inbox, lets you archive from a notification, tells other programs about your mail, and searches without a connection.** Search by meaning and AI help, both new in 2.4, give better results. Notification buttons and webhooks are off until you turn them on.
+
+### Saved searches in the Inbox
+
+- **See several searches at once, above your Inbox list.** When you save a search, check **Show above the Inbox list**. The **All** tab then starts with a box for it: its name, how many messages it finds and the three newest conversations. You can have five.
+- **Arrange them as you like.** Move, fold or remove a box with its buttons, or drag it by its heading. All your devices show the same order. On a phone each box takes one line until you open it.
+- **Nothing is taken out of your Inbox.** A message in a box is also in its area, and the counts of your areas stay the same.
+- **Saved searches now stay in step between devices** without a reload, in the sidebar too.
+
+### Notifications
+
+- **See who wrote, and archive without opening Mailroom.** In Settings, under **Notifications**, check **Show who wrote and the subject**. This device then gets a notification for each message, with **Archive** and **Reply** on it. When more than three messages arrive together, you still get one notification that says how many.
+- **It is off until you turn it on, for each device.** Anyone who can see the screen can read these notifications, also while the device is locked. The text of the message is never shown.
+- **Signing out takes Mailroom's notifications off the screen.**
+- iPhones show no buttons on notifications from websites. Press the notification to open the message.
+
+### Search
+
+- **Search works without a connection.** When Mailroom can't reach the server, it searches the mail saved on your device, with the same words and operators. It tells you that there may be more. When the server is back, its results take over.
+- **Folders and labels open without a connection too**, with the mail that is saved on your device. Before, they said only that something went wrong.
+- **Search by meaning finds the right message more often.** Mail that was only vaguely related used to come before mail about what you were looking for, above all when messages were long. Mailroom no longer looks at links and repeated text, reads messages in smaller parts, and compares the closest hundred word by word before it shows them. In our tests with invented everyday mail, it now finds about twice as many of the right messages in its first ten results. It can still be wrong, and it still understands English only.
+
+### AI help
+
+- **Summaries start with what you have to do**: what you are asked, what you have to pay or decide, and until when. After that comes what was decided. They call you "you" and know which messages are yours.
+- **Suggested replies answer everything the message asks.** Before, one of the three always said no, also when there was nothing to refuse. Mailroom doesn't make up what only you can know: the reply then says that you will let them know.
+- **Flights, hotels and other bookings now give you their dates**, although they are written as a table and not in sentences.
+- **"On Monday" is the right Monday.** In a letter about a trip from Monday 11 to Wednesday 13 May, "be there at eight on Monday" now means 11 May. Mailroom still asks you to check it.
+- In our tests with invented everyday mail and a small model, nearly every suggested reply now takes up all the questions. Before, none did. A model that runs on your own server still makes mistakes, so read an answer before you rely on it.
+
+### Webhooks
+
+- **Have Mailroom tell another program when mail arrives or changes**, instead of having the program ask again and again. In Settings, open an API key and press **Add webhook**: give it an address and choose what it is told. It starts when the program accepted a test.
+- **A webhook never says more than its key may read.** It sends message ids only, unless you choose to include the sender and subject. The text of a message is never sent.
+- **Every request is signed**, so the program can tell that it comes from Mailroom. The [webhook guide](docs/webhooks.md) has a receiver to copy.
+- **Nothing gets lost when the program is away for a while.** Mailroom tries again for about 3 days, then turns the webhook off and says so in Activity. The key's page lists the last requests and what became of them.
+- For the person who runs the server: webhooks go only to addresses on the internet. To allow a program on your own network, list its host and port in `MAILROOM_WEBHOOK_PRIVATE_HOSTS`. `MAILROOM_WEBHOOKS_DISABLED` turns webhooks off.
+
+### Fixes
+
+- **Some slow database work takes a fraction of the time.** PostgreSQL prepared a few large queries in a way that took longer than running them. On a mailbox of 37,000 messages, checking which stored files are still in use went from 4.5 seconds to 0.3, and collecting examples for label suggestions from 4.3 to 1.3. Most of this runs in the background. Now and then it also made a large list wait for several seconds before it opened.
+- **Mail written while offline no longer leaves a second draft behind.** That could happen when the connection dropped, or the browser closed, just as Mailroom saved the draft. The message was never sent twice.
+- **Something you send or change just as Mailroom catches up on earlier changes no longer waits.** It could stay on the device, shown as a waiting change, until something else happened. Now it goes out right after the others.
+- **What you do while offline is no longer lost when the browser's storage is full.** Mailroom now keeps it as long as the page is open, and saves it as soon as there is room.
+- **A message that repeats one picture many times no longer freezes the page.** Mailroom shows as many of them as fit in a sensible size, and the description of the rest.
+- **A browser that is signed out while it turns on notifications gets none.** If both happened in the same moment, it could stay registered.
+- **An open search finds mail that has just arrived.** A new message could be missing from the results until some other mail came or changed. The page now looks again a few seconds later.
+- **For people who build apps with the client package:** it now refuses an answer that came through a redirect to another server, which some app runtimes follow although they are told not to. It also accepts `getRandomValues` where `randomUUID` is missing.
+
+### For the person who runs the server
+
+- **Ready for the phone apps:** with app sign-in on, the server now says so to anyone who asks, and an app can find it from an email address after one redirect on the website of your mail domain. The authentication page of the administrator documentation shows the line to add. The apps themselves are not out yet.
+- **`mailroom-admin filing-report`** shows how much of where someone files their mail is explained by the sender alone, and what is left over. It answers whether a feature that reads mail to sort it would be worth having. It changes nothing, prints counts only, and checks its own measurement each time.
+- **`mailroom-admin filing-content-report`** shows whether the text of a message could tell where someone files it, when it comes from a new sender. It replays the last three months week by week and compares its answers with what that person did. It is the second question, after `filing-report`, before we decide whether Mailroom should sort mail by what it says. It changes nothing, keeps nothing of what it reads, and never looks inside encrypted mail.
+
+### For people who publish their own build of the phone app
+
+- **A new guide, [Publish an app](docs/admin/app-publishing.md)**, lists what the app's website needs so that people can sign in safely, with files to copy.
+- **`mailroom-admin app-client-check`** looks at that website and says what is missing or unsafe. It also prints the line that allows the app on a server.
+- **For whoever publishes an iPhone app:** `mailroom-relay` passes notifications from servers to iPhones, because Apple accepts them only from the publisher. It can't read them and keeps no log of them. It has an image of its own, and nobody who runs a Mailroom server needs it.
+- **For people who build apps with the client package:** `findServer` goes from what a person typed to a checked server. `setDevicePush` registers the phone an app runs on for notifications. A phone that nothing can send to fetches them with `collectPush`. The registration ends when that device is signed out. It also has the rules the web app writes mail by: who a reply goes to, which address it comes from, and when a draft is saved.
+
+### Under the hood
+
+- **Newer versions of the parts Mailroom is built from**, among them the PostgreSQL driver. Its new version fixes three security problems. None of them affects the database that comes with Mailroom. One matters if you run your own database elsewhere and connect to it with `sslmode=verify-ca` without naming a root certificate: the connection did not check the server's name. Now it does, and it fails if the name does not match the certificate.
+
+### Upgrading
+
+- Five database migrations run by themselves when the server starts. They add to what is stored and change no mail. Going back to 2.4 afterwards means restoring a backup from before the upgrade.
+- **If you use search by meaning, Mailroom makes its search indexes again once after this update**, in the background. Ordinary search works meanwhile, and search by meaning is back when that is done. It can take up to twice the disk space it did, about 230 MB for 100,000 messages at most.
+- No settings need to change.
+
+## [2.5.0-beta.2] — 2026-12-29
+
+**The second test version of 2.5 is about the two things that were weak in 2.4: search by meaning, and the answers of AI help.** Everything from the first test version is in it too.
+
+### Search
+
+- **Search by meaning finds the right message more often.** Mail that was only vaguely related used to come before mail about what you were looking for, above all when messages were long. Mailroom no longer looks at links and repeated text, reads messages in smaller parts, and compares the closest hundred word by word before it shows them. In our tests with invented everyday mail, it now finds about twice as many of the right messages in its first ten results. It can still be wrong, and it still understands English only.
+
+### AI help
+
+- **Summaries start with what you have to do**: what you are asked, what you have to pay or decide, and until when. After that comes what was decided. They call you "you" and know which messages are yours.
+- **Suggested replies answer everything the message asks.** Before, one of the three always said no, also when there was nothing to refuse. Mailroom doesn't make up what only you can know: the reply then says that you will let them know.
+- **Flights, hotels and other bookings now give you their dates**, although they are written as a table and not in sentences.
+- **"On Monday" is the right Monday.** In a letter about a trip from Monday 11 to Wednesday 13 May, "be there at eight on Monday" now means 11 May. Mailroom still asks you to check it.
+- In our tests with invented everyday mail and a small model, nearly every suggested reply now takes up all the questions. Before, none did. A model that runs on your own server still makes mistakes, so read an answer before you rely on it.
+
+### Upgrading
+
+- **If you use search by meaning, Mailroom makes its search indexes again once after this update**, in the background. Ordinary search works meanwhile, and search by meaning is back when that is done. It can take up to twice the disk space it did, about 230 MB for 100,000 messages at most.
+- There are no new database migrations since the first test version, and no settings to change.
+
+## [2.5.0-beta.1] — 2026-12-29
+
+**Mailroom 2.5 puts your saved searches at the top of your Inbox, lets you archive from a notification, tells other programs about your mail, and searches without a connection.** This first test version is here so that people can try them. Notification buttons and webhooks are off until you turn them on.
+
+### Saved searches in the Inbox
+
+- **See several searches at once, above your Inbox list.** When you save a search, check **Show above the Inbox list**. The **All** tab then starts with a box for it: its name, how many messages it finds and the three newest conversations. You can have five.
+- **Arrange them as you like.** Move, fold or remove a box with its buttons, or drag it by its heading. All your devices show the same order. On a phone each box takes one line until you open it.
+- **Nothing is taken out of your Inbox.** A message in a box is also in its area, and the counts of your areas stay the same.
+- **Saved searches now stay in step between devices** without a reload, in the sidebar too.
+
+### Webhooks
+
+- **Have Mailroom tell another program when mail arrives or changes**, instead of having the program ask again and again. In Settings, open an API key and press **Add webhook**: give it an address and choose what it is told. It starts when the program accepted a test.
+- **A webhook never says more than its key may read.** It sends message ids only, unless you choose to include the sender and subject. The text of a message is never sent.
+- **Every request is signed**, so the program can tell that it comes from Mailroom. The [webhook guide](docs/webhooks.md) has a receiver to copy.
+- **Nothing gets lost when the program is away for a while.** Mailroom tries again for about 3 days, then turns the webhook off and says so in Activity. The key's page lists the last requests and what became of them.
+- For the person who runs the server: webhooks go only to addresses on the internet. To allow a program on your own network, list its host and port in `MAILROOM_WEBHOOK_PRIVATE_HOSTS`. `MAILROOM_WEBHOOKS_DISABLED` turns webhooks off.
+
+### Notifications
+
+- **See who wrote, and archive without opening Mailroom.** In Settings, under **Notifications**, check **Show who wrote and the subject**. This device then gets a notification for each message, with **Archive** and **Reply** on it. When more than three messages arrive together, you still get one notification that says how many.
+- **It is off until you turn it on, for each device.** Anyone who can see the screen can read these notifications, also while the device is locked. The text of the message is never shown.
+- **Signing out takes Mailroom's notifications off the screen.**
+- iPhones show no buttons on notifications from websites. Press the notification to open the message.
+
+### Search
+
+- **Search works without a connection.** When Mailroom can't reach the server, it searches the mail saved on your device, with the same words and operators. It tells you that there may be more. When the server is back, its results take over.
+- **Folders and labels open without a connection too**, with the mail that is saved on your device. Before, they said only that something went wrong.
+
+### For the person who runs the server
+
+- **`mailroom-admin filing-report`** shows how much of where someone files their mail is explained by the sender alone, and what is left over. It answers whether a feature that reads mail to sort it would be worth having. It changes nothing, prints counts only, and checks its own measurement each time.
+- **Ready for the phone apps:** with app sign-in on, the server now says so to anyone who asks, and an app can find it from an email address after one redirect on the website of your mail domain. The authentication page of the administrator documentation shows the line to add. The apps themselves are not out yet.
+- **For whoever publishes an iPhone app:** `mailroom-relay` passes notifications from servers to iPhones, because Apple accepts them only from the publisher. It can't read them and keeps no log of them. It has an image of its own, and nobody who runs a Mailroom server needs it.
+- **For people who build apps with the client package:** `findServer` goes from what a person typed to a checked server. `setDevicePush` registers the phone an app runs on for notifications. A phone that nothing can send to fetches them with `collectPush`. The registration ends when that device is signed out. It also has the rules the web app writes mail by: who a reply goes to, which address it comes from, and when a draft is saved.
+
+### Fixes
+
+- **Mail written while offline no longer leaves a second draft behind.** That could happen when the connection dropped, or the browser closed, just as Mailroom saved the draft. The message was never sent twice.
+- **Something you send or change just as Mailroom catches up on earlier changes no longer waits.** It could stay on the device, shown as a waiting change, until something else happened. Now it goes out right after the others.
+- **What you do while offline is no longer lost when the browser's storage is full.** Mailroom now keeps it as long as the page is open, and saves it as soon as there is room.
+- **A message that repeats one picture many times no longer freezes the page.** Mailroom shows as many of them as fit in a sensible size, and the description of the rest.
+- **A browser that is signed out while it turns on notifications gets none.** If both happened in the same moment, it could stay registered.
+- **An open search finds mail that has just arrived.** A new message could be missing from the results until some other mail came or changed. The page now looks again a few seconds later.
+- **For people who build apps with the client package:** it now refuses an answer that came through a redirect to another server, which some app runtimes follow although they are told not to. It also accepts `getRandomValues` where `randomUUID` is missing.
+
+### Upgrading
+
+- Five database migrations run by themselves when the server starts. They add to what is stored and change no mail. Going back to 2.4 afterwards means restoring a backup from before the upgrade.
+- No settings need to change.
+
 ## [2.4.0] — 2026-12-28
 
 **Mailroom 2.4 can look for mail by what it was about, and can help you read and write it.** You can search for what you remember when you don't remember the words. If you want, a language model that the person running your server chose can summarize a conversation, find dates, translate, suggest replies and check your text. Both are a first version. They are off until they are turned on, and nothing changes for you until then.

@@ -1,7 +1,7 @@
 ---
 urn: urn:mailroom:devices
 stability: stable
-revision: 2
+revision: 3
 ---
 # Signed-in devices (`urn:mailroom:devices`)
 
@@ -18,6 +18,7 @@ beyond `revision` and `stability`.
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
 | 2 | 2.3.0 | `browser`, `system` and `deviceUnnamed` on SignedInDevice: the facts behind `description`, so a client can say them in the reader's language. |
+| 3 | 2.5.0 | `AppDevice/setPush`: an app registers the phone it runs on for notifications. `AppDevice/collect`: a phone that nothing can send to fetches them. `push` on SignedInDevice. |
 
 ## Capability object
 
@@ -27,7 +28,7 @@ beyond `revision` and `stability`.
 | `stability` | String | `"stable"`. |
 
 ```json
-"urn:mailroom:devices": { "revision": 2, "stability": "stable" }
+"urn:mailroom:devices": { "revision": 3, "stability": "stable" }
 ```
 
 ## Methods
@@ -73,11 +74,11 @@ one and must never end one).
     { "id": "01J0EXAMPLESESSION000001", "description": "Firefox on Linux",
       "createdAt": "2026-02-01T08:00:00Z", "lastSeenAt": "2026-03-01T09:30:00Z",
       "lastAddr": "192.0.2.10", "isCurrent": true, "kind": "browser", "expired": false,
-      "browser": "Firefox", "system": "Linux" },
+      "browser": "Firefox", "system": "Linux", "push": null },
     { "id": "01J0EXAMPLESESSION000002", "description": "Example Mail App on Example phone",
       "createdAt": "2026-02-10T18:00:00Z", "lastSeenAt": "2026-03-01T07:00:00Z",
       "lastAddr": "192.0.2.20", "isCurrent": false, "kind": "app", "expired": false,
-      "browser": null, "system": null,
+      "browser": null, "system": null, "push": null,
       "clientName": "Example Mail App", "clientHost": "app.example.com",
       "deviceName": "Example phone", "platform": "ios" }
   ],
@@ -180,13 +181,134 @@ signed in").
   "device": { "id": "01J0EXAMPLESESSION000002", "description": "Example Mail App on Example phone",
               "createdAt": "2026-02-10T18:00:00Z", "lastSeenAt": "2026-03-01T07:00:00Z",
               "lastAddr": "192.0.2.20", "isCurrent": true, "kind": "app", "expired": false,
-              "browser": null, "system": null,
+              "browser": null, "system": null, "push": null,
               "clientName": "Example Mail App", "clientHost": "app.example.com",
               "deviceName": "Example phone", "platform": "ios" }
 }, "c2"]
 ```
 
+### AppDevice/setPush
+
+Registers the phone the calling app runs on for notifications of new mail,
+changes what it is told, or stops. It acts on the caller's own device and takes no
+device id. A device has at most one registration.
+
+**Arguments**
+
+| Name | Type | Description |
+|---|---|---|
+| `accountId` | String | Optional. Omitted or the caller's own account id; any other value is `accountNotFound`. |
+| `push` | Object\|null | Required. `null` stops notifications on this device. An object registers or changes, as below. |
+
+Properties of `push`. An unknown one is refused.
+
+| Property | Type | Description |
+|---|---|---|
+| `endpoint` | String | The Web Push endpoint, from the phone's distributor or from the publisher's relay. `https` only, at a public address. Together with `keys`; replaces what the device had. |
+| `keys` | Object | `p256dh` (the P-256 public key) and `auth` (16 bytes), both base64url. Write-only. |
+| `collect` | Boolean | `true`, instead of `endpoint` and `keys`: nothing can send to this phone, so it fetches its notifications with `AppDevice/collect`. Replaces what the device had. |
+| `notifyMode` | String | `all`, `above_line`, `vip` or `above_line_or_vip`, as on [WebPushSubscription](push.md). |
+| `showMessage` | Boolean | Whether notifications name the sender and the subject. |
+
+- Without `endpoint` and `keys`, and without `collect`, only the choices given change.
+- An absent `notifyMode` or `showMessage` keeps what the device had. A first
+  registration gets `all` and `false`.
+- Create the endpoint with the server's `vapidPublicKey`, from the
+  [`urn:mailroom:push`](push.md) capability.
+
+**Response**
+
+| Name | Type | Description |
+|---|---|---|
+| `accountId` | String | The caller's account id. |
+| `push` | DevicePush\|null | The registration as it now is. |
+
+**Errors**: method errors `invalidArguments` (nothing is stored), `accountNotFound`,
+`serverFail`, and `forbidden` when the caller is not a first-party app device, when
+the device has been signed out in the meantime, or when notifications are not set up
+on the server.
+
+**When it ends**: signing the device out deletes the registration in the same
+transaction. A device whose sign-in has lapsed (`expired`) gets no notifications.
+When the push service says that the endpoint is gone, `expiredAt` is set and nothing
+more is sent: register again.
+
+**Who may call it**: a first-party app device only.
+
+```json
+["AppDevice/setPush", {
+  "push": { "endpoint": "https://push.example.com/send/abc",
+            "keys": { "p256dh": "BExampleKeyNotReal", "auth": "ExampleNotReal" },
+            "showMessage": true }
+}, "c3"]
+```
+
+```json
+["AppDevice/setPush", {
+  "accountId": "01J0EXAMPLEACCOUNT0000000",
+  "push": { "id": "01J0EXAMPLEPUSH0000000001", "notifyMode": "all", "showMessage": true, "collects": false,
+            "createdAt": "2026-03-01T07:00:00Z", "expiredAt": null }
+}, "c3"]
+```
+
+### AppDevice/collect
+
+Fetches the notifications that wait for a phone registered with `collect`. Which mail
+notifies, and what each notification says, was decided when the mail came, as for every
+other device.
+
+**Arguments**
+
+| Name | Type | Description |
+|---|---|---|
+| `accountId` | String | Optional, as above. |
+| `shown` | String[] | Optional. The ids of notifications the phone has shown, or does not need to: they are removed. At most 100. An unknown id is ignored. |
+
+**Response**
+
+| Name | Type | Description |
+|---|---|---|
+| `accountId` | String | The caller's account id. |
+| `push` | DevicePush\|null | The device's registration. `null` when it has none, for example because it was removed in a browser. |
+| `list` | Object[] | What waits, oldest first: `id`, and `notification`, the same object that is pushed to other devices. |
+
+- A notification stays until the phone says that it was shown. Show it, then send its id
+  with the next call.
+- At most 20 wait of each kind (mail, security alerts, other notices), for at most three days. One about a message that has been read is
+  removed. New messages that are only counted become one notification with the sum.
+- Signing the device out removes what waits.
+
+**Errors**: `invalidArguments`, `accountNotFound`, `serverFail`, and `forbidden` when the
+caller is not a first-party app device.
+
+```json
+["AppDevice/collect", { "shown": ["01J0EXAMPLENOTE0000000001"] }, "c4"]
+```
+
+```json
+["AppDevice/collect", {
+  "accountId": "01J0EXAMPLEACCOUNT0000000",
+  "push": { "id": "01J0EXAMPLEPUSH0000000001", "notifyMode": "all", "showMessage": false, "collects": true,
+            "createdAt": "2026-03-01T07:00:00Z", "expiredAt": null },
+  "list": [{ "id": "01J0EXAMPLENOTE0000000002",
+             "notification": { "title": "New mail", "body": "2 new messages in Work", "url": "/" } }]
+}, "c4"]
+```
+
 ## Objects
+
+### DevicePush
+
+| Property | Type | Description |
+|---|---|---|
+| `id` | String | The id of the registration. A browser finds the same one in `WebPushSubscription/get` and can change or remove it there. |
+| `notifyMode` | String | What the device is told about. |
+| `showMessage` | Boolean | Whether its notifications name the sender and the subject. |
+| `collects` | Boolean | Whether the phone fetches its notifications (`AppDevice/collect`). |
+| `createdAt` | UTCDate | When it was registered. |
+| `expiredAt` | UTCDate\|null | When the push service said that the endpoint is gone. |
+
+Never the endpoint and never the keys.
 
 ### SignedInDevice
 
@@ -207,6 +329,7 @@ signed in").
 | `platform` | String | App only: the platform. Absent for a browser. |
 | `browser` | String\|null | The browser's product name, such as "Firefox". `null` when none is recognized, and for an app. Added in revision 2. |
 | `system` | String\|null | The system's product name, such as "Linux". `null` when it or the browser is not recognized, and for an app. Added in revision 2. |
+| `push` | DevicePush\|null | What the device registered for notifications; `null` when nothing. Added in revision 3. |
 
 ## Vocabularies
 

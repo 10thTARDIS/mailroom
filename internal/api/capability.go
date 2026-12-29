@@ -3,6 +3,7 @@
 package api
 
 import (
+	"mailroom/internal/store"
 	"net/http"
 	"slices"
 )
@@ -42,7 +43,7 @@ func capabilityObjects() map[string]any {
 		capComposeSnippets: map[string]any{},
 		capUnsubscribe:     map[string]any{},
 		capSenderAuth:      map[string]any{},
-		capSavedSearches:   map[string]any{},
+		capSavedSearches:   map[string]any{"maxInInbox": store.MaxInboxSearches},
 		capCategoryTabs:    categoryTabsCapability(),
 		capAttachmentScan:  map[string]any{},
 		capSearch:          searchCapability(),
@@ -57,6 +58,8 @@ func capabilityObjects() map[string]any {
 		// Only on a server with a language model, and never for an API key: the
 		// session builder fills it in or takes it out (session.go).
 		capAssist: map[string]any{},
+		// Taken out by the session builder when webhooks are off.
+		capWebhooks: webhooksCapability(),
 		// Whether this server can sign outbound mail at all is INSTANCE state (is
 		// a crypto process wired?), not something the code knows, so the session
 		// builder overwrites this entry — in BOTH the top-level and the
@@ -112,7 +115,9 @@ var capabilityStability = map[string]string{
 	capLinkWarnings: "experimental",
 	// New in 2.4.0, and its features are still being built.
 	capAssist: "experimental",
-	capServer: "stable",
+	// New in 2.5.0.
+	capWebhooks: "experimental",
+	capServer:   "stable",
 }
 
 // capabilityRevision is each capability's additive revision (ADR-060 section
@@ -130,7 +135,7 @@ var capabilityRevision = map[string]int{
 	// requestReceipt option on an Email create.
 	// 3: quoteOf (v2.1): the server builds a reply's or forward's quoted original
 	// from the stored message (an Email create option and an Email property).
-	capCompose: 3,
+	capCompose: 4,
 	// 2: Email.smime, the S/MIME form of a message (2.3.0).
 	capPGP: 2,
 	// 2: Account.learnAsJunkMailboxId, learnAsNotJunkMailboxId, junkFeedbackEnabled
@@ -138,10 +143,12 @@ var capabilityRevision = map[string]int{
 	// 3: searchByMeaning in Account/getHealth (2.4.0).
 	capAccounts: 3,
 	// 2: the operator about, and Email/query's foundByMeaning (2.4.0).
-	capSearch: 2,
+	// 3: Email/query's searchBehind (2.5.0).
+	capSearch: 3,
 	// 2: SignedInDevice.browser, system and deviceUnnamed, the facts behind
 	// description (2.3.0).
-	capDevices: 2,
+	// 3: AppDevice/setPush, AppDevice/collect and SignedInDevice.push (2.5.0).
+	capDevices: 3,
 	// 2: ActivityEntry.deviceKind, browser, system, deviceName and senderMissing,
 	// the facts behind device and keyName (2.3.0).
 	// 3: the unsubscribe source and kind, one-click unsubscribe requests (2.3.0).
@@ -155,6 +162,11 @@ var capabilityRevision = map[string]int{
 	capSenderAuth: 2,
 	// 2: Unsubscribe/check and Unsubscribe/send, one-click unsubscribe (2.3.0).
 	capUnsubscribe: 2,
+	// 2: SavedSearch.showInInbox, inboxPosition and isInboxCollapsed, and maxInInbox
+	// (2.5.0).
+	capSavedSearches: 2,
+	// 2: WebPushSubscription.showMessage (2.5.0).
+	capPush: 2,
 }
 
 // versionCapabilities adds revision and stability to every Mailroom capability
@@ -387,6 +399,8 @@ var methodCapabilities = map[string]string{
 
 	// Signed-in devices (#937, ADR-048 section 6): the user's own browser sessions.
 	"AppDevice/get":      capDevices,
+	"AppDevice/setPush":  capDevices,
+	"AppDevice/collect":  capDevices,
 	"SignedInDevice/get": capDevices,
 	"SignedInDevice/set": capDevices,
 
@@ -398,6 +412,10 @@ var methodCapabilities = map[string]string{
 	"Unsubscribe/send":  capUnsubscribe,
 
 	"Assist/get":          capAssist,
+	"Webhook/get":         capWebhooks,
+	"Webhook/set":         capWebhooks,
+	"Webhook/test":        capWebhooks,
+	"Webhook/getAttempts": capWebhooks,
 	"Assist/turnOn":       capAssist,
 	"Assist/turnOff":      capAssist,
 	"Assist/summarize":    capAssist,
@@ -504,6 +522,11 @@ func (a *API) validateUsing(using []string) *requestError {
 	if a.assist == nil && slices.Contains(using, capAssist) {
 		e := newRequestError(errUnknownCapability, http.StatusBadRequest,
 			"this server does not support the capability "+capAssist)
+		return &e
+	}
+	if a.webhooks == nil && slices.Contains(using, capWebhooks) {
+		e := newRequestError(errUnknownCapability, http.StatusBadRequest,
+			"this server does not support the capability "+capWebhooks)
 		return &e
 	}
 	return nil

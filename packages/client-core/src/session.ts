@@ -5,7 +5,7 @@
 // internal/api/session.go actually serves it.
 
 import type { AccountId, StateString } from "./jmap/types";
-import { CAP_CORE, CAP_DESK } from "./jmap/types";
+import { CAP_CORE, CAP_DESK, CAP_SAVED_SEARCHES } from "./jmap/types";
 import { trimTrailingSlashes } from "./trimEnd";
 
 /** A JMAP account entry within the Session object (RFC 8620 §2). */
@@ -186,7 +186,8 @@ export type ChangeType =
   | "EmailSubmission"
   | "Area"
   | "DeskPreferences"
-  | "ClientPreferences";
+  | "ClientPreferences"
+  | "SavedSearch";
 
 export const CHANGE_TYPES: readonly ChangeType[] = [
   "Email",
@@ -198,6 +199,7 @@ export const CHANGE_TYPES: readonly ChangeType[] = [
   "Area",
   "DeskPreferences",
   "ClientPreferences",
+  "SavedSearch",
 ];
 
 /**
@@ -224,6 +226,14 @@ export const CHANGE_TYPES: readonly ChangeType[] = [
  * and not yet the second.
  */
 export const PUSH_TYPES: readonly ChangeType[] = CHANGE_TYPES;
+
+/** PUSH_TYPES, less what THIS server does not push. Saved searches are pushed since
+ * the release that can show them in the Inbox (ADR-069), and naming them to an older
+ * server would cost the whole stream (above). */
+export function pushTypesFor(session: JmapSession | null): readonly ChangeType[] {
+  const cap = session?.capabilities?.[CAP_SAVED_SEARCHES] as { maxInInbox?: unknown } | undefined;
+  return typeof cap?.maxInInbox === "number" ? PUSH_TYPES : PUSH_TYPES.filter((t) => t !== "SavedSearch");
+}
 
 /**
  * SyncCursor holds the per-type state strings this client has synced to, so
@@ -259,6 +269,7 @@ export function emptySyncCursor(accountId: AccountId): SyncCursor {
     Area: null,
     DeskPreferences: null,
     ClientPreferences: null,
+    SavedSearch: null,
   };
 }
 

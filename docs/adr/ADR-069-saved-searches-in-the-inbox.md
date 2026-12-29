@@ -54,6 +54,7 @@ A message in a block also stays in its area. The area counts keep their meaning,
 - **One at a time**, so blocks never compete with the Inbox or with each other for the database.
 - Only blocks that are on screen and open.
 - A block waits at least **ten times as long as its last run took**, and never less than 5 seconds, before it runs again. A cheap one stays current, and a costly one uses at most about a tenth of one database connection for each open client.
+- **The search index is a few seconds behind the change that starts a refresh**, so a block can run too early and find nothing. The server says so (`searchBehind` on `Email/query`), and the block then runs again after its wait. Each time it is still behind, the wait doubles, up to five minutes, so an index that is being rebuilt or has stopped is not asked over and over.
 - The user's own action on a message updates the block at once from what the client already has.
 
 ### 5. The same search as typing it
@@ -72,7 +73,11 @@ A block calls `Email/query` with the saved text, like the search box. There is n
 
 ## Consequences
 
-- #361 stores a place, an order and an open state for each saved search. #362 has little left to build beyond its parity test. #363 is most of the work.
+- #361 stores a place, an order and an open state for each saved search (`showInInbox`, `inboxPosition`, `isInboxCollapsed`). The order is a fraction, so moving a block writes one row. An update that leaves the three out does not change them, because an app from before 2.5 sends a saved search whole. #362 has little left to build beyond its parity test. #363 is most of the work.
+- A block asks for the newest 20 messages and shows the first three conversations among them. Asking the server for conversations would be a second kind of search, and the count is messages, as on the results page.
+- With one account chosen the Inbox shows no blocks: a saved search looks in all accounts, as it does when it is opened from the sidebar.
+- On a phone the arrow opens a block for that visit only. Folding it for every device is done on a larger screen, and then the phone does not run it either until it is opened.
+- `SavedSearch` is now one of the types the event stream announces, so an arrangement made on one device appears on the others. A client names it only to a server that has `maxInInbox`, because an older one refuses the whole stream for a type it does not know.
 - "Unread" as a block costs the most on very large mailboxes. It is allowed, and refreshes less often.
 - If the maintainer decides the sidebar pin is enough, #41 and its children close without code.
 

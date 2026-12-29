@@ -45,6 +45,7 @@ import {
   type Random,
   type ServerOrigin,
 } from "./host";
+import { randomId, refuseRedirected } from "./hostChecks";
 
 /** A device's tokens as the app keeps them in its secure store. */
 export interface DeviceTokens {
@@ -142,9 +143,8 @@ export interface TokenResponse {
 }
 
 function attemptID(random?: Random): string {
-  if (random) return random.uuid().replace(/[^A-Za-z0-9_-]/g, "");
-  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
-  if (typeof c?.randomUUID === "function") return c.randomUUID().replace(/-/g, "");
+  const id = randomId(random);
+  if (id !== null) return id;
   throw new DeviceRefreshUnavailable("no source of randomness for the refresh attempt id");
 }
 
@@ -174,12 +174,13 @@ export function createDeviceAuth(opts: DeviceAuthOptions): DeviceAuth {
     // redirect: "error": a 307 or 308 would replay this body, refresh token
     // and all, to wherever the redirect points, past the origin check above.
     // The token endpoint never redirects, so any redirect is a failure.
-    return opts.transport.fetch(url, {
+    const res = await opts.transport.fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json", ...headers },
       body,
       redirect: "error",
     });
+    return refuseRedirected(res, origin);
   };
 
   // A token request: with a signer, a fresh proof on every send (a proof id is

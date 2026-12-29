@@ -590,7 +590,7 @@ never widened cannot re-enable tracking. Concretely:
 - **The map comes from the server's one part-id walk, not from re-parsing HTML.**
   `internal/api/body.go` already emits, on every `EmailBodyPart`, the part's `cid`
   (its Content-ID) and `blobId` (`<messageBlobId>.<partId>`, minted by
-  `assignPartIDs`). The client (`web/src/app/ui/inlineImages.ts`) builds the
+  `assignPartIDs`). The client (`packages/client-core/src/inlineImages.ts`) builds the
   cid→blobId map straight off those objects. So "the cid the message references"
   and "the part the client fetches" are the same walk and cannot drift.
 - **The sanitizer still owns what a `cid:` may be.** `sanitize.go` keeps a `cid:`

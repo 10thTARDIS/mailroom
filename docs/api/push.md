@@ -1,7 +1,7 @@
 ---
 urn: urn:mailroom:push
 stability: stable
-revision: 1
+revision: 2
 ---
 # Web Push registration (`urn:mailroom:push`)
 
@@ -16,6 +16,7 @@ there is no `WebPushSubscription/changes`, no `state` and no `queryState`.
 | Revision | Release | Added |
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
+| 2 | 2.5.0 | `showMessage` on WebPushSubscription. |
 
 ## Capability object
 
@@ -26,14 +27,14 @@ there is no `WebPushSubscription/changes`, no `state` and no `queryState`.
 | `stability` | String | `"stable"`. |
 
 ```json
-"urn:mailroom:push": { "vapidPublicKey": "BExampleVapidKeyNotReal", "revision": 1, "stability": "stable" }
+"urn:mailroom:push": { "vapidPublicKey": "BExampleVapidKeyNotReal", "revision": 2, "stability": "stable" }
 ```
 
 ## Methods
 
 Both methods are **session-only**. An API key is refused (`forbidden`, "push
 devices are registered by a browser"). A first-party app device is refused with
-`browserRequired` (an app registers for native push through its own method, not
+`browserRequired` (an app registers with [`AppDevice/setPush`](devices.md), not
 this one). Only a browser session may call them.
 
 ### WebPushSubscription/get
@@ -72,7 +73,7 @@ device).
 ```json
 ["WebPushSubscription/get", {
   "accountId": "01J0EXAMPLEACCOUNT0000000",
-  "list": [{ "id": "01J0EXAMPLEPUSHSUB0000000", "deviceName": "Laptop", "notifyMode": "all",
+  "list": [{ "id": "01J0EXAMPLEPUSHSUB0000000", "deviceName": "Laptop", "notifyMode": "all", "showMessage": false,
              "createdAt": "2026-03-01T09:30:00Z", "expiredAt": null }],
   "notFound": []
 }, "c0"]
@@ -90,7 +91,7 @@ There is no `ifInState`, `oldState` or `newState`.
 | `accountId` | String | As above. |
 | `ifInState` | String\|null | Accepted and ignored: there is no state. |
 | `create` | Id[WebPushSubscription create] | Creation id to object (below). |
-| `update` | Id[PatchObject] | Registration id to patch. Only `notifyMode` may be patched. |
+| `update` | Id[PatchObject] | Registration id to patch. Only `notifyMode` and `showMessage` may be patched. |
 | `destroy` | String[] | Registration ids to remove. |
 
 A create object:
@@ -101,6 +102,7 @@ A create object:
 | `keys` | Object | yes | `{ "p256dh": String, "auth": String }`, both required, from the browser's subscription. Write-only. |
 | `deviceName` | String | no | A label for the device. |
 | `notifyMode` | String | no | One of `all`, `above_line`, `vip`, `above_line_or_vip`. Absent: a new registration gets `all`, and a re-registration keeps its current mode. |
+| `showMessage` | Boolean | no | Whether new-mail notifications name the sender and subject. Absent: a new registration gets `false`, and a re-registration keeps its current value. (Revision 2.) |
 
 Creating an endpoint that is already registered upserts: the existing id is
 returned and the keys are replaced. The registration is tied to the browser
@@ -111,7 +113,7 @@ session that made it, and signing that session out deletes it.
 | Name | Type | Description |
 |---|---|---|
 | `accountId` | String | The caller's account id. |
-| `created` | Id[WebPushSubscription] | The new or upserted registration: `id`, `deviceName`, `notifyMode`, `createdAt`, `expiredAt`. Never the endpoint or keys. |
+| `created` | Id[WebPushSubscription] | The new or upserted registration: `id`, `deviceName`, `notifyMode`, `showMessage`, `createdAt`, `expiredAt`. Never the endpoint or keys. |
 | `updated` | Id[null] | Updated ids, each mapping to `null`. |
 | `destroyed` | String[] | Removed ids. |
 | `notCreated`, `notUpdated`, `notDestroyed` | Id[SetError] | Per-object failures. |
@@ -125,7 +127,7 @@ Set errors:
 
 | Type | When |
 |---|---|
-| `invalidProperties` | Create: `endpoint` missing or not a permitted URL, `keys.p256dh` or `keys.auth` missing, or `notifyMode` not one of the four modes (`properties` names the field). Update: a property other than `notifyMode`, or an invalid `notifyMode`. A create that is not a JSON object also gets this type. |
+| `invalidProperties` | Create: `endpoint` missing or not a permitted URL, `keys.p256dh` or `keys.auth` missing, or `notifyMode` not one of the four modes (`properties` names the field). Update: a property other than `notifyMode` and `showMessage`, or an invalid value for one of them. A create that is not a JSON object also gets this type. |
 | `invalidPatch` | Update: the patch is not a JSON object. |
 | `notFound` | Update or destroy: the id is not a valid id or names no registration of the caller. |
 | `forbidden` | Create: the store refused the registration (the description carries its reason). |
@@ -143,7 +145,7 @@ expired.
     "endpoint": "https://push.example.net/send/abc123",
     "keys": { "p256dh": "BExampleP256dhNotReal", "auth": "ExampleAuthNotReal" },
     "deviceName": "Laptop", "notifyMode": "above_line" } },
-  "update": { "01J0EXAMPLEPUSHSUB0000001": { "notifyMode": "vip" } },
+  "update": { "01J0EXAMPLEPUSHSUB0000001": { "notifyMode": "vip", "showMessage": true } },
   "destroy": ["01J0EXAMPLEPUSHSUB0000002"]
 }, "c1"]
 ```
@@ -152,7 +154,7 @@ expired.
 ["WebPushSubscription/set", {
   "accountId": "01J0EXAMPLEACCOUNT0000000",
   "created": { "k1": { "id": "01J0EXAMPLEPUSHSUB0000003", "deviceName": "Laptop", "notifyMode": "above_line",
-                       "createdAt": "2026-03-01T09:30:00Z", "expiredAt": null } },
+                       "showMessage": false, "createdAt": "2026-03-01T09:30:00Z", "expiredAt": null } },
   "updated": { "01J0EXAMPLEPUSHSUB0000001": null },
   "destroyed": ["01J0EXAMPLEPUSHSUB0000002"],
   "notCreated": {}, "notUpdated": {}, "notDestroyed": {}
@@ -168,11 +170,34 @@ expired.
 | `id` | String | Registration id. |
 | `deviceName` | String | The label given at registration (may be empty). |
 | `notifyMode` | String | What the device is notified about (see Vocabularies). Settable. |
+| `showMessage` | Boolean | Whether its new-mail notifications name the sender and the subject. Settable. (Revision 2.) |
 | `createdAt` | UTCDate | When it was registered. |
 | `expiredAt` | UTCDate\|null | When the server marked it expired, else `null`. |
 
 `endpoint` and `keys` are write-only and never returned. Clients must tolerate
 unknown properties.
+
+## What a notification contains
+
+The push is encrypted to the browser (RFC 8291) and its text is a JSON object.
+
+| Property | Type | Description |
+|---|---|---|
+| `title`, `body` | String | What to show. |
+| `url` | String | Where a press leads, a path on this server. |
+| `tag` | String | Optional. A later notification with the same tag replaces the earlier one. |
+| `ref` | String | Optional. The Email id, when the notification is about one message. |
+| `actions` | Object[] | Optional. Buttons, each `{ "action": String, "title": String }`. The actions are `archive` and `reply`. |
+| `said` | Object | Optional. What to show after a button: `handled` when the message is no longer in the Inbox, `failed` when it could not be archived. |
+
+With `showMessage` off, new mail is one notification with the number of messages.
+With it on, up to three messages that arrive together get one notification each:
+`title` is the sender and `body` the subject, never any of the message's text.
+More than three are one notification with the number. `showMessage` never changes
+which messages notify.
+
+A button carries no authority of its own. The client acts with its own sign-in,
+through `Email/get` and `Email/set`.
 
 ## Vocabularies
 

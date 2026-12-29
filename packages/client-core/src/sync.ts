@@ -63,10 +63,15 @@ import {
 } from "./jmap/types";
 import type { MailState, MailStore, SectionState, SyncErrorKind } from "./store";
 import type { ChangeType, JmapSession, SyncCursor } from "./session";
-import { CHANGE_TYPES, PUSH_TYPES, hasDeskSnapshot, maxCallsInRequest, maxObjectsInGet } from "./session";
+import { CHANGE_TYPES, hasDeskSnapshot, maxCallsInRequest, maxObjectsInGet, pushTypesFor } from "./session";
+import { BLOCK_WINDOW, SearchBlockRunner, behindWait } from "./searchBlocks";
+import type { BlockRun, WantedBlock } from "./searchBlocks";
 import type { OfflineMirror } from "./offlineMirror";
+import { listLocally } from "./localSearch";
+import { effectiveEmail } from "./store";
+import type { EffectiveEmail } from "./store";
 import { aboutOf } from "./searchQuery";
-import type { View } from "./views";
+import type { QueryPlan, View } from "./views";
 import { planFor, snippetFilter, viewKey } from "./views";
 import type { DeskSection, DeskTab } from "./desk";
 import { deskSections, sectionFilter, sectionKey, sectionKeyPrefix } from "./desk";
@@ -157,6 +162,130 @@ const MAX_SNIPPETS = 100;
  * It has to be the SERVER's order — the window a view pages through is chosen
  * there, and a client can only reorder what it already holds. */
 const DEFAULT_SORT = [{ property: "returnedAt" as const, isAscending: false }];
+
+/** What a view's queries answered, before it is ordered and cut to the window. */
+interface ViewAnswer {
+  ids: Id[];
+  emails: Email[];
+  total: number;
+  searchCapped: number | null;
+  searchBehind: boolean;
+  foundByMeaning: Id[];
+  searchUnavailable: boolean;
+  error: string | null;
+  queryState: string | null;
+}
+
+// The next three are the ONE way a view is asked for and read. The list uses them, and
+// so does a saved search in the Inbox (ADR-069): a block that built its own query could
+// match different mail than the same words typed into the search box.
+
+/**
+ * One batch: every Email/query, each immediately followed by the Email/get that
+ * hydrates its ids through an RFC 8620 §3.7 result reference. A three-account unified
+ * inbox is therefore ONE round trip, not six.
+ */
+function viewCalls(accountId: Id, plan: QueryPlan, limit: number): Call[] {
+  return plan.filters.flatMap((filter, i) => [
+    {
+      name: "Email/query",
+      args: {
+        accountId,
+        filter,
+        sort: plan.sort ?? DEFAULT_SORT,
+        position: 0,
+        limit,
+        calculateTotal: true,
+      },
+      id: `q${i}`,
+    },
+    {
+      name: "Email/get",
+      args: {
+        accountId,
+        "#ids": { resultOf: `q${i}`, name: "Email/query", path: "/ids" },
+        // Name the properties: omitting them selects RFC 8621 §4.2's DEFAULT
+        // set, which includes the body — and a body costs the server a blob
+        // decrypt + MIME parse PER MESSAGE. A list view shows none of it.
+        properties: EMAIL_LIST_PROPERTIES,
+      },
+      id: `g${i}`,
+    },
+  ]);
+}
+
+function readView(view: View, results: readonly CallResult[]): ViewAnswer {
+  const out: ViewAnswer = {
+    ids: [],
+    emails: [],
+    total: 0,
+    searchCapped: null,
+    searchBehind: false,
+    foundByMeaning: [],
+    searchUnavailable: false,
+    error: null,
+    queryState: null,
+  };
+  for (const r of results) {
+    if (r.error) {
+      // Search by meaning can be off on a server that has a search index.
+      const byMeaning = view.kind === "search" && aboutOf(view.query) !== null;
+      if (r.error.type === "unsupportedFilter" && !byMeaning) out.searchUnavailable = true;
+      else if (r.error.type !== "invalidResultReference") out.error = r.error.message;
+      continue;
+    }
+    if (!r.value) continue;
+    if (r.name === "Email/query") {
+      const q = r.value as unknown as QueryResult;
+      out.ids.push(...q.ids);
+      out.total += q.total ?? q.ids.length;
+      // The index's hit limit cut this search short (#722): `total` is a
+      // lower bound, and the list has to say so rather than print it as
+      // the number of matches.
+      if (typeof q.searchCapped === "number") out.searchCapped = Math.max(out.searchCapped ?? 0, q.searchCapped);
+      if (q.searchBehind) out.searchBehind = true;
+      out.foundByMeaning.push(...(q.foundByMeaning ?? []));
+      out.queryState ??= q.queryState;
+    } else if (r.name === "Email/get") {
+      out.emails.push(...((r.value as unknown as GetResult<Email>).list ?? []));
+    }
+  }
+  return out;
+}
+
+function orderView(plan: QueryPlan, ids: readonly Id[], emails: Record<Id, Email>): Id[] {
+  const unique = [...new Set(ids)];
+  // MERGE IN THE ORDER THE VIEW ASKED FOR, because the next line WINDOWS the
+  // result. A plan with N filters is N server-side queries, each correctly
+  // ordered, and merging them by an unrelated key before slicing throws away
+  // the server's choice of which rows belong on the page — the one part of
+  // the ordering a client cannot reconstruct.
+  //
+  // It was harmless while every plan sorted by arrival, and the needs-a-
+  // category queue is the first that does not: merged by receivedAt and cut
+  // to `limit`, a two-account queue would keep the NEWEST N questions and
+  // drop the most confident ones the server had gone to the trouble of
+  // selecting.
+  const byConfidence = plan.sort?.[0]?.property === "suggestionConfidence";
+  // Best match (#724) is an order only the server can produce — it has no
+  // client-side key to re-sort by — so the server's order is kept as is.
+  const byRelevance = plan.sort?.[0]?.property === "relevance";
+  if (!byRelevance) unique.sort((a, b) => {
+    const ea = emails[a];
+    const eb = emails[b];
+    if (!ea || !eb) return 0;
+    if (byConfidence) {
+      // Mirrors store.topConfidence: -1 for "no open question", so mail the
+      // system has said nothing about sorts last, as `NULLS LAST` does
+      // server-side.
+      const ca = maxConfidence(ea);
+      const cb = maxConfidence(eb);
+      if (ca !== cb) return cb - ca;
+    }
+    return eb.receivedAt.localeCompare(ea.receivedAt);
+  });
+  return unique;
+}
 
 /** An EmailSubmission/query answer, or null when it is not one this client can
  * page on (#653): no `ids` array means nothing to hydrate or count. A missing
@@ -316,6 +445,9 @@ export interface SyncOptions {
   offline?: OfflineMirror | null;
 }
 
+/** How long a list waits for the server before it shows what this device has. */
+export const DEVICE_AFTER_MS = 1500;
+
 /** The `searchLimit` Email/query is given when enumerating every match for a bulk
  * action (#769): the server's search.MaxLimit. Without it a text or `from:`
  * search can name at most 500 messages, whatever `position` says. */
@@ -329,6 +461,9 @@ export class SyncEngine {
   private readonly clearTimer: (handle: unknown) => void;
   private readonly pushFactory: PushFactory | null;
   private timer: unknown = null;
+  /** Asks an open search again whose index was behind (#548), and how many times in a
+   * row it was. */
+  private behind: { key: string; times: number; timer: unknown } | null = null;
   private push: PushChannel | null = null;
   private pushOpen = false;
   private running = false;
@@ -361,6 +496,8 @@ export class SyncEngine {
   private noDeskSnapshot = false;
   /** The open-drawer pass in progress, if any — see refreshOpenDrawers(). */
   private drawerPass: { promise: Promise<void>; again: boolean } | null = null;
+  /** The saved searches shown in the Inbox (ADR-069). */
+  private readonly blocks: SearchBlockRunner;
   /** The bundles on screen, and whether a pass over them is running (fillBundles). */
   private bundlesWanted: Id[] = [];
   private fillingBundles = false;
@@ -392,6 +529,12 @@ export class SyncEngine {
     this.clearTimer = opts.clearTimer ?? ((h) => clearTimeout(h as ReturnType<typeof setTimeout>));
     this.pushFactory = opts.push === undefined ? defaultPushFactory : opts.push;
     this.offline = opts.offline ?? null;
+    this.blocks = new SearchBlockRunner({
+      run: (block) => this.runBlock(block),
+      inbox: () => this.deskChain?.promise ?? this.drawerPass?.promise ?? null,
+      setTimer: this.setTimer,
+      clearTimer: this.clearTimer,
+    });
   }
 
   get currentView(): View {
@@ -519,6 +662,8 @@ export class SyncEngine {
 
   stop(): void {
     this.running = false;
+    this.blocks.show([]);
+    this.stopLookingAgain();
     this.clearPoll();
     this.push?.close();
     this.push = null;
@@ -544,7 +689,7 @@ export class SyncEngine {
       // set today (#474 added the last one that was missing); they are still
       // two names, because "what this client tracks" and "what this server
       // pushes" are two facts. See session.ts PUSH_TYPES.
-      url = this.client.pushUrl({ types: PUSH_TYPES, ping: PUSH_PING_SECONDS });
+      url = this.client.pushUrl({ types: pushTypesFor(this.store.getState().session), ping: PUSH_PING_SECONDS });
     } catch {
       this.schedule();
       return;
@@ -634,6 +779,11 @@ export class SyncEngine {
         this.pollAgain = false;
         await this.doPoll();
       } while (this.pollAgain);
+      // A list that was filled from this device gets the server's answer when it is back.
+      const { conn, list } = this.store.getState();
+      if (conn === "online" && list.fromDevice && !list.loading && !this.desk && viewKey(this.view) === list.key) {
+        await this.refreshView();
+      }
     })().finally(() => {
       this.inFlight = null;
     });
@@ -775,6 +925,7 @@ export class SyncEngine {
             break;
           case "ss":
             this.store.putSavedSearches(res.list as SavedSearch[]);
+            cursor.SavedSearch = res.state;
             break;
           case "ct":
             // No cursor entry: CategoryTab is deliberately NOT in CHANGE_TYPES.
@@ -869,6 +1020,7 @@ export class SyncEngine {
     this.desk = null;
     const st = this.store.getState();
     const key = viewKey(view);
+    this.stopLookingAgain();
     const plan = planFor(view, Object.values(st.mailboxes), st.labels);
     const sameView = st.list.key === key;
     const limit =
@@ -906,7 +1058,15 @@ export class SyncEngine {
     const prev = st.list;
     const carry =
       !sameView && view.kind === "search" && prev.key.startsWith("search:")
-        ? { ids: prev.ids, total: prev.total, searchCapped: prev.searchCapped, foundByMeaning: prev.foundByMeaning, epoch: prev.epoch }
+        ? {
+            ids: prev.ids,
+            total: prev.total,
+            searchCapped: prev.searchCapped,
+            foundByMeaning: prev.foundByMeaning,
+            fromDevice: prev.fromDevice,
+            onlyServer: prev.onlyServer,
+            epoch: prev.epoch,
+          }
         : {};
     this.store.setList({ key, error: null, limit, ...carry, ...(quiet ? {} : { loading: true }) });
     const gen = ++this.listGen;
@@ -924,108 +1084,33 @@ export class SyncEngine {
     // newer than the ids that come back, and the store keeps hiding it from them.
     const epoch = this.store.moveEpoch();
 
-    // One batch: every Email/query, each immediately followed by the Email/get
-    // that hydrates its ids through an RFC 8620 §3.7 result reference. A
-    // three-account unified inbox is therefore ONE round trip, not six.
-    const calls: Call[] = [];
-    plan.filters.forEach((filter, i) => {
-      calls.push({
-        name: "Email/query",
-        args: {
-          accountId: st.accountId,
-          filter,
-          sort: plan.sort ?? DEFAULT_SORT,
-          position: 0,
-          limit,
-          calculateTotal: true,
-        },
-        id: `q${i}`,
-      });
-      calls.push({
-        name: "Email/get",
-        args: {
-          accountId: st.accountId,
-          "#ids": { resultOf: `q${i}`, name: "Email/query", path: "/ids" },
-          // Name the properties: omitting them selects RFC 8621 §4.2's DEFAULT
-          // set, which includes the body — and a body costs the server a blob
-          // decrypt + MIME parse PER MESSAGE. A list view shows none of it.
-          properties: EMAIL_LIST_PROPERTIES,
-        },
-        id: `g${i}`,
-      });
-    });
+    const calls = viewCalls(st.accountId, plan, limit);
+
+    // A slow connection shouldn't keep somebody from the mail that is right here. An answer
+    // of the server that is on screen already is better, also when it can't be renewed.
+    const has = sameView && !prev.fromDevice && !prev.loading && prev.ids.length > 0;
+    const saved = this.offline !== null && !has;
+    let answered = false;
+    const device =
+      saved && !sameView
+        ? this.setTimer(() => void this.showFromDevice(view, plan, () => answered || stale(), true), DEVICE_AFTER_MS)
+        : null;
 
     try {
-      const results = await this.client.request(calls, undefined, abort.signal);
+      const results = await this.client
+        .request(calls, undefined, abort.signal)
+        .finally(() => device !== null && this.clearTimer(device));
       if (stale()) return;
-      const ids: Id[] = [];
-      const emails: Email[] = [];
-      let total = 0;
-      let searchCapped: number | null = null;
-      const foundByMeaning: Id[] = [];
-      let searchUnavailable = false;
-      let error: string | null = null;
+      answered = true;
+      const answer = readView(view, results);
+      const { total, searchCapped, foundByMeaning, searchUnavailable, error } = answer;
+      // The Email cursor rides the query state: both are the Email change
+      // sequence (internal/api/email.go), so the first list establishes it.
+      const cursor = this.store.getState().cursor;
+      if (!cursor.Email && answer.queryState) this.store.setCursor({ ...cursor, Email: answer.queryState });
 
-      for (const r of results) {
-        if (r.error) {
-          // Search by meaning can be off on a server that has a search index.
-          const byMeaning = view.kind === "search" && aboutOf(view.query) !== null;
-          if (r.error.type === "unsupportedFilter" && !byMeaning) searchUnavailable = true;
-          else if (r.error.type !== "invalidResultReference") error = r.error.message;
-          continue;
-        }
-        if (!r.value) continue;
-        if (r.name === "Email/query") {
-          const q = r.value as unknown as QueryResult;
-          ids.push(...q.ids);
-          total += q.total ?? q.ids.length;
-          // The index's hit limit cut this search short (#722): `total` is a
-          // lower bound, and the list has to say so rather than print it as
-          // the number of matches.
-          if (typeof q.searchCapped === "number") searchCapped = Math.max(searchCapped ?? 0, q.searchCapped);
-          foundByMeaning.push(...(q.foundByMeaning ?? []));
-          // The Email cursor rides the query state: both are the Email change
-          // sequence (internal/api/email.go), so the first list establishes it.
-          const cursor = this.store.getState().cursor;
-          if (!cursor.Email) this.store.setCursor({ ...cursor, Email: q.queryState });
-        } else if (r.name === "Email/get") {
-          emails.push(...((r.value as unknown as GetResult<Email>).list ?? []));
-        }
-      }
-
-      this.store.putEmails(emails);
-      const st2 = this.store.getState();
-      const unique = [...new Set(ids)];
-      // MERGE IN THE ORDER THE VIEW ASKED FOR, because the next line WINDOWS the
-      // result. A plan with N filters is N server-side queries, each correctly
-      // ordered, and merging them by an unrelated key before slicing throws away
-      // the server's choice of which rows belong on the page — the one part of
-      // the ordering a client cannot reconstruct.
-      //
-      // It was harmless while every plan sorted by arrival, and the needs-a-
-      // category queue is the first that does not: merged by receivedAt and cut
-      // to `limit`, a two-account queue would keep the NEWEST N questions and
-      // drop the most confident ones the server had gone to the trouble of
-      // selecting.
-      const byConfidence = plan.sort?.[0]?.property === "suggestionConfidence";
-      // Best match (#724) is an order only the server can produce — it has no
-      // client-side key to re-sort by — so the server's order is kept as is.
-      const byRelevance = plan.sort?.[0]?.property === "relevance";
-      if (!byRelevance) unique.sort((a, b) => {
-        const ea = st2.emails[a];
-        const eb = st2.emails[b];
-        if (!ea || !eb) return 0;
-        if (byConfidence) {
-          // Mirrors store.topConfidence: -1 for "no open question", so mail the
-          // system has said nothing about sorts last, as `NULLS LAST` does
-          // server-side.
-          const ca = maxConfidence(ea);
-          const cb = maxConfidence(eb);
-          if (ca !== cb) return cb - ca;
-        }
-        return eb.receivedAt.localeCompare(ea.receivedAt);
-      });
-      const windowed = unique.slice(0, limit);
+      this.store.putEmails(answer.emails);
+      const windowed = orderView(plan, answer.ids, this.store.getState().emails).slice(0, limit);
 
       this.store.setList(
         {
@@ -1038,11 +1123,15 @@ export class SyncEngine {
           searchUnavailable,
           searchCapped,
           foundByMeaning,
+          fromDevice: false,
+          onlyServer: [],
           epoch,
         },
         queriedAt,
       );
       this.store.setSyncError(null);
+      if (answer.searchBehind) this.lookAgain(key);
+      else this.behind = null;
       await this.loadSnippets(plan, windowed, stale);
     } catch (err) {
       // Superseded: the newer load owns the list, and an abort is not an error.
@@ -1051,16 +1140,77 @@ export class SyncEngine {
         this.handleFatal(err);
         return;
       }
-      this.store.setList({
-        key,
-        loading: false,
-        error: err instanceof Error ? err.message : String(err),
-      });
+      const shown = saved && err instanceof JmapTransportError && (await this.showFromDevice(view, plan, stale, false));
+      if (stale()) return;
+      if (!shown) {
+        this.store.setList({
+          key,
+          loading: false,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
       this.store.setSyncError(
         err instanceof Error ? err.message : String(err),
         SyncEngine.errorKind(err),
       );
+      if (this.behind?.key === key) this.lookAgain(key);
     }
+  }
+
+  /**
+   * Fills a list or a search from the mail kept on this device, while (`waiting`) or because
+   * the server doesn't answer. False when that can't be done: this device keeps no mail, or
+   * only the server knows what is in the list.
+   */
+  private async showFromDevice(view: View, plan: QueryPlan, stale: () => boolean, waiting: boolean): Promise<boolean> {
+    const kept = await (this.offline as OfflineMirror).heldMail();
+    if (stale()) return false;
+    const st = this.store.getState();
+    const emails: MailState["emails"] = {};
+    // The store is newer, and the device may have more of the message.
+    for (const e of [...kept.emails, ...Object.values(st.emails)]) emails[e.id] = { ...emails[e.id], ...e };
+    if (Object.keys(emails).length === 0) return false;
+    // A message that was moved here and not yet on the server is where it was moved to.
+    const asShown = Object.keys(emails).map((id) => {
+      const e = effectiveEmail({ ...st, emails }, id) as EffectiveEmail;
+      if (e.localMove === null) return e;
+      const there = Object.values(st.mailboxes).filter((m) => m.role === e.localMove);
+      return { ...e, mailboxIds: Object.fromEntries(there.map((m) => [m.id, true as const])) };
+    });
+    const got = listLocally(plan.filters, asShown, { labels: st.labels, mailboxes: st.mailboxes, now: Date.now() });
+    if (got === null) return false;
+    const { ids, cannot } = got;
+    // The rows, and the conversations they open.
+    const opens = new Set((ids ?? []).map((id) => emails[id]?.threadId));
+    this.store.putEmails(kept.emails.filter((e) => opens.has(e.threadId) && !st.emails[e.id]));
+    this.store.putThreads(kept.threads.filter((t) => opens.has(t.id) && !st.threads[t.id]));
+    this.store.setList({
+      key: viewKey(view),
+      ids: ids ?? [],
+      total: ids?.length ?? 0,
+      loading: waiting,
+      error: null,
+      searchCapped: null,
+      foundByMeaning: [],
+      fromDevice: true,
+      onlyServer: cannot ?? [],
+      epoch: this.store.moveEpoch(),
+    });
+    return true;
+  }
+
+  /** The newest mail may be missing from the search on screen, and no change will
+   * announce it: ask again later, less and less often while that stays so. */
+  private lookAgain(key: string): void {
+    const times = (this.behind?.key === key ? this.behind.times : 0) + 1;
+    const timer = this.setTimer(() => {
+      if (this.desk === null && viewKey(this.view) === key) void this.refreshView();
+    }, behindWait(times));
+    this.behind = { key, times, timer };
+  }
+
+  private stopLookingAgain(): void {
+    if (this.behind) this.clearTimer(this.behind.timer);
   }
 
   /** Re-runs the current view's query, preserving the window the user has
@@ -1779,8 +1929,45 @@ export class SyncEngine {
     }
     const desk = this.desk;
     if (!desk) return;
+    this.blocks.mailChanged();
     await this.loadDesk(desk.tab, desk.scope);
     await this.refreshOpenDrawers();
+    // After the Inbox, never beside it (ADR-069 section 4).
+    this.blocks.next();
+  }
+
+  /** Which saved searches are on screen and open, in order. The Inbox says so
+   * whenever that changes, and says none when it is left. */
+  showSearchBlocks(blocks: readonly WantedBlock[]): void {
+    this.blocks.show(blocks);
+  }
+
+  /** Runs one saved search the way typing it runs it. When the server was not
+   * reached, what the block shows stays. */
+  private async runBlock({ id, query }: WantedBlock): Promise<BlockRun> {
+    const view: View = { kind: "search", query };
+    const st = this.store.getState();
+    const plan = planFor(view, Object.values(st.mailboxes), st.labels);
+    const epoch = this.store.moveEpoch();
+    let results: CallResult[];
+    try {
+      results = await this.client.request(viewCalls(st.accountId, plan, BLOCK_WINDOW));
+    } catch (err) {
+      if (err instanceof JmapAuthError) this.handleFatal(err);
+      return "unreached";
+    }
+    const answer = readView(view, results);
+    this.store.putEmails(answer.emails);
+    this.store.putSearchBlock(id, {
+      query,
+      ids: orderView(plan, answer.ids, this.store.getState().emails),
+      total: answer.total,
+      searchCapped: answer.searchCapped,
+      error: answer.error,
+      searchUnavailable: answer.searchUnavailable,
+      epoch,
+    });
+    return answer.searchBehind ? "behind" : "done";
   }
 
   /**
@@ -2206,6 +2393,9 @@ export class SyncEngine {
       // as well as polled — the poll is what keeps it arriving while the event
       // stream is down, exactly as for every type above it.
       "ClientPreferences",
+      // Which saved searches the Inbox shows, and how, is arranged on one device
+      // and drawn on all of them (ADR-069).
+      "SavedSearch",
     ];
     const calls: Call[] = [];
     for (const t of types) {
@@ -2261,6 +2451,7 @@ export class SyncEngine {
      * unlike `prefsMoved` it must NOT re-run the desk: it is re-read and the
      * shell applies it. */
     let clientPrefsMoved = false;
+    let savedSearchesMoved = false;
     const submissionIds = new Set<Id>();
     /** Destroyed Email ids, removed only AFTER the list has been re-run (#610). */
     const destroyedEmails: Id[] = [];
@@ -2279,6 +2470,7 @@ export class SyncEngine {
           if (type === "Area") areasMoved = true;
           if (type === "DeskPreferences") prefsMoved = true;
           if (type === "ClientPreferences") clientPrefsMoved = true;
+          if (type === "SavedSearch") savedSearchesMoved = true;
         }
         continue;
       }
@@ -2322,6 +2514,9 @@ export class SyncEngine {
           break;
         case "ClientPreferences":
           if (touched.length > 0 || ch.destroyed.length > 0) clientPrefsMoved = true;
+          break;
+        case "SavedSearch":
+          if (touched.length > 0 || ch.destroyed.length > 0) savedSearchesMoved = true;
           break;
         default:
           break;
@@ -2368,6 +2563,9 @@ export class SyncEngine {
     }
     if (clientPrefsMoved) {
       follow.push({ name: "ClientPreferences/get", args: { accountId, ids: null }, id: "cp" });
+    }
+    if (savedSearchesMoved) {
+      follow.push({ name: "SavedSearch/get", args: { accountId, ids: null }, id: "ss" });
     }
 
     if (follow.length > 0) {
@@ -2421,6 +2619,10 @@ export class SyncEngine {
               );
               cursor2.ClientPreferences = res.state;
               break;
+            case "ss":
+              this.store.putSavedSearches(res.list as SavedSearch[]);
+              cursor2.SavedSearch = res.state;
+              break;
           }
         }
         this.store.setCursor(cursor2);
@@ -2454,6 +2656,7 @@ export class SyncEngine {
     //
     // `finally`, because a re-run that fails must still let the destroyed go:
     // the alternative is a row naming a message that no longer exists.
+    if (emailsMoved) this.blocks.mailChanged();
     try {
       if (emailsMoved || areasMoved || prefsMoved) {
         if (this.desk) await this.refreshDesk();
