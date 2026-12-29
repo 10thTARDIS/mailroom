@@ -67,7 +67,10 @@ import { CHANGE_TYPES, hasDeskSnapshot, maxCallsInRequest, maxObjectsInGet, push
 import { BLOCK_WINDOW, SearchBlockRunner, behindWait } from "./searchBlocks";
 import type { BlockRun, WantedBlock } from "./searchBlocks";
 import type { OfflineMirror } from "./offlineMirror";
-import { aboutOf } from "./searchQuery";
+import { listLocally } from "./localSearch";
+import { effectiveEmail } from "./store";
+import type { EffectiveEmail } from "./store";
+import { isByMeaning } from "./searchQuery";
 import type { QueryPlan, View } from "./views";
 import { planFor, snippetFilter, viewKey } from "./views";
 import type { DeskSection, DeskTab } from "./desk";
@@ -168,7 +171,10 @@ interface ViewAnswer {
   searchCapped: number | null;
   searchBehind: boolean;
   foundByMeaning: Id[];
+  comparedByMeaning: number;
   searchUnavailable: boolean;
+  noGroup: string | null;
+  nothingToCompare: boolean;
   error: string | null;
   queryState: string | null;
 }
@@ -219,14 +225,19 @@ function readView(view: View, results: readonly CallResult[]): ViewAnswer {
     searchCapped: null,
     searchBehind: false,
     foundByMeaning: [],
+    comparedByMeaning: 0,
     searchUnavailable: false,
+    noGroup: null,
+    nothingToCompare: false,
     error: null,
     queryState: null,
   };
   for (const r of results) {
     if (r.error) {
+      out.noGroup ??= r.error.unknownGroup ?? null;
+      if (r.error.nothingToCompare) out.nothingToCompare = true;
       // Search by meaning can be off on a server that has a search index.
-      const byMeaning = view.kind === "search" && aboutOf(view.query) !== null;
+      const byMeaning = view.kind === "search" && isByMeaning(view.query);
       if (r.error.type === "unsupportedFilter" && !byMeaning) out.searchUnavailable = true;
       else if (r.error.type !== "invalidResultReference") out.error = r.error.message;
       continue;
@@ -242,6 +253,7 @@ function readView(view: View, results: readonly CallResult[]): ViewAnswer {
       if (typeof q.searchCapped === "number") out.searchCapped = Math.max(out.searchCapped ?? 0, q.searchCapped);
       if (q.searchBehind) out.searchBehind = true;
       out.foundByMeaning.push(...(q.foundByMeaning ?? []));
+      out.comparedByMeaning = Math.max(out.comparedByMeaning, q.comparedByMeaning ?? 0);
       out.queryState ??= q.queryState;
     } else if (r.name === "Email/get") {
       out.emails.push(...((r.value as unknown as GetResult<Email>).list ?? []));
@@ -441,6 +453,9 @@ export interface SyncOptions {
    * engine works exactly as before without it. */
   offline?: OfflineMirror | null;
 }
+
+/** How long a list waits for the server before it shows what this device has. */
+export const DEVICE_AFTER_MS = 1500;
 
 /** The `searchLimit` Email/query is given when enumerating every match for a bulk
  * action (#769): the server's search.MaxLimit. Without it a text or `from:`
@@ -773,6 +788,11 @@ export class SyncEngine {
         this.pollAgain = false;
         await this.doPoll();
       } while (this.pollAgain);
+      // A list that was filled from this device gets the server's answer when it is back.
+      const { conn, list } = this.store.getState();
+      if (conn === "online" && list.fromDevice && !list.loading && !this.desk && viewKey(this.view) === list.key) {
+        await this.refreshView();
+      }
     })().finally(() => {
       this.inFlight = null;
     });
@@ -1029,6 +1049,8 @@ export class SyncEngine {
         loading: false,
         error: null,
         searchUnavailable: false,
+        noGroup: null,
+        nothingToCompare: false,
         epoch: this.store.moveEpoch(),
       });
       return;
@@ -1047,7 +1069,16 @@ export class SyncEngine {
     const prev = st.list;
     const carry =
       !sameView && view.kind === "search" && prev.key.startsWith("search:")
-        ? { ids: prev.ids, total: prev.total, searchCapped: prev.searchCapped, foundByMeaning: prev.foundByMeaning, epoch: prev.epoch }
+        ? {
+            ids: prev.ids,
+            total: prev.total,
+            searchCapped: prev.searchCapped,
+            foundByMeaning: prev.foundByMeaning,
+            comparedByMeaning: prev.comparedByMeaning,
+            fromDevice: prev.fromDevice,
+            onlyServer: prev.onlyServer,
+            epoch: prev.epoch,
+          }
         : {};
     this.store.setList({ key, error: null, limit, ...carry, ...(quiet ? {} : { loading: true }) });
     const gen = ++this.listGen;
@@ -1067,11 +1098,24 @@ export class SyncEngine {
 
     const calls = viewCalls(st.accountId, plan, limit);
 
+    // A slow connection shouldn't keep somebody from the mail that is right here. An answer
+    // of the server that is on screen already is better, also when it can't be renewed.
+    const has = sameView && !prev.fromDevice && !prev.loading && prev.ids.length > 0;
+    const saved = this.offline !== null && !has;
+    let answered = false;
+    const device =
+      saved && !sameView
+        ? this.setTimer(() => void this.showFromDevice(view, plan, () => answered || stale(), true), DEVICE_AFTER_MS)
+        : null;
+
     try {
-      const results = await this.client.request(calls, undefined, abort.signal);
+      const results = await this.client
+        .request(calls, undefined, abort.signal)
+        .finally(() => device !== null && this.clearTimer(device));
       if (stale()) return;
+      answered = true;
       const answer = readView(view, results);
-      const { total, searchCapped, foundByMeaning, searchUnavailable, error } = answer;
+      const { total, searchCapped, foundByMeaning, comparedByMeaning, searchUnavailable, noGroup, nothingToCompare, error } = answer;
       // The Email cursor rides the query state: both are the Email change
       // sequence (internal/api/email.go), so the first list establishes it.
       const cursor = this.store.getState().cursor;
@@ -1089,8 +1133,13 @@ export class SyncEngine {
           loading: false,
           error,
           searchUnavailable,
+          noGroup,
+          nothingToCompare,
           searchCapped,
           foundByMeaning,
+          comparedByMeaning,
+          fromDevice: false,
+          onlyServer: [],
           epoch,
         },
         queriedAt,
@@ -1106,17 +1155,64 @@ export class SyncEngine {
         this.handleFatal(err);
         return;
       }
-      this.store.setList({
-        key,
-        loading: false,
-        error: err instanceof Error ? err.message : String(err),
-      });
+      const shown = saved && err instanceof JmapTransportError && (await this.showFromDevice(view, plan, stale, false));
+      if (stale()) return;
+      if (!shown) {
+        this.store.setList({
+          key,
+          loading: false,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
       this.store.setSyncError(
         err instanceof Error ? err.message : String(err),
         SyncEngine.errorKind(err),
       );
       if (this.behind?.key === key) this.lookAgain(key);
     }
+  }
+
+  /**
+   * Fills a list or a search from the mail kept on this device, while (`waiting`) or because
+   * the server doesn't answer. False when that can't be done: this device keeps no mail, or
+   * only the server knows what is in the list.
+   */
+  private async showFromDevice(view: View, plan: QueryPlan, stale: () => boolean, waiting: boolean): Promise<boolean> {
+    const kept = await (this.offline as OfflineMirror).heldMail();
+    if (stale()) return false;
+    const st = this.store.getState();
+    const emails: MailState["emails"] = {};
+    // The store is newer, and the device may have more of the message.
+    for (const e of [...kept.emails, ...Object.values(st.emails)]) emails[e.id] = { ...emails[e.id], ...e };
+    if (Object.keys(emails).length === 0) return false;
+    // A message that was moved here and not yet on the server is where it was moved to.
+    const asShown = Object.keys(emails).map((id) => {
+      const e = effectiveEmail({ ...st, emails }, id) as EffectiveEmail;
+      if (e.localMove === null) return e;
+      const there = Object.values(st.mailboxes).filter((m) => m.role === e.localMove);
+      return { ...e, mailboxIds: Object.fromEntries(there.map((m) => [m.id, true as const])) };
+    });
+    const got = listLocally(plan.filters, asShown, { labels: st.labels, mailboxes: st.mailboxes, now: Date.now() });
+    if (got === null) return false;
+    const { ids, cannot } = got;
+    // The rows, and the conversations they open.
+    const opens = new Set((ids ?? []).map((id) => emails[id]?.threadId));
+    this.store.putEmails(kept.emails.filter((e) => opens.has(e.threadId) && !st.emails[e.id]));
+    this.store.putThreads(kept.threads.filter((t) => opens.has(t.id) && !st.threads[t.id]));
+    this.store.setList({
+      key: viewKey(view),
+      ids: ids ?? [],
+      total: ids?.length ?? 0,
+      loading: waiting,
+      error: null,
+      searchCapped: null,
+      foundByMeaning: [],
+      comparedByMeaning: 0,
+      fromDevice: true,
+      onlyServer: cannot ?? [],
+      epoch: this.store.moveEpoch(),
+    });
+    return true;
   }
 
   /** The newest mail may be missing from the search on screen, and no change will
@@ -1885,6 +1981,7 @@ export class SyncEngine {
       searchCapped: answer.searchCapped,
       error: answer.error,
       searchUnavailable: answer.searchUnavailable,
+      noGroup: answer.noGroup,
       epoch,
     });
     return answer.searchBehind ? "behind" : "done";

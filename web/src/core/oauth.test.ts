@@ -38,8 +38,8 @@ function acct(id: string, authState: Account["authState"], authKind: Account["au
 }
 
 describe("parseOAuthReturn", () => {
-  it("reads every one of the eighteen codes, with the provider and account", () => {
-    expect(OAUTH_RESULT_CODES).toHaveLength(18);
+  it("reads every one of the twenty codes, with the provider and account", () => {
+    expect(OAUTH_RESULT_CODES).toHaveLength(20);
     for (const code of OAUTH_RESULT_CODES) {
       expect(parseOAuthReturn(`?oauth=${code}&provider=google&account=${ACCT}`)).toEqual({
         code,
@@ -78,7 +78,7 @@ describe("oauthResultTone", () => {
     expect(oauthResultTone("reconnected")).toBe("ok");
     expect(oauthResultTone("already_connected")).toBe("info");
     const errors = OAUTH_RESULT_CODES.filter((c) => oauthResultTone(c) === "error");
-    expect(errors).toHaveLength(15);
+    expect(errors).toHaveLength(16);
   });
 });
 

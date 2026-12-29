@@ -37,19 +37,32 @@ An answer is graded 2 if it is about the subject and 1 if it only mentions it.
 
 ## The baseline
 
-Full-text search on the shipped engine, 24 December 2026, corpus `562a4d9f2798`:
+Full-text search on the shipped engine, 29 December 2026, corpus `562a4d9f2798`:
 
 | Class | Recall@10 | nDCG@10 | Queries with no result |
 |---|---|---|---|
-| about | 0.004 [0.000, 0.013] | 0.005 [0.000, 0.016] | 37 of 48 |
-| exact | 1.000 [1.000, 1.000] | 0.989 [0.966, 1.000] | 0 of 58 |
-| mixed | 0.008 [0.000, 0.025] | 0.010 [0.000, 0.031] | 39 of 48 |
+| about | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 48 of 48 |
+| exact | 1.000 [1.000, 1.000] | 1.000 [1.000, 1.000] | 0 of 58 |
+| mixed | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 48 of 48 |
 
-- **About is near zero**, as it must be. If it were not, the queries would be leaking keywords.
-- **Mixed is near zero too.** Every word of a query has to match, so one wrong word empties the result.
-- **Typo tolerance costs a little order.** Without it, exact nDCG is 1.000: a weak match on part of a word can rank above a real one.
+- **About is zero**, as it must be. If it were not, the queries would be leaking keywords.
+- **Mixed is zero too.** Every word of a query has to match, so one wrong word empties the result.
+- **Typo tolerance costs nothing here.** Before #626 exact nDCG was 0.989, because a match on part of a word could rank above a real one. A word is now taken for a typo only when no message has it.
 
 `TestFullTextOnTantivy` fails when these numbers move.
+
+## Everyday mail
+
+The messages above are short and to the point, and most real ones are not. `Everyday` puts around each message what real mail has: earlier messages quoted below, other business before the point, notices, long link addresses, and the text a second time as HTML. The questions and answers stay the same. What is added comes only from messages that answer no question.
+
+Search by meaning alone, two such mailboxes:
+
+| Recall@10 | about | mixed |
+|---|---|---|
+| Mailroom 2.4 | 0.221 [0.146, 0.304] and 0.175 [0.113, 0.246] | 0.279 [0.212, 0.350] and 0.179 [0.113, 0.250] |
+| Now | 0.404 [0.317, 0.500] and 0.392 [0.296, 0.488] | 0.646 [0.554, 0.738] and 0.663 [0.583, 0.742] |
+
+`TestMeaningInEverydayMail` fails when the low end falls below 0.25 (about) or 0.45 (mixed). What is around the messages is invented too, and how much of it real mail has differs from one mailbox to the next. The numbers compare two versions of Mailroom. They don't predict what a person will see.
 
 ## The gates
 
@@ -62,7 +75,7 @@ Both read the low end of the interval, not the mean.
 
 ## Joining word matches and meaning
 
-Two ways of joining the lists were measured with a semantic ranker that returns random messages, the worst a model could do:
+Two ways of joining the lists were measured, on 24 December and so before #626, with a semantic ranker that returns random messages, the worst a model could do:
 
 | Fusion | Change in exact nDCG@10 | No regression |
 |---|---|---|

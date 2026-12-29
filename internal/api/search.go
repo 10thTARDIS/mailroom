@@ -5,6 +5,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -83,12 +84,12 @@ func (a *API) SetSearch(svc *search.Service) {
 	}
 }
 
-// liveSearchCapability is searchCapability for this server: `about` is one of the
-// operators when search by meaning is on (ADR-067 §6), which is how a client knows.
+// liveSearchCapability is searchCapability for this server: `about` and `like` are among
+// the operators when search by meaning is on (ADR-067 §6), which is how a client knows.
 func (a *API) liveSearchCapability() map[string]any {
 	c := searchCapability()
 	if a.search.FindsByMeaning() {
-		c["operators"] = append(search.Operators(), search.AboutOperator)
+		c["operators"] = append(search.Operators(), search.AboutOperator, search.LikeOperator)
 	}
 	return c
 }
@@ -106,6 +107,8 @@ func searchCapability() map[string]any {
 		"typoTolerance":      true,
 		"prefixSearch":       true,
 		"phraseSearch":       true,
+		// from:, to:, cc: and recipient: take group:NAME (#523).
+		"groupSearch": true,
 		// Email/query accepts {"property": "relevance"} (#724): the index's own
 		// ranking, best match first, paged by position like any other sort.
 		"relevanceSort": true,
@@ -150,11 +153,11 @@ func (f searchFilter) empty() bool {
 // (search.SyntaxError) as invalidArguments, so the client can show the reason
 // instead of an empty result list (#712).
 func (f searchFilter) validate() *MethodError {
-	if f.Query == "" {
-		return nil
-	}
 	if mErr := f.checkLength(); mErr != nil {
 		return mErr
+	}
+	if f.Query == "" {
+		return nil
 	}
 	if _, err := search.ParseChecked(f.Query, search.ParseOptions{}); err != nil {
 		return &MethodError{Type: errInvalidArguments, Description: err.Error()}
@@ -162,13 +165,23 @@ func (f searchFilter) validate() *MethodError {
 	return nil
 }
 
-// checkLength refuses a `query` longer than search.MaxQueryBytes before anything
+// checkLength refuses text conditions longer than search.MaxQueryBytes before anything
 // parses it: a query is a search box's worth of text, and the parser's work
 // grows with it. (Saved searches are capped lower still, by the store.)
 func (f searchFilter) checkLength() *MethodError {
-	if len(f.Query) > search.MaxQueryBytes {
+	n := len(f.Query) + len(f.Text) + len(f.Subject) + len(f.Body) + len(f.From) + len(f.To) + len(f.Cc)
+	if n > search.MaxQueryBytes {
 		return &MethodError{Type: errInvalidArguments, Description: fmt.Sprintf(
-			"the search query is %d bytes; the limit is %d", len(f.Query), search.MaxQueryBytes)}
+			"the search query is %d bytes; the limit is %d", n, search.MaxQueryBytes)}
+	}
+	return nil
+}
+
+// refuseGroups keeps an API key from searching by contact group. Groups are not for
+// keys (ContactGroup/get), and whose mail a search finds says who is in one.
+func (f searchFilter) refuseGroups(ctx context.Context) *MethodError {
+	if principalFrom(ctx) != nil && f.Query != "" && search.NamesGroup(search.Parse(f.Query, search.ParseOptions{}).Root) {
+		return &MethodError{Type: errForbidden, Description: "an API key can't search by contact group"}
 	}
 	return nil
 }
@@ -246,9 +259,8 @@ type searchPlan struct {
 	// excludeJunk: the search box's default — junk is excluded unless the
 	// query names it or says in:anywhere.
 	excludeJunk bool
-	// about is the text of an `about:` (ADR-067), taken out of index and store;
-	// "" when there is none.
-	about string
+	// about is the `about:` or `like:` (ADR-067), taken out of index and store.
+	about search.About
 }
 
 // plan splits the filter for Email/query.
@@ -292,9 +304,9 @@ func (f searchFilter) plan(fuzzy bool) searchPlan {
 // them would find no text in mail another client trashed or filed as junk.
 func (f searchFilter) snippetQuery(fuzzy bool) search.Query {
 	q := f.ast(fuzzy)
-	if about, rest := search.SplitAbout(q.Root); about != "" {
+	if about, rest := search.SplitAbout(q.Root); about.Asked() {
 		// A message found by its words shows them. One found by meaning has none.
-		q.Root = search.And{Nodes: []search.Node{rest, search.AboutWords(about)}}
+		q.Root = search.And{Nodes: []search.Node{rest, search.AboutWords(about.Text)}}
 	}
 	q.Root = search.WithoutStore(q.Root)
 	q.Root = search.WithoutRequiredFlag(q.Root, search.FlagTrashed)
@@ -338,7 +350,7 @@ type searchResult struct {
 	// change state it had taken in before the first question.
 	asked     bool
 	indexedTo int64
-	// about is set for a search with `about:`; the candidates are then settled in the
+	// about is set for a search with `about:` or `like:`; the candidates are then settled in the
 	// query's transaction (aboutSearch.candidates).
 	about *aboutSearch
 }
@@ -349,6 +361,9 @@ func searchCandidates(ctx context.Context, svc *search.Service, userID ulid.ULID
 	var out searchResult
 	if f.empty() {
 		return out, nil
+	}
+	if mErr := f.refuseGroups(ctx); mErr != nil {
+		return out, mErr
 	}
 	p := f.plan(true)
 	if svc != nil {
@@ -366,7 +381,7 @@ func searchCandidates(ctx context.Context, svc *search.Service, userID ulid.ULID
 		}
 		out.store, out.asked, out.capped = resolved, asked, capped
 	}
-	if p.about != "" {
+	if p.about.Asked() {
 		var mErr *MethodError
 		out.asked = true
 		out.about, mErr = findAbout(ctx, svc, userID, p, limit)
@@ -388,12 +403,27 @@ func searchCandidates(ctx context.Context, svc *search.Service, userID ulid.ULID
 	return out, mErr
 }
 
+// searchError is why a search failed. What only looking things up shows to be wrong with
+// the query (a contact group there is none of, #523) is the query's fault, as what the
+// parser refuses is.
+func searchError(err error) *MethodError {
+	var gone *search.NoGroupError
+	if errors.As(err, &gone) {
+		return &MethodError{Type: errInvalidArguments, Description: gone.Error(), UnknownGroup: gone.Name}
+	}
+	var wrong *search.SyntaxError
+	if errors.As(err, &wrong) {
+		return &MethodError{Type: errInvalidArguments, Description: wrong.Error()}
+	}
+	return &MethodError{Type: errServerFail, Description: err.Error()}
+}
+
 // runIndex returns the ids a query finds, best first, and whether it filled its limit.
 func runIndex(ctx context.Context, svc *search.Service, userID ulid.ULID, q search.Query, limit int) (ids []ulid.ULID, capped bool, _ *MethodError) {
 	q.Limit = limit
 	res, err := svc.Run(ctx, userID, q)
 	if err != nil {
-		return nil, false, &MethodError{Type: errServerFail, Description: err.Error()}
+		return nil, false, searchError(err)
 	}
 	ids = make([]ulid.ULID, 0, len(res.Hits))
 	for _, h := range res.Hits {
@@ -417,7 +447,7 @@ func resolveIndexSets(ctx context.Context, svc *search.Service, userID ulid.ULID
 			q := search.Query{Root: v.Node, Fuzzy: fuzzy, Limit: limit}
 			res, err := svc.Run(ctx, userID, q)
 			if err != nil {
-				return nil, &MethodError{Type: errServerFail, Description: err.Error()}
+				return nil, searchError(err)
 			}
 			set := search.IDSet{IDs: make([]ulid.ULID, 0, len(res.Hits))}
 			for _, h := range res.Hits {
@@ -584,6 +614,9 @@ func (a *API) searchSnippetGet(ctx context.Context, svc *search.Service, userID 
 	if mErr := f.checkLength(); mErr != nil {
 		return nil, mErr
 	}
+	if mErr := f.refuseGroups(ctx); mErr != nil {
+		return nil, mErr
+	}
 	valid, notFound, requested := parseIDs(args.EmailIDs)
 
 	byID := map[ulid.ULID][]search.Snippet{}
@@ -591,7 +624,7 @@ func (a *API) searchSnippetGet(ctx context.Context, svc *search.Service, userID 
 		// snippetQuery, not ast: see its comment.
 		snips, err := svc.SnippetsFor(ctx, userID, f.snippetQuery(true), valid)
 		if err != nil {
-			return nil, &MethodError{Type: errServerFail, Description: err.Error()}
+			return nil, searchError(err)
 		}
 		byID = snips
 	}

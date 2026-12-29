@@ -41,7 +41,8 @@ import type { JSX } from "react";
 
 import { areasInDeskOrder } from "@mailroom/client-core/mail";
 import { liveQueryOf, tokenAtCaret } from "@mailroom/client-core/mail";
-import { ADDRESS_OPERATORS, sendersOf, suggestSearch } from "@mailroom/client-core/mail";
+import { ADDRESS_OPERATORS, groupValue, sendersOf, suggestSearch } from "@mailroom/client-core/mail";
+import type { ContactGroup } from "@mailroom/client-core/jmap";
 import type { Suggestion } from "@mailroom/client-core/mail";
 import { clearSearchHistory, loadSearchHistory } from "../searchHistory";
 import { useApp, useMailState } from "../state";
@@ -82,6 +83,9 @@ function addressPartial(value: string, caret: number): string | null {
   return text.slice(colon + 1).replace(/"/g, "");
 }
 
+/** Operators whose value can be a contact group. */
+const isGroupOperator = (value: string, caret: number): boolean => /^(from|to|cc):/i.test(tokenAtCaret(value, caret).text);
+
 interface Props {
   value: string;
   onChange: (v: string) => void;
@@ -106,6 +110,7 @@ export function SearchBox({ value, onChange, onSubmit, onLive, onClear, inputRef
   const [caret, setCaret] = useState(value.length);
   const [history, setHistory] = useState<string[]>(() => loadSearchHistory());
   const [directory, setDirectory] = useState<Array<{ email: string; name?: string | null }>>([]);
+  const [groups, setGroups] = useState<ContactGroup[]>([]);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [optionsStyle, setOptionsStyle] = useState<React.CSSProperties | undefined>(undefined);
   const listId = "search-suggestions";
@@ -152,8 +157,21 @@ export function SearchBox({ value, onChange, onSubmit, onLive, onClear, inputRef
   // Contact/query per pause, latest answer wins, any failure is "no extra rows" —
   // a suggestion list is a convenience and must never block typing.
   const partial = addressPartial(value, caret);
+  // The groups are read each time somebody starts such an operator, so that they are
+  // those of now.
+  const wantsGroups = isGroupOperator(value, caret) && client.searchesGroups();
   useEffect(() => {
-    if (partial === null || partial === "") {
+    if (!wantsGroups) return;
+    let current = true;
+    void client.contactGroups().then((g) => {
+      if (current) setGroups(g ?? []);
+    });
+    return () => {
+      current = false;
+    };
+  }, [wantsGroups, client]);
+  useEffect(() => {
+    if (partial === null || partial === "" || groupValue(partial) !== null) {
       setDirectory([]);
       return;
     }
@@ -185,6 +203,7 @@ export function SearchBox({ value, onChange, onSubmit, onLive, onClear, inputRef
           labels: Object.values(state.labels),
           contacts,
           directory,
+          groups,
           areas: areaNames.map((name) => ({ name })),
           accounts: [],
           history,
@@ -192,7 +211,7 @@ export function SearchBox({ value, onChange, onSubmit, onLive, onClear, inputRef
         },
         caret,
       ),
-    [value, caret, state.labels, contacts, directory, areaNames, history, client],
+    [value, caret, state.labels, contacts, directory, groups, areaNames, history, client],
   );
 
   // The highlight is reset whenever the list changes underneath it. Without this, typing

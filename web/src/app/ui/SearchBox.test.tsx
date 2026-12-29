@@ -16,12 +16,16 @@ import type { Area, Contact, Email } from "@mailroom/client-core/jmap";
 import { MailStore } from "@mailroom/client-core/sync";
 
 const store = new MailStore(null);
+let searchesGroups = true;
+const contactGroups = vi.fn(async () => [{ id: "G", name: "Book club", memberIds: { a: true }, onlyInMailroom: [], addressBooks: [] }]);
 const contactAutocomplete = vi.fn(async (_text: string): Promise<Contact[]> => []);
+
+const client = { contactAutocomplete, contactGroups, searchesGroups: () => searchesGroups, findsByMeaning: () => false };
 
 vi.mock("../state", () => ({
   useApp: () => ({
     actions: { saveSavedSearch: async () => true },
-    client: { contactAutocomplete, findsByMeaning: () => false },
+    client,
     pushToast: () => 1,
   }),
   useMailState: () => useSyncExternalStore(store.subscribe, store.getState),
@@ -119,6 +123,30 @@ afterEach(() => {
 });
 
 describe("contact suggestions (combobox)", () => {
+  it("offers a contact group, read once per operator, and asks for no contact by its name", async () => {
+    searchesGroups = true;
+    contactGroups.mockClear();
+    contactAutocomplete.mockClear();
+    contactAutocomplete.mockResolvedValue([]);
+    const input = mount();
+    type(input, "book");
+    expect(contactGroups).not.toHaveBeenCalled();
+    for (const text of ["from:", "from:group:b", "from:group:bo"]) type(input, text);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(contactGroups).toHaveBeenCalledTimes(1);
+    expect(contactAutocomplete).not.toHaveBeenCalled();
+    expect(options().map((o) => o.textContent)).toEqual(["Book clubcontact group"]);
+    key(input, "ArrowDown");
+    key(input, "Enter");
+    expect(current).toBe('from:"group:Book club"');
+
+    searchesGroups = false;
+    contactGroups.mockClear();
+    type(input, "to:");
+    await vi.advanceTimersByTimeAsync(300);
+    expect(contactGroups).not.toHaveBeenCalled();
+  });
+
   it("offers directory contacts for from:, keyboard-navigable, inserting the exact address", async () => {
     contactAutocomplete.mockResolvedValue([
       { id: "c1", displayName: "Dora Explorer", addresses: [{ address: "dora@example.org", reachedMeAt: null }] },

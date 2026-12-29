@@ -15,7 +15,7 @@
 import { describe, expect, it } from "vitest";
 
 import { addChips, chipKeyFact, chipLabel, looksLikeAddress, parseChip, parseChips } from "./chips";
-import type { Contact } from "@mailroom/client-core/jmap";
+import type { Contact } from "./jmap/types";
 
 function contact(over: Partial<Contact> = {}): Contact {
   return {

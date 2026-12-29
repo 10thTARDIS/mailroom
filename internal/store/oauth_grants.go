@@ -351,6 +351,8 @@ type OAuthFlowRow struct {
 	VerifierCT []byte
 	Nonce      string
 	ExpiresAt  time.Time
+	// Contacts: the person was asked for their contacts too (ADR-081).
+	Contacts bool
 }
 
 // OAuthFlow is a consumed pending flow.
@@ -362,6 +364,7 @@ type OAuthFlow struct {
 	Nonce      string
 	CreatedAt  time.Time
 	ExpiresAt  time.Time
+	Contacts   bool
 }
 
 // CreateOAuthFlow records a pending connect for the caller. A re-auth target
@@ -384,12 +387,12 @@ func (tx *UserTx) CreateOAuthFlow(ctx context.Context, f OAuthFlowRow) error {
 		target = &s
 	}
 	tag, err := tx.tx.Exec(ctx, `
-		INSERT INTO app.oauth_flows (id, user_id, state_hash, provider, account_id, verifier_ct, nonce, expires_at)
-		SELECT $2::text, $1::text, $3::bytea, $4::text, $5::text, $6::bytea, $7::text, $8::timestamptz
+		INSERT INTO app.oauth_flows (id, user_id, state_hash, provider, account_id, verifier_ct, nonce, expires_at, contacts)
+		SELECT $2::text, $1::text, $3::bytea, $4::text, $5::text, $6::bytea, $7::text, $8::timestamptz, $9::boolean
 		 WHERE $5::text IS NULL
 		    OR EXISTS (SELECT 1 FROM app.accounts WHERE user_id = $1::text AND id = $5::text)`,
 		tx.userID.String(), f.ID.String(), f.StateHash[:], f.Provider, target,
-		f.VerifierCT, f.Nonce, f.ExpiresAt.UTC())
+		f.VerifierCT, f.Nonce, f.ExpiresAt.UTC(), f.Contacts)
 	if err != nil {
 		return fmt.Errorf("store: create oauth flow: %w", err)
 	}
@@ -415,9 +418,9 @@ func (tx *UserTx) ConsumeOAuthFlow(ctx context.Context, stateHash [32]byte, now 
 	err := tx.tx.QueryRow(ctx, `
 		DELETE FROM app.oauth_flows
 		 WHERE user_id = $1 AND state_hash = $2
-		RETURNING id, provider, account_id, verifier_ct, nonce, created_at, expires_at`,
+		RETURNING id, provider, account_id, verifier_ct, nonce, created_at, expires_at, contacts`,
 		tx.userID.String(), stateHash[:]).Scan(&id, &f.Provider, &target, &f.VerifierCT,
-		&f.Nonce, &f.CreatedAt, &f.ExpiresAt)
+		&f.Nonce, &f.CreatedAt, &f.ExpiresAt, &f.Contacts)
 	if err != nil {
 		if isNoRows(err) {
 			return OAuthFlow{}, ErrOAuthFlowNotFound

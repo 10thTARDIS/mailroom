@@ -15,6 +15,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -72,13 +73,19 @@ var (
 	// ErrWrongProvider: a re-authentication named a provider other than the
 	// account's.
 	ErrWrongProvider = errors.New("oauthmail: that account belongs to another provider")
+	// ErrContactsOff: this server does not read contacts from that provider, or no
+	// connected account was named to add them to.
+	ErrContactsOff = errors.New("oauthmail: contacts cannot be connected that way on this server")
 )
 
 // Result codes the callback redirects with. They are the whole vocabulary a
 // client sees; each says what happened without carrying anything secret.
 const (
-	ResultConnected          = "connected"
-	ResultReconnected        = "reconnected"
+	ResultConnected   = "connected"
+	ResultReconnected = "reconnected"
+	// ResultContactsAllowed is reconnected, for a sign-in that was started to add the
+	// contacts: the client goes on and adds them.
+	ResultContactsAllowed    = "contacts_allowed"
 	ResultAlreadyConnected   = "already_connected"
 	ResultDenied             = "denied"
 	ResultProviderError      = "provider_error"
@@ -89,6 +96,7 @@ const (
 	ResultExchangeFailed     = "exchange_failed"
 	ResultIdentityInvalid    = "identity_invalid"
 	ResultMissingScope       = "missing_scope"
+	ResultMissingContacts    = "missing_contacts_scope"
 	ResultNoRefreshToken     = "no_refresh_token"
 	ResultMailboxRefused     = "mailbox_refused"
 	ResultMailboxUnreachable = "mailbox_unreachable"
@@ -238,11 +246,18 @@ type StartResult struct {
 // re-authentication of reauth (one of the user's OAuth accounts of the same
 // provider). It records the pending flow and returns where to send the
 // browser. Errors: ErrProviderNotEnabled, store.ErrAccountNotFound,
-// ErrNotOAuthAccount, ErrWrongProvider.
-func (c *Connector) Start(ctx context.Context, userID ulid.ULID, provider string, reauth *ulid.ULID) (StartResult, error) {
+// ErrNotOAuthAccount, ErrWrongProvider, ErrContactsOff.
+//
+// contacts adds the person's contacts to the sign-in of reauth (ADR-081). A new sign-in
+// replaces the whole grant, so one that has them, or that an address book uses, asks for
+// them again without being told to: reconnecting the mail must not end the contacts.
+func (c *Connector) Start(ctx context.Context, userID ulid.ULID, provider string, reauth *ulid.ULID, contacts bool) (StartResult, error) {
 	p, ok := c.providers.Lookup(provider)
 	if !ok {
 		return StartResult{}, ErrProviderNotEnabled
+	}
+	if contacts && (reauth == nil || p.ContactsScope == "") {
+		return StartResult{}, ErrContactsOff
 	}
 	state, err := randomToken(32)
 	if err != nil {
@@ -270,6 +285,7 @@ func (c *Connector) Start(ctx context.Context, userID ulid.ULID, provider string
 	now := c.now()
 	expires := now.Add(flowTTL)
 	hint := ""
+	scopes := slices.Clone(p.Scopes)
 	err = c.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
 		// Opportunistic cleanup: whoever starts a flow clears their own stale
 		// ones (the periodic sweep covers users who never come back).
@@ -282,10 +298,20 @@ func (c *Connector) Start(ctx context.Context, userID ulid.ULID, provider string
 				return err
 			}
 			hint = addr
+			ask := contacts
+			if !ask && p.ContactsScope != "" {
+				if ask, err = hadContacts(ctx, tx, p, *reauth); err != nil {
+					return err
+				}
+			}
+			if ask {
+				scopes = append(scopes, p.ContactsScope)
+			}
 		}
 		return tx.CreateOAuthFlow(ctx, store.OAuthFlowRow{
 			ID: flowID, StateHash: sha256.Sum256([]byte(state)), Provider: p.Name,
 			AccountID: reauth, VerifierCT: sealed, Nonce: nonce, ExpiresAt: expires,
+			Contacts: contacts,
 		})
 	})
 	if err != nil {
@@ -297,7 +323,7 @@ func (c *Connector) Start(ctx context.Context, userID ulid.ULID, provider string
 		"response_type":         {"code"},
 		"client_id":             {p.Client.ID},
 		"redirect_uri":          {c.RedirectURI(p.Name)},
-		"scope":                 {strings.Join(p.Scopes, " ")},
+		"scope":                 {strings.Join(scopes, " ")},
 		"state":                 {state},
 		"nonce":                 {nonce},
 		"code_challenge":        {base64.RawURLEncoding.EncodeToString(challenge[:])},
@@ -318,6 +344,22 @@ func (c *Connector) Start(ctx context.Context, userID ulid.ULID, provider string
 		q.Set("login_hint", hint)
 	}
 	return StartResult{AuthorizeURL: p.AuthURL + "?" + q.Encode(), ExpiresAt: expires}, nil
+}
+
+// hadContacts reports whether the account's sign-in covers the contacts, or did for an
+// address book that is still there.
+func hadContacts(ctx context.Context, tx *store.UserTx, p Provider, account ulid.ULID) (bool, error) {
+	g, err := tx.OAuthGrant(ctx, account)
+	if err == nil && hasScope(g.Scopes, p.ContactsScope) {
+		return true, nil
+	}
+	if err != nil && !errors.Is(err, store.ErrOAuthGrantNotFound) {
+		return false, err
+	}
+	books, err := tx.ListAddressBookAccounts(ctx)
+	return slices.ContainsFunc(books, func(a store.AddressBookAccount) bool {
+		return a.MailAccountID != nil && *a.MailAccountID == account
+	}), err
 }
 
 // reauthTarget checks that accountID is one of the user's OAuth accounts of
@@ -480,6 +522,10 @@ func (c *Connector) complete(ctx context.Context, userID ulid.ULID, name string,
 	if missing := p.missingScopes(tok.Scopes); len(missing) > 0 {
 		return res(ResultMissingScope, "not granted: "+strings.Join(missing, " "))
 	}
+	if flow.Contacts && len(tok.Scopes) > 0 && !hasScope(tok.Scopes, p.ContactsScope) {
+		// The mail account keeps the sign-in it has.
+		return res(ResultMissingContacts, "not granted: contacts")
+	}
 	if tok.RefreshToken.Empty() {
 		return res(ResultNoRefreshToken, "token response carried no refresh token")
 	}
@@ -493,7 +539,10 @@ func (c *Connector) complete(ctx context.Context, userID ulid.ULID, name string,
 
 	granted := tok.Scopes
 	if len(granted) == 0 {
-		granted = p.Scopes // RFC 6749 §5.1: omitted means as requested
+		granted = slices.Clone(p.Scopes) // RFC 6749 §5.1: omitted means as requested
+		if flow.Contacts {
+			granted = append(granted, p.ContactsScope)
+		}
 	}
 	var out callbackResult
 	if flow.AccountID != nil {
@@ -505,6 +554,9 @@ func (c *Connector) complete(ctx context.Context, userID ulid.ULID, name string,
 		// Receive-only or not (ADR-046 §12): after the account exists, so a
 		// 5.7.139 tenant still connects — it just cannot send.
 		c.checkSending(ctx, userID, p, out.account, id.Address, tok.AccessToken)
+	}
+	if flow.Contacts && out.code == ResultReconnected {
+		out.code = ResultContactsAllowed
 	}
 	return out
 }
@@ -620,8 +672,11 @@ func (c *Connector) reauthenticate(ctx context.Context, master []byte, userID ul
 			AccountID: accountID, Provider: p.Name, Subject: id.Subject, Address: id.Address,
 			Scopes: scopes, CredentialsCT: ct,
 		}, c.now())
-		if !errors.Is(err, store.ErrOAuthGrantNotFound) {
+		if err == nil {
 			outcome = "updated"
+			return tx.ResumeAddressBooksOf(ctx, accountID)
+		}
+		if !errors.Is(err, store.ErrOAuthGrantNotFound) {
 			return err
 		}
 		// No grant: the account was disconnected. Its sealed secret still
@@ -639,10 +694,13 @@ func (c *Connector) reauthenticate(ctx context.Context, master []byte, userID ul
 		}
 		outcome = "reattached"
 		_, _, held := SyncHold(acct.AuthKind, acct.ProviderProfile)
-		return tx.ReconnectOAuthAccount(ctx, store.OAuthGrantRow{
+		if err := tx.ReconnectOAuthAccount(ctx, store.OAuthGrantRow{
 			AccountID: accountID, Provider: p.Name, Subject: id.Subject, Address: id.Address,
 			Scopes: scopes, Generation: gen,
-		}, ct, !held)
+		}, ct, !held); err != nil {
+			return err
+		}
+		return tx.ResumeAddressBooksOf(ctx, accountID)
 	})
 	switch {
 	case errors.Is(err, store.ErrOAuthSubjectMismatch):

@@ -1,7 +1,7 @@
 ---
 urn: urn:mailroom:accounts
 stability: stable
-revision: 3
+revision: 4
 ---
 # Mail accounts (`urn:mailroom:accounts`)
 
@@ -20,8 +20,9 @@ or logged.
 | Revision | Release | Added |
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
-| 2 | 2.2.0 | `Account.learnAsJunkMailboxId`, `learnAsNotJunkMailboxId`, `junkFeedbackEnabled` and `learnFolderSuggestions`: junk feedback through learning folders. |
+| 2 | 2.3.0 | `Account.learnAsJunkMailboxId`, `learnAsNotJunkMailboxId`, `junkFeedbackEnabled` and `learnFolderSuggestions`: junk feedback through learning folders. |
 | 3 | 2.4.0 | `searchByMeaning` in `Account/getHealth`. |
+| 4 | 2.6.0 | `contacts` in `Account/oauthStart`. |
 
 ## Capability object
 
@@ -440,6 +441,7 @@ change record) only if that succeeds.
 | `accountId` | String | See above. |
 | `provider` | String | One of the session's `oauthProviders`. |
 | `id` | String\|null | An existing OAuth Account to re-authenticate or reconnect (same provider); absent for a new account. |
+| `contacts` | Boolean | Ask Google for the person's contacts too, for `AddressBookAccount/set` with `mailAccountId`. Needs `id`, and a server whose `googleContacts` is `true`. Since revision 4. |
 
 **Response**
 
@@ -455,7 +457,7 @@ change record) only if that succeeds.
 | Type | When |
 |---|---|
 | `notImplemented` | No provider is configured, or that one is not. |
-| `invalidArguments` | `id` is not an Account id; no such account; the account signs in with a password; the account belongs to another provider. |
+| `invalidArguments` | `id` is not an Account id; no such account; the account signs in with a password; the account belongs to another provider; `contacts` without `id`, or on a server that does not read Google contacts. |
 | `forbidden` | The caller is an API key ("connecting a mailbox is for a person"). |
 | `browserRequired` | The caller is an app device. |
 | `accountNotFound`, `serverFail` | As above. |

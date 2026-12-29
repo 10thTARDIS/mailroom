@@ -228,7 +228,7 @@ func TestVectorsReplay(t *testing.T) {
 	f.fs.put(f.user, msg(t, 3, "Lunch", "at noon"), "created")
 	f.sync()
 	want, file := f.similar("leak at noon", 10), f.bytes()
-	if st := f.stats(); st.Embedded != 3 || st.Pieces != 5 {
+	if st := f.stats(); st.Embedded != 3 || st.Pieces != 7 {
 		t.Fatalf("%+v", st)
 	}
 	again := func(step string) {
@@ -249,7 +249,7 @@ func TestVectorsReplay(t *testing.T) {
 		if got := f.similar("leak at noon", 10); !slices.Equal(got, want) {
 			t.Errorf("%s: %v, want %v", step, got, want)
 		}
-		if st := f.stats(); st.Embedded != 3 || st.Pieces != 5 {
+		if st := f.stats(); st.Embedded != 3 || st.Pieces != 7 {
 			t.Errorf("%s: %+v", step, st)
 		}
 	}
@@ -452,27 +452,37 @@ func TestWhatIsEmbedded(t *testing.T) {
 }
 
 func TestPieces(t *testing.T) {
-	if got := pieces(Document{}); got != nil {
+	if got := pieces(Document{Body: "only for full text"}); got != nil {
 		t.Errorf("nothing: %q", got)
 	}
-	if got := pieces(Document{Subject: "Hi", Body: "there"}); !slices.Equal(got, []string{"Hi\nthere"}) {
+	if got := pieces(Document{Subject: "Hi", About: "there"}); !slices.Equal(got, []string{"Hi\nthere"}) {
 		t.Errorf("short: %q", got)
 	}
+	if got := pieces(Document{Subject: " Hi "}); !slices.Equal(got, []string{"Hi"}) {
+		t.Errorf("only a subject: %q", got)
+	}
 	long := strings.Repeat("wörd ", 3000)
-	got := pieces(Document{Body: long})
+	got := pieces(Document{Subject: "Über", About: long})
 	if len(got) != maxPieces {
 		t.Fatalf("%d pieces", len(got))
 	}
 	for i, p := range got {
-		if n := utf8.RuneCountInString(p); n > pieceChars || n < pieceChars-5 || strings.Trim(p, " ") != p || !strings.HasSuffix(p, "wörd") {
+		n := utf8.RuneCountInString(p)
+		p, ok := strings.CutPrefix(p, "Über\n")
+		if !ok || n > pieceChars || n < pieceChars-5 || strings.Trim(p, " ") != p || !strings.HasSuffix(p, "wörd") {
 			t.Errorf("piece %d: %d characters, %.20q…", i, n, p)
 		}
+		got[i] = p
 	}
 	if !strings.HasPrefix(long, strings.Join(got, " ")) {
 		t.Error("something is missing between the pieces")
 	}
-	if got := pieces(Document{Body: strings.Repeat("日", 2500)}); len(got) != 3 || utf8.RuneCountInString(got[0]) != pieceChars {
+	if got := pieces(Document{About: strings.Repeat("日", 1250)}); len(got) != 3 || utf8.RuneCountInString(got[0]) != pieceChars {
 		t.Errorf("without spaces: %d pieces", len(got))
+	}
+	// A subject as long as a piece leaves room for the text.
+	if got := pieces(Document{Subject: strings.Repeat("s", 5000), About: "the point"}); len(got) != 1 || !strings.HasSuffix(got[0], "\nthe point") {
+		t.Errorf("a long subject: %d pieces", len(got))
 	}
 }
 
@@ -678,5 +688,36 @@ func TestRankingKeep(t *testing.T) {
 		if s.Score != want[i] || !keep[s.ID] {
 			t.Fatalf("place %d: %v, want %v", i, s.Score, want[i])
 		}
+	}
+}
+
+// Two messages with the same footer are not alike because of it.
+func TestMiddleOfAMessage(t *testing.T) {
+	v, err := openVectors(t.TempDir(), 3, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = v.close() }()
+	topic, footer, other := []float32{1, 0, 0}, []float32{0, 1, 0}, []float32{0, 0, 1}
+	asked, same, footed := ulid.Make(), ulid.Make(), ulid.Make()
+	for id, x := range map[ulid.ULID][][]float32{
+		asked: {topic, topic, footer}, same: {topic, other}, footed: {other, footer},
+	} {
+		if err := v.put(id, x); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r, err := v.rank(context.Background(), v.middle(asked))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Of() != 3 {
+		t.Errorf("%d compared", r.Of())
+	}
+	if got := r.Next(3); got[2].ID != footed {
+		t.Errorf("the message with only the footer is not last: %v", got)
+	}
+	if v.middle(ulid.Make()) != nil {
+		t.Error("a message that is not there has a middle")
 	}
 }

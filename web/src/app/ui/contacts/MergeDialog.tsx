@@ -23,7 +23,7 @@ import type { JSX } from "react";
 import { contactIdentity, contactLabel, mergePreview } from "@mailroom/client-core/mail";
 import type { Contact, ContactMergeResult } from "@mailroom/client-core/jmap";
 import { t, tCount } from "../../i18n";
-import { looksLikeAddress } from "../compose/chips";
+import { looksLikeAddress } from "@mailroom/client-core/mail";
 import { KeyDialog } from "../settings/keys/KeyDialog";
 import type { ContactsApi } from "./api";
 import { contactErrorText } from "./text";

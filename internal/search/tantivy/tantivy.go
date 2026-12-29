@@ -417,7 +417,7 @@ func (b *backend) Search(_ context.Context, q search.Query) (search.Result, erro
 	}
 
 	fields := hitFields
-	if q.Highlight {
+	if q.Highlight || q.Text {
 		fields = storedFields
 	}
 	hits := make([]search.Hit, 0, size)
@@ -435,6 +435,9 @@ func (b *backend) Search(_ context.Context, q search.Query) (search.Result, erro
 		if err != nil {
 			return search.Result{}, err
 		}
+		if !q.Text {
+			hit.Subject, hit.Body = "", ""
+		}
 		hits = append(hits, hit)
 	}
 	return search.Result{Hits: hits, Total: len(hits)}, nil
@@ -445,6 +448,8 @@ type rawHit struct {
 	ID         string  `json:"id"`
 	Received   string  `json:"received"`
 	Score      float64 `json:"score"`
+	Subject    string  `json:"subject"`
+	Body       string  `json:"body"`
 	Highlights []struct {
 		FieldName string `json:"field_name"`
 		Fragment  struct {
@@ -461,13 +466,13 @@ type rawHit struct {
 func decodeHit(js string) (search.Hit, error) {
 	var rh rawHit
 	if err := json.Unmarshal([]byte(js), &rh); err != nil {
-		return search.Hit{}, fmt.Errorf("search/tantivy: decode hit %q: %w", js, err)
+		return search.Hit{}, fmt.Errorf("search/tantivy: decode hit: %w", err) // without it: it can hold a message
 	}
 	id, err := ulid.Parse(rh.ID)
 	if err != nil {
 		return search.Hit{}, fmt.Errorf("search/tantivy: hit id %q: %w", rh.ID, err)
 	}
-	hit := search.Hit{ID: id, Score: rh.Score}
+	hit := search.Hit{ID: id, Score: rh.Score, Subject: rh.Subject, Body: rh.Body}
 	if rh.Received != "" {
 		if t, err := parseTime(rh.Received); err == nil {
 			hit.ReceivedAt = t
@@ -577,11 +582,12 @@ func addNone(qb *tantivy.QueryBuilder, mod tantivy.QueryModifier) {
 //	              two-word value would quietly match on one word.
 //	MatchPhrase → PhraseQuery: analyzed, position-aware, ordered.
 //	MatchPrefix → TermPrefixQuery: as-you-type.
-//	MatchFuzzy  → OneOfTermQuery over the n-gram field: the query word is
-//	              n-grammed by the field's analyzer and the grams are OR-ed with
-//	              decaying weights, so a misspelling that preserves most grams
-//	              still scores. This is Mailroom's typo tolerance — the binding
-//	              exposes no FuzzyTermQuery at all (docs/search-spike.md §6).
+//	MatchFuzzy  → EveryTermQuery over the n-gram field, for ONE three-letter
+//	              piece of a word. The binding exposes no FuzzyTermQuery
+//	              (docs/search-spike.md §6), and its OneOfTermQuery for a whole
+//	              word matches a text that shares any single piece with it, which
+//	              is nearly all of them. How many pieces a word needs is decided in
+//	              the search package (typo.go), for every backend.
 func addTerm(qb *tantivy.QueryBuilder, t search.Term, mod tantivy.QueryModifier) {
 	boost := t.Boost
 	if boost == 0 {
@@ -605,8 +611,6 @@ func addTerm(qb *tantivy.QueryBuilder, t search.Term, mod tantivy.QueryModifier)
 		qt = tantivy.PhraseQuery
 	case search.MatchPrefix:
 		qt = tantivy.TermPrefixQuery
-	case search.MatchFuzzy:
-		qt = tantivy.OneOfTermQuery
 	case search.MatchExact:
 		qt = tantivy.TermQuery
 	default:

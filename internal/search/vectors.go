@@ -18,6 +18,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"unicode/utf8"
 
 	"github.com/oklog/ulid/v2"
 
@@ -39,8 +40,11 @@ const (
 	vectorsFile = "vectors.bin"
 
 	// How a message is cut up (ADR-067 §4).
-	pieceChars = 1000
-	maxPieces  = 4
+	pieceChars = 500
+	maxPieces  = 8
+	// cutting names how a message is made into vectors: aboutText and pieces. It is part
+	// of what an index records, and has to change when they give something else.
+	cutting = "cut2"
 
 	slotHead = 24 // id, checksum, scale
 	// maxScanners is how many goroutines compare at the same time for one search.
@@ -282,7 +286,25 @@ func (v *vectorStore) rank(ctx context.Context, x []float32) (*Ranking, error) {
 		best = append(best, s)
 	}
 	heap.Init(&best)
-	return &Ranking{rest: best}, nil
+	return &Ranking{rest: best, of: len(best)}, nil
+}
+
+// middle is the middle of a message's vectors, which is what the whole of it is about.
+// Its single pieces would find everything with the same footer. Nil when it has none.
+func (v *vectorStore) middle(id ulid.ULID) []float32 {
+	at := v.slots[id]
+	if len(at) == 0 {
+		return nil
+	}
+	out := make([]float32, v.dims)
+	for _, i := range at {
+		slot := v.slot(i)
+		scale := math.Float32frombits(binary.LittleEndian.Uint32(slot[20:]))
+		for j, n := range slot[slotHead:] {
+			out[j] += float32(int8(n)) * scale
+		}
+	}
+	return out
 }
 
 // dot multiplies number by number and adds up. b holds 8-bit numbers with a sign.
@@ -321,30 +343,46 @@ func (c *closest) Pop() any {
 	return last
 }
 
-// pieces cuts what is embedded of a document: its subject and body, as the full-text
-// index gets them, in pieces of about pieceChars characters, the first maxPieces. The
-// text of attachments is not embedded (ADR-067 §4).
+// pieces cuts what is embedded of a document: its subject and its text for search by
+// meaning, in pieces of about pieceChars characters, the first maxPieces. Each piece
+// has the subject in front, which often says best what a message is about. The text of
+// attachments is not embedded (ADR-067 §4).
 func pieces(d Document) []string {
-	text := strings.TrimSpace(d.Subject + "\n" + d.Body)
+	subject := clipRunes(strings.TrimSpace(d.Subject), pieceChars/2)
+	text := strings.TrimSpace(d.About)
+	if text == "" {
+		if subject == "" {
+			return nil
+		}
+		return []string{subject}
+	}
+	if subject != "" {
+		subject += "\n"
+	}
+	room := pieceChars - utf8.RuneCountInString(subject)
 	var out []string
 	for text != "" && len(out) < maxPieces {
-		end, n := len(text), 0
-		for i := range text {
-			if n++; n > pieceChars {
-				end = i
-				break
-			}
-		}
+		end := len(clipRunes(text, room))
 		if end < len(text) {
 			// Between words, unless there is no space near the end.
 			if i := strings.LastIndexAny(text[:end], " \n\t"); i > end/2 {
 				end = i
 			}
 		}
-		out = append(out, text[:end])
+		out = append(out, subject+strings.TrimSpace(text[:end]))
 		text = strings.TrimSpace(text[end:])
 	}
 	return out
+}
+
+// clipRunes is the first n characters of s.
+func clipRunes(s string, n int) string {
+	for i := range s {
+		if n--; n < 0 {
+			return s[:i]
+		}
+	}
+	return s
 }
 
 // removeVectors deletes the vectors in dir, if there are any.
@@ -359,6 +397,10 @@ func removeVectors(dir string) error {
 // vectors of the current model: the feature is off, or the index is being rebuilt.
 var ErrNoVectors = errors.New("search: no vectors to compare with")
 
+// ErrNothingToCompare is returned for a message that has no vectors: there is no such
+// message, it is encrypted or empty, or it came a moment ago.
+var ErrNothingToCompare = errors.New("search: the message has nothing to compare")
+
 // WithEmbedder turns on the vectors that search by meaning needs. An index without
 // them, or with those of another model, is rebuilt; it serves full-text search
 // meanwhile. Without an embedder the vectors an index has are deleted.
@@ -371,8 +413,11 @@ func (ix *Indexer) model() string {
 	if ix.embedder == nil {
 		return ""
 	}
-	return ix.embedder.ModelID()
+	return MeaningModel(ix.embedder)
 }
+
+// MeaningModel names everything the vectors of an index depend on.
+func MeaningModel(e embed.Embedder) string { return e.ModelID() + "/" + cutting }
 
 // messageVectors are the vectors of one message.
 type messageVectors struct {
@@ -453,4 +498,23 @@ func (ix *Indexer) Rank(ctx context.Context, userID ulid.ULID, text string) (*Ra
 		return nil, ErrNoVectors
 	}
 	return ui.vectors.rank(ctx, x[0])
+}
+
+// RankLike orders all of the user's messages by how close in meaning they are to one of
+// them, which is most often first itself. The vectors it needs are there already.
+func (ix *Indexer) RankLike(ctx context.Context, userID, id ulid.ULID) (*Ranking, error) {
+	ui, err := ix.index(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	ui.mu.RLock()
+	defer ui.mu.RUnlock()
+	if ix.embedder == nil || ui.vectors == nil {
+		return nil, ErrNoVectors
+	}
+	x := ui.vectors.middle(id)
+	if x == nil {
+		return nil, ErrNothingToCompare
+	}
+	return ui.vectors.rank(ctx, x)
 }

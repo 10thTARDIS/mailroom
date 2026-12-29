@@ -1154,6 +1154,11 @@ CREATE TABLE app.messages (
   -- NULL is a message from before the column. Only ever a reason to show less
   -- when it is not true. Declared last to match ADD COLUMN order.
   from_verified          boolean,
+  -- What the program that made this draft calls it, so that a repeated create gets
+  -- this draft and does not make another (#306, migration 00134). NULL for all other
+  -- mail. Never shown. Declared last to match ADD COLUMN order.
+  create_key             text
+    CONSTRAINT messages_create_key_bounded CHECK (length(create_key) BETWEEN 8 AND 200),
   UNIQUE (user_id, content_hash),
   FOREIGN KEY (user_id, content_hash)
     REFERENCES app.blobs (user_id, content_hash)
@@ -1193,6 +1198,10 @@ CREATE INDEX messages_flagged_since ON app.messages (user_id, flagged_at)
 -- only overridden rows are interesting, so partial (#464, migration 00049).
 CREATE INDEX messages_line_side ON app.messages (user_id, line_side)
   WHERE line_side IS NOT NULL;
+-- One draft for each create key (#306, migration 00134).
+CREATE UNIQUE INDEX messages_user_create_key
+  ON app.messages (user_id, create_key)
+  WHERE create_key IS NOT NULL;
 
 -- WHICH MESSAGES KEEP A CACHED PROXIED IMAGE ALIVE (migration 00081, #922,
 -- ADR-026 amendment of 2026-10-27). One row = "this message shows the image
@@ -6097,3 +6106,45 @@ CREATE POLICY webhook_attempts_isolation ON app.webhook_attempts
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON app.webhooks TO mailroom_app;
 GRANT SELECT, INSERT, DELETE ON app.webhook_attempts TO mailroom_app;
+
+-- NOTIFICATIONS A PHONE FETCHES (#308, ADR-075 section 1; migration 00135): what waits for a
+-- phone that nothing can send to. The last 20 of each class, for at most three days.
+ALTER TABLE app.push_subscriptions
+  ADD COLUMN collects boolean NOT NULL DEFAULT false;
+
+CREATE TABLE app.push_waiting (
+  id              app.ulid PRIMARY KEY,
+  user_id         app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  subscription_id app.ulid NOT NULL REFERENCES app.push_subscriptions(id) ON DELETE CASCADE,
+  -- What it is about. A second one about the same takes the place of the first.
+  topic           text NOT NULL CHECK (char_length(topic) BETWEEN 1 AND 100),
+  -- Each class has a limit of its own, so that a lot of mail, or an API key that asks for
+  -- a lot of approvals, cannot push out a security alert.
+  class           text NOT NULL CHECK (class IN ('mail', 'notice', 'alert')),
+  -- The message it names. NULL for a count and for what is not about mail.
+  message_id      app.ulid REFERENCES app.messages(id) ON DELETE CASCADE,
+  -- How many new messages it counts, for the next one to add to.
+  messages        int NOT NULL DEFAULT 0 CHECK (messages >= 0),
+  payload         jsonb NOT NULL,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, subscription_id, topic)
+);
+CREATE INDEX push_waiting_by_message ON app.push_waiting (message_id) WHERE message_id IS NOT NULL;
+CREATE INDEX push_waiting_by_subscription ON app.push_waiting (subscription_id);
+ALTER TABLE app.push_waiting ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.push_waiting FORCE ROW LEVEL SECURITY;
+CREATE POLICY push_waiting_isolation ON app.push_waiting
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+GRANT SELECT, INSERT, UPDATE, DELETE ON app.push_waiting TO mailroom_app;
+
+-- GOOGLE CONTACTS (#344, ADR-081; migration 00136): an address book account can sign in with a
+-- mail account's Google sign-in instead of a password. NULL for one with a password, and once
+-- the mail account is deleted. contacts: the person was asked for their contacts, so coming
+-- back without them is a refusal.
+ALTER TABLE app.address_book_accounts
+  ADD COLUMN mail_account_id app.ulid REFERENCES app.accounts(id) ON DELETE SET NULL;
+CREATE INDEX address_book_accounts_by_mail_account ON app.address_book_accounts (mail_account_id) WHERE mail_account_id IS NOT NULL;
+ALTER TABLE app.oauth_flows
+  ADD COLUMN contacts boolean NOT NULL DEFAULT false;

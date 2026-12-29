@@ -57,7 +57,7 @@ export interface AliasDisclosureInput {
   /**
    * False when the From is the user's primary address, which discloses nothing
    * about the scheme. The caller decides this the same way the "replies come
-   * back here" note does (ui/compose/from.ts aliasNote).
+   * back here" note does (client-core sendingAddress.ts aliasNote).
    */
   isAlias: boolean;
   /** Every recipient currently in the composer: To, Cc and Bcc alike. */

@@ -115,6 +115,7 @@ import type {
   Thread,
   UserKey,
   DevicePush,
+  CollectedPush,
   DevicePushInput,
   WebPushSubscription,
   WebPushSubscriptionGetResult,
@@ -203,12 +204,16 @@ export class JmapTransportError extends Error {
 export class JmapMethodError extends Error {
   readonly type: string;
   readonly description: string | undefined;
+  readonly unknownGroup: string | null;
+  readonly nothingToCompare: boolean;
   readonly callId: string;
   constructor(callId: string, args: MethodErrorArgs) {
     super(`jmap: ${args.type}${args.description ? `: ${args.description}` : ""}`);
     this.name = "JmapMethodError";
     this.type = args.type;
     this.description = args.description;
+    this.unknownGroup = args.unknownGroup ?? null;
+    this.nothingToCompare = args.nothingToCompare ?? false;
     this.callId = callId;
   }
 }
@@ -952,10 +957,12 @@ export class JmapClient {
     return Array.isArray(list) ? list.filter((p): p is string => typeof p === "string") : [];
   }
   /** `Account/oauthStart` (#52): records a pending sign-in and returns the
-   * provider's authorization URL. `id` names an existing account to reconnect. */
-  accountOAuthStart(provider: string, id?: Id): Promise<{ authorizationUrl: string; expiresAt: string }> {
+   * provider's authorization URL. `id` names an existing account to reconnect;
+   * `contacts` asks for its Google contacts as well (see hasGoogleContacts). */
+  accountOAuthStart(provider: string, id?: Id, contacts = false): Promise<{ authorizationUrl: string; expiresAt: string }> {
     const args: Record<string, unknown> = { accountId: this.accountId, provider };
     if (id) args["id"] = id;
+    if (contacts) args["contacts"] = true;
     return this.call("Account/oauthStart", args);
   }
   /** `Account/syncNow` (#251): ask the server to check the provider now, for
@@ -1254,6 +1261,12 @@ export class JmapClient {
     if (!this.hasCapability(CAP_SEARCH)) return false;
     const cap = this.session?.capabilities[CAP_SEARCH] as { operators?: unknown } | null | undefined;
     return Array.isArray(cap?.operators) && cap.operators.includes(ABOUT);
+  }
+
+  /** Whether this server searches by contact group (`from:group:NAME`, ADR-079). */
+  searchesGroups(): boolean {
+    if (!this.hasCapability(CAP_SEARCH)) return false;
+    return (this.session?.capabilities[CAP_SEARCH] as { groupSearch?: unknown } | null | undefined)?.groupSearch === true;
   }
 
   /** How many saved searches the Inbox can show (ADR-069), or 0 on a server that
@@ -1630,6 +1643,23 @@ export class JmapClient {
   /** Signs in to a server and stores it with its address books. */
   connectAddressBooks(signIn: AddressBookSignIn): Promise<SetError | null> {
     return this.addressBookChange("AddressBookAccount/set", "create", "n", signIn);
+  }
+
+  /** True when an address book can sign in with a connected Google mail account
+   * (contacts revision 3, and switched on by the operator). */
+  hasGoogleContacts(): boolean {
+    const cap = this.session?.capabilities[CAP_CONTACTS] as { googleContacts?: unknown } | undefined;
+    return cap?.googleContacts === true;
+  }
+
+  /** Adds the contacts of a connected Google mail account, or signs the ones that
+   * are already here in again. The reasons `permission` and `password` mean that the
+   * person has to allow it at Google first: accountOAuthStart with `contacts`. */
+  async connectGoogleContacts(mailAccountId: Id): Promise<SetError | null> {
+    const no = await this.addressBookChange("AddressBookAccount/set", "create", "n", { mailAccountId });
+    return no?.type === "alreadyExists" && no.existingId
+      ? this.addressBookChange("AddressBookAccount/set", "update", no.existingId, { mailAccountId })
+      : no;
   }
 
   /** Signs in again, with a new password or one more agreed host. */
@@ -3110,6 +3140,16 @@ export class JmapClient {
       [...MAILROOM_USING, CAP_DEVICES],
     );
     return r.push;
+  }
+
+  /** For a phone registered with `collect`: what waits for it. `shown` are the ids it has
+   * shown since the last call. They are removed, and the others come again. */
+  async collectPush(shown: string[] = []): Promise<CollectedPush> {
+    return this.call<CollectedPush>(
+      "AppDevice/collect",
+      { accountId: this.accountId, shown },
+      [...MAILROOM_USING, CAP_DEVICES],
+    );
   }
 
   /** Lists this user's stored Web Push subscriptions (no keys — write-only). */

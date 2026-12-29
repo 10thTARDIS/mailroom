@@ -39,6 +39,8 @@ const (
 	// TimingMeaning is the comparison of a text with all of a user's messages, for
 	// `about:` (ADR-067).
 	TimingMeaning TimingKind = "meaning"
+	// TimingMeaningWords is putting the closest of them in order by their words.
+	TimingMeaningWords TimingKind = "meaning-words"
 )
 
 // ServiceOption configures a Service.
@@ -157,6 +159,7 @@ func (s *Service) SnippetsFor(ctx context.Context, userID ulid.ULID, q Query, id
 		return map[ulid.ULID][]Snippet{}, nil
 	}
 	q.Highlight = true
+	q.Text = true // for markPhrases
 	q.Limit = len(ids)
 
 	idNodes := make([]Node, 0, len(ids))
@@ -173,7 +176,12 @@ func (s *Service) SnippetsFor(ctx context.Context, userID ulid.ULID, q Query, id
 		return nil, err
 	}
 	out := make(map[ulid.ULID][]Snippet, len(res.Hits))
+	terms := Expand(q)
 	for _, h := range res.Hits {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		markPhrases(terms, &h)
 		out[h.ID] = h.Snippets
 	}
 	return out, nil
@@ -223,9 +231,44 @@ func (s *Service) resolve(ctx context.Context, userID ulid.ULID, n Node) (Node, 
 		return Not{Node: inner}, err
 	case Term:
 		return s.resolveTerm(ctx, userID, v)
+	case GroupTerm:
+		return s.resolveGroup(ctx, userID, v)
 	default:
 		return n, nil
 	}
+}
+
+// MaxGroupAddresses is how many addresses a group can have in a search. A search
+// with some of them left out would look complete.
+const MaxGroupAddresses = 1000
+
+// NoGroupError is a search for a contact group that the user does not have. It is
+// not an empty result: -from:group:Famly would then find the whole mailbox, and a
+// saved search would go quiet when its group is renamed.
+type NoGroupError struct{ Name string }
+
+func (e *NoGroupError) Error() string {
+	return fmt.Sprintf("there is no contact group named %q", e.Name)
+}
+
+func (s *Service) resolveGroup(ctx context.Context, userID ulid.ULID, g GroupTerm) (Node, error) {
+	addrs, found, err := s.resolver.GroupAddresses(ctx, userID, g.Name, MaxGroupAddresses+1)
+	switch {
+	case err != nil:
+		return nil, fmt.Errorf("search: resolve group %q: %w", g.Name, err)
+	case !found:
+		return nil, &NoGroupError{Name: g.Name}
+	case len(addrs) > MaxGroupAddresses:
+		return nil, &SyntaxError{Operator: string(g.Field), Value: groupPrefix + g.Name,
+			Reason: fmt.Sprintf("the people in this group have more than %d addresses", MaxGroupAddresses)}
+	case len(addrs) == 0:
+		return None{}, nil
+	}
+	or := Or{Nodes: make([]Node, len(addrs))}
+	for i, a := range addrs {
+		or.Nodes[i] = ExactTerm(g.Field, a)
+	}
+	return or, nil
 }
 
 func (s *Service) resolveAll(ctx context.Context, userID ulid.ULID, ns []Node) ([]Node, error) {

@@ -246,6 +246,9 @@ func (a *API) SessionHandler(w http.ResponseWriter, r *http.Request) {
 	// maps for capPGP's reason. Empty when none is configured, and the
 	// client then shows no Connect button at all.
 	accountsCap := map[string]any{"oauthProviders": a.oauthProviders()}
+	// Whether an address book can sign in with a Google mail account (ADR-081).
+	contactsCap := map[string]any{"googleContacts": a.googleContacts()}
+	capabilities[capContacts], acctCaps[capContacts] = contactsCap, contactsCap
 	capabilities[capAccounts] = accountsCap
 	acctCaps[capAccounts] = accountsCap
 	if a.assist != nil && principalFrom(r.Context()) == nil {

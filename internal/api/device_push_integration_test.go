@@ -14,6 +14,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -379,5 +380,102 @@ func TestDevicePushInTheStore(t *testing.T) {
 	}
 	if n := activePush(t, h, user); n != 0 {
 		t.Errorf("%d active after the session was revoked, want 0", n)
+	}
+}
+
+// A phone that nothing can send to (#308): it registers without an address, fetches, and
+// what it has shown is gone. Without a VAPID key too, since nothing is sent.
+func TestDeviceCollects(t *testing.T) {
+	h := newAPIHarness(t)
+	ctx := context.Background()
+	user := seedAPIUser(t, h.super, "dc"+store.NewULID().String()).UserID
+	did, dctx := makeDevice(t, h, user, "Test phone")
+	for _, bad := range []map[string]any{
+		{"collect": false},
+		{"collect": true, "endpoint": phone1, "keys": phoneKeys(t)},
+		{"collect": true, "keys": phoneKeys(t)},
+	} {
+		if _, mErr := h.api.appDeviceSetPush(dctx, user, mustJSON(t, pushArg(bad))); mErr == nil || mErr.Type != errInvalidArguments {
+			t.Errorf("%v: %+v, want invalidArguments", bad, mErr)
+		}
+	}
+	collect := func(shown ...any) (push map[string]any, titles []string, ids []any) {
+		t.Helper()
+		if shown == nil {
+			shown = []any{}
+		}
+		res := callCtx(t, dctx, h.api.appDeviceCollect, user, map[string]any{"shown": shown})
+		push, _ = res["push"].(map[string]any)
+		for _, x := range asArr(res["list"]) {
+			o := x.(map[string]any)
+			titles = append(titles, o["notification"].(map[string]any)["title"].(string))
+			ids = append(ids, o["id"])
+		}
+		return push, titles, ids
+	}
+	if push, titles, _ := collect(); push != nil || titles != nil {
+		t.Fatalf("without a registration: %v %v", push, titles)
+	}
+	o := callCtx(t, dctx, h.api.appDeviceSetPush, user, pushArg(map[string]any{"collect": true, "showMessage": true}))["push"].(map[string]any)
+	if o["collects"] != true || o["showMessage"] != true {
+		t.Fatalf("registered = %v", o)
+	}
+	if got := pushRows(t, h, user); len(got) != 1 || got["collect:"+did.String()] != did.String() {
+		t.Fatalf("stored %v", got)
+	}
+
+	id, err := ulid.Parse(o["id"].(string))
+	if err != nil {
+		t.Fatal(err)
+	}
+	keep := func(topic, title string) {
+		t.Helper()
+		if err := h.store.UserTx(ctx, user, func(tx *store.UserTx) error {
+			return tx.KeepPush(ctx, id, store.PushNote{Topic: topic, Class: store.PushClassMail, Payload: json.RawMessage(`{"title":"` + title + `"}`)})
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	keep("a", "one")
+	keep("b", "two")
+	_, titles, ids := collect()
+	if strings.Join(titles, " ") != "one two" {
+		t.Fatalf("waiting = %v", titles)
+	}
+	// Until it says so, they come again. The one that was replaced meanwhile stays.
+	keep("b", "two again")
+	if _, titles, _ = collect(ids...); strings.Join(titles, " ") != "two again" {
+		t.Errorf("after both were shown and one replaced: %v", titles)
+	}
+	// At most 20, the newest.
+	for i := range 25 {
+		keep(fmt.Sprint("n", i), fmt.Sprint(i))
+	}
+	if _, titles, _ = collect(); len(titles) != 20 || titles[0] != "5" || titles[19] != "24" {
+		t.Errorf("of 25 there wait %v", titles)
+	}
+	// After three days it is no news.
+	if _, err := h.super.Exec(ctx, `UPDATE app.push_waiting SET created_at = now() - interval '73 hours' WHERE user_id = $1 AND topic <> 'n24'`, user.String()); err != nil {
+		t.Fatal(err)
+	}
+	if _, titles, _ = collect(); len(titles) != 1 || titles[0] != "24" {
+		t.Errorf("after three days: %v", titles)
+	}
+	// A carrier is there now: what waited goes with the old registration.
+	h.api.vapidPublicKey = "BTestKey"
+	if o := callCtx(t, dctx, h.api.appDeviceSetPush, user, pushArg(map[string]any{"endpoint": phone1, "keys": phoneKeys(t)}))["push"].(map[string]any); o["collects"] != false || o["showMessage"] != true {
+		t.Errorf("with a carrier: %v", o)
+	}
+	if _, titles, _ = collect(); titles != nil {
+		t.Errorf("still waiting: %v", titles)
+	}
+	for name, c := range map[string]string{"not an id": `{"shown":["x"]}`, "too many": `{"shown":[` + strings.Repeat(`"x",`, 100) + `"x"]}`} {
+		if _, mErr := h.api.appDeviceCollect(dctx, user, json.RawMessage(c)); mErr == nil || mErr.Type != errInvalidArguments {
+			t.Errorf("%s: %+v", name, mErr)
+		}
+	}
+	_, bctx := makeSession(t, h, user, uaFirefoxLinux, "192.0.2.5", nil)
+	if _, mErr := h.api.appDeviceCollect(bctx, user, json.RawMessage(`{}`)); mErr == nil || mErr.Type != errForbidden {
+		t.Errorf("a browser: %+v, want forbidden", mErr)
 	}
 }

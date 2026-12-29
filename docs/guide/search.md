@@ -9,12 +9,12 @@ How to find mail across all your accounts, using plain words or operators.
 
 Press `/`, or click the search box, and type. Results update after a short pause.
 
-- Every word you type must match.
+- Every word you type has to be in the message, in any order. One can be in the subject and another in the text.
 - The last word can be the start of a word, so `invo` finds "invoice".
 
-- Put a phrase in quotes: `"quarterly revenue"`.
+- Put words in quotes to find them together, in that order: `"quarterly revenue"`. Other endings of a word count too, so this also finds "quarterly revenues".
 - End a word with `*` to match any ending: `overd*`.
-- Small typos in subjects and people's names are forgiven. Message bodies are matched exactly.
+- A small typo is forgiven when none of your messages has the word as you typed it. Mailroom then looks for something close in subjects and people's names. It needs at least four letters to go by.
 - Trash and Junk are left out unless you add `in:anywhere`.
 
 Use **Sort search results** to choose **Newest first** or **Best match**.
@@ -26,7 +26,8 @@ Type an operator, a colon and a value, with no space after the colon.
 | Operator | Finds | Example |
 |---|---|---|
 | `from:` | Mail from an address, or from anyone at a domain | `from:alice@example.com`, `from:shop.example` |
-| `to:` | Mail sent to an address (To or Cc) | `to:bob@example.com` |
+| `from:group:` | Mail from anyone in a [contact group](contacts-and-calendar.md#contact-groups), by the group's name | `from:group:Family`, `from:group:"Book club"` |
+| `to:` | Mail sent to an address (To or Cc), or with `group:` to anyone in a contact group | `to:bob@example.com`, `to:group:Family` |
 | `cc:` | The same as `to:` | `cc:bob@example.com` |
 | `alias:` | Mail delivered to one of your addresses | `alias:me@example.com` |
 | `subject:` | Words in the subject only | `subject:invoice` |
@@ -47,6 +48,8 @@ Type an operator, a colon and a value, with no space after the colon.
 | `newer_than:` / `older_than:` | Relative age, in `d`ays, `w`eeks, `m`onths or `y`ears | `newer_than:7d` |
 
 Put `-` in front of any operator to exclude it: `-is:read`, `-label:Noise`.
+
+A search by group uses the group as it is now. When you add someone to "Family", a saved search for `from:group:Family` finds their mail too, old and new. If you rename or delete the group, the search tells you that the group is gone, and you can change the name in it. A group can have up to 1,000 addresses in a search.
 
 An unknown value, such as `is:bananas`, finds nothing rather than being ignored. A colon that is not an operator (a web address, say) is searched as ordinary text.
 
@@ -76,6 +79,16 @@ The search box then shows `about:"money I lent to family"`. You can type that yo
 - It can't be combined with `OR` or brackets, or left out with `-`.
 
 Choose **Newest first** or **Best match** to go back to searching for the words.
+
+### More like this
+
+Find the messages closest in meaning to one you have, for example to sort old mail in one go. It is there when search by meaning is on.
+
+1. Open a message and choose **More** (**⋯**) → **More like this**.
+2. Look through the list. The message itself is first, and the closest others follow, up to 100. There is always a closest one, so the ones further down may be about something else.
+3. Select the ones you want and move or label them together. **Undo** takes it all back.
+
+Nothing moves until you do that, and what you move counts as your own choice, so [learned sorting](sorting.md#learned-sorting) learns from it. You can narrow the list like any search: add `from:` or `before:` after the `like:` in the search box.
 
 ## Ask a question
 

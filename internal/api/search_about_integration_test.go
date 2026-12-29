@@ -41,6 +41,20 @@ func (letterCounts) Embed(_ context.Context, texts []string) ([][]float32, error
 	return out, nil
 }
 
+// Words says which part of the query's words a text has.
+func (letterCounts) Words(_ context.Context, query string, texts []string) ([]float32, error) {
+	out := make([]float32, len(texts))
+	words := strings.Fields(strings.ToLower(query))
+	for i, text := range texts {
+		for _, w := range words {
+			if strings.Contains(strings.ToLower(text), w) {
+				out[i] += 1 / float32(len(words))
+			}
+		}
+	}
+	return out, nil
+}
+
 // withMeaning gives the fixture's index vectors.
 func (x *opsFixture) withMeaning(t *testing.T) {
 	t.Helper()
@@ -60,7 +74,8 @@ func (x *opsFixture) withMeaning(t *testing.T) {
 
 type aboutResult struct {
 	opsResult
-	FoundByMeaning []string `json:"foundByMeaning"`
+	FoundByMeaning    []string `json:"foundByMeaning"`
+	ComparedByMeaning int      `json:"comparedByMeaning"`
 }
 
 func (x *opsFixture) about(t *testing.T, user ulid.ULID, args map[string]any) aboutResult {
@@ -112,7 +127,7 @@ func TestAboutKeepsEveryFilter(t *testing.T) {
 		if clause == "in:anywhere" {
 			want = x.query(t, x.a.UserID, "in:anywhere in:anywhere", nil)
 		}
-		for _, q := range []string{`about:"quite another thing" ` + clause, clause + ` about:holiday`} {
+		for _, q := range []string{`about:"quite another thing" ` + clause, clause + ` about:holiday`, `like:` + x.ids["plain"].String() + ` ` + clause} {
 			got := x.about(t, x.a.UserID, map[string]any{"filter": map[string]any{"query": q}, "sort": byRank})
 			slices.Sort(got.IDs)
 			slices.Sort(want.IDs)
@@ -330,7 +345,7 @@ func TestSearchByMeaningIsAdvertised(t *testing.T) {
 				Operators []string `json:"operators"`
 				Revision  int      `json:"revision"`
 			}
-			if err := json.Unmarshal(c[capSearch], &v); err != nil || v.Revision != 3 || !slices.Contains(v.Operators, "from") {
+			if err := json.Unmarshal(c[capSearch], &v); err != nil || v.Revision != 5 || !slices.Contains(v.Operators, "from") {
 				t.Fatalf("search capability %s: %v", c[capSearch], err)
 			}
 			return v.Operators
@@ -367,5 +382,50 @@ func TestSearchByMeaningIsAdvertised(t *testing.T) {
 	}
 	if _, mErr := x.h.api.methods["Email/query"](t.Context(), x.a.UserID, mustJSON(t, map[string]any{"filter": map[string]any{"query": "money"}})); mErr != nil {
 		t.Errorf("an ordinary search: %+v", mErr)
+	}
+}
+
+// Messages like another one (#629).
+func TestLikeAnotherMessage(t *testing.T) {
+	x := newOpsFixture(t)
+	x.withMeaning(t)
+	for name, id := range x.ids {
+		q := "like:" + id.String()
+		raw, mErr := x.h.api.methods["Email/query"](context.Background(), x.a.UserID, mustJSON(t, map[string]any{"filter": map[string]any{"query": q}, "sort": byRank}))
+		if mErr != nil { // the fixture has mail of the other user as well
+			if mErr.Type != errInvalidArguments || !mErr.NothingToCompare {
+				t.Errorf("%s: %+v", name, mErr)
+			}
+			continue
+		}
+		var got aboutResult
+		if err := json.Unmarshal(raw, &got); err != nil {
+			t.Fatal(err)
+		}
+		if len(got.IDs) > 0 && got.IDs[0] == id.String() && slices.Contains(got.FoundByMeaning, id.String()) {
+			t.Errorf("%s: found by meaning, though it is the message asked about", name)
+		}
+		if got.ComparedByMeaning < len(got.IDs) || got.ComparedByMeaning == 0 {
+			t.Errorf("%s: %d compared for %d found", name, got.ComparedByMeaning, len(got.IDs))
+		}
+	}
+	plain := x.ids["plain"].String()
+	got := x.about(t, x.a.UserID, map[string]any{"filter": map[string]any{"query": "like:" + strings.ToLower(plain)}, "sort": byRank})
+	if len(got.IDs) < 2 || got.IDs[0] != plain || len(got.FoundByMeaning) != len(got.IDs)-1 {
+		t.Errorf("like: = %+v, want the message itself and then others", got)
+	}
+	ask := func(user ulid.ULID, q string) *MethodError {
+		_, mErr := x.h.api.methods["Email/query"](context.Background(), user, mustJSON(t, map[string]any{"filter": map[string]any{"query": q}}))
+		return mErr
+	}
+	// Another user's message looks like one that is not there.
+	theirs, none := ask(x.b.UserID, "like:"+plain), ask(x.b.UserID, "like:"+ulid.Make().String())
+	if theirs == nil || none == nil || *theirs != *none || !none.NothingToCompare {
+		t.Errorf("another user's message: %+v, no message: %+v", theirs, none)
+	}
+	for _, q := range []string{"like:holiday", "-like:" + plain, "like:" + plain + " OR invoice", "like:" + plain + " about:holiday", "like:" + plain + " like:" + plain} {
+		if mErr := ask(x.a.UserID, q); mErr == nil || mErr.Type != errInvalidArguments || mErr.NothingToCompare || !strings.Contains(mErr.Description, "like:") {
+			t.Errorf("%s: %+v", q, mErr)
+		}
 	}
 }

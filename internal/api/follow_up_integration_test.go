@@ -63,6 +63,83 @@ func fuList(t *testing.T, h *composeHarness, user ulid.ULID) (ids []string, item
 	return ids, items, res
 }
 
+// fuChanged records a change the way the store does, for a test that edits a
+// table directly.
+func fuChanged(t *testing.T, h *composeHarness, user ulid.ULID, kind store.ObjectType, id ulid.ULID) {
+	t.Helper()
+	if err := h.store.UserTx(context.Background(), user, func(tx *store.UserTx) error {
+		_, err := tx.AppendChange(context.Background(), kind, id, store.OpUpdated)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The answer is reused until something it depends on changes (#583). An edit
+// that records no change is the probe: it stays unseen exactly as long as the
+// kept answer is used.
+func TestFollowUpAnswerIsReused(t *testing.T) {
+	h := newComposeHarness(t)
+	ctx := context.Background()
+	x := seedRLSUser(t, h.super, "fuc-"+strings.ToLower(store.NewULID().String()))
+	f := x.apiFixture
+	var me string
+	if err := h.super.QueryRow(ctx, `SELECT address FROM app.identities WHERE id = $1`, x.IdentityID.String()).Scan(&me); err != nil {
+		t.Fatal(err)
+	}
+	mail := fuMail(t, h, f, fuThread(t, h, f), me, "ann@example.org", "Plans", 10, "")
+	subject := func() string {
+		t.Helper()
+		_, items, _ := fuList(t, h, f.UserID)
+		if len(items) != 1 {
+			t.Fatalf("%d nudges, want 1", len(items))
+		}
+		return items[0]["subject"].(string)
+	}
+	quietly := func(s string) {
+		t.Helper()
+		if _, err := h.super.Exec(ctx, `UPDATE app.messages SET subject = $2 WHERE id = $1`, mail.String(), s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := subject(); got != "Plans" {
+		t.Fatalf("first answer: %q", got)
+	}
+	last := "Plans"
+	for i, kind := range []store.ObjectType{store.ObjectEmail, store.ObjectMailbox, store.ObjectThread,
+		store.ObjectIdentity, store.ObjectEmailSubmission} {
+		next := fmt.Sprintf("Plans %d", i)
+		quietly(next)
+		if got := subject(); got != last {
+			t.Fatalf("nothing recorded, yet the answer was worked out again: %q", got)
+		}
+		fuChanged(t, h, f.UserID, kind, mail)
+		if got := subject(); got != next {
+			t.Fatalf("%s changed, but the old answer was used: %q, want %q", kind, got, next)
+		}
+		last = next
+	}
+
+	// Time alone also ends it.
+	quietly("Later")
+	real := followUpTimeNow
+	defer func() { followUpTimeNow = real }()
+	followUpTimeNow = func() time.Time { return real().Add(followUpAnswerMaxAge) }
+	if got := subject(); got != "Later" {
+		t.Fatalf("after %s: %q", followUpAnswerMaxAge, got)
+	}
+	followUpTimeNow = real
+
+	// A change made through the API is seen at once.
+	subject() // keep an answer from now
+	call(t, h.api.emailSet, f.UserID, map[string]any{"update": map[string]any{
+		mail.String(): map[string]any{"snoozedUntil": time.Now().UTC().Add(24 * time.Hour).Format(time.RFC3339)},
+	}})
+	if ids, _, _ := fuList(t, h, f.UserID); len(ids) != 0 {
+		t.Fatalf("snoozed through the API, still listed: %v", ids)
+	}
+}
+
 // FollowUp/get and /set end to end (#58): the default settings nudge only
 // unanswered sent mail at seven days; the inbound nudge is opt-in; Done is
 // stored, appends one Email change row, and never resurfaces.
@@ -140,6 +217,7 @@ func TestFollowUpEndToEnd(t *testing.T) {
 	if _, err := h.super.Exec(ctx, `UPDATE app.messages SET snoozed_until = now() + interval '1 day' WHERE id = $1`, inbound.String()); err != nil {
 		t.Fatal(err)
 	}
+	fuChanged(t, h, f.UserID, store.ObjectEmail, inbound)
 	if ids, _, _ = fuList(t, h, f.UserID); fmt.Sprint(ids) != fmt.Sprint([]string{bobsAnswer.String() + ":inbound"}) {
 		t.Fatalf("snoozed nudge still listed: %v", ids)
 	}
@@ -153,6 +231,7 @@ func TestFollowUpEndToEnd(t *testing.T) {
 	if _, err := h.super.Exec(ctx, `UPDATE app.messages SET snoozed_until = NULL WHERE id = $1`, inbound.String()); err != nil {
 		t.Fatal(err)
 	}
+	fuChanged(t, h, f.UserID, store.ObjectEmail, inbound)
 	if ids, _, _ = fuList(t, h, f.UserID); len(ids) != 0 {
 		t.Fatalf("both switched off, still listed: %v", ids)
 	}

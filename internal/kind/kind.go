@@ -100,6 +100,9 @@ type Facts struct {
 	FromName    string
 
 	Subject string
+	// Preview is the start of the text, as the list shows it. Only SignIn reads it, and
+	// it is empty for encrypted mail.
+	Preview string
 
 	// ListID is List-Id (RFC 2919), ListUnsubscribe is List-Unsubscribe
 	// (RFC 2369), and ListUnsubscribePost is List-Unsubscribe-Post (RFC 8058) —

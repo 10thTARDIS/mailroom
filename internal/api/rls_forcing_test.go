@@ -215,6 +215,8 @@ var crossUserProbedMethods = map[string]bool{
 	"AppDevice/get": true,
 	// An app's own notifications: never another user's registration.
 	"AppDevice/setPush": true,
+	// The notifications that wait for it: never another user's, which name who wrote.
+	"AppDevice/collect": true,
 
 	// Agent access (#49): another user's keys, their audit and their approval
 	// queue.

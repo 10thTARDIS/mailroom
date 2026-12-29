@@ -16,6 +16,12 @@ import (
 type fakeResolver struct {
 	labels   map[string]ulid.ULID
 	accounts map[string]ulid.ULID
+	groups   map[string][]string
+}
+
+func (r *fakeResolver) GroupAddresses(_ context.Context, _ ulid.ULID, name string, limit int) ([]string, bool, error) {
+	a, ok := r.groups[strings.ToLower(name)]
+	return a[:min(len(a), limit)], ok, nil
 }
 
 func (r *fakeResolver) LabelIDByName(_ context.Context, _ ulid.ULID, name string) (ulid.ULID, bool, error) {

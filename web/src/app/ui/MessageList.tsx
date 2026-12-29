@@ -342,9 +342,20 @@ export function MessageList(props: Props): JSX.Element {
           {t("search.unavailable")}
         </p>
       ) : null}
+      {list.fromDevice ? (
+        <p className="empty" role="status">
+          {list.onlyServer.length > 0
+            ? t("search.onlyServer", { parts: list.onlyServer.join(", ") })
+            : t(list.loading ? "list.fromDevice.waiting" : "list.fromDevice")}
+        </p>
+      ) : null}
       {list.error ? (
         <p className="empty error" role="alert">
-          {list.error}
+          {list.noGroup
+            ? t("search.noGroup", { name: stripBidiControls(list.noGroup) })
+            : list.nothingToCompare
+              ? t("search.nothingToCompare")
+              : list.error}
         </p>
       ) : null}
 
@@ -581,7 +592,7 @@ export function MessageList(props: Props): JSX.Element {
       </ul>
 
       {list.loading ? <p className="empty">{t("list.loading")}</p> : null}
-      {!list.loading && rows.length === 0 && !list.searchUnavailable ? (
+      {!list.loading && rows.length === 0 && !list.noGroup && !list.nothingToCompare && !list.searchUnavailable && list.onlyServer.length === 0 ? (
         // An empty queue is an ACHIEVEMENT — nothing is waiting on you — and
         // saying "Nothing here" would file it alongside an empty Trash.
         props.inNeedsCategory ? (

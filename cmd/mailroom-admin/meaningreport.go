@@ -140,7 +140,7 @@ func printMeaningReport(w io.Writer, r search.MeaningReport, have search.Meaning
 	p("    no subject or text: never found      %d\n", r.Empty)
 	p("  Attachments are never used for this. Ordinary search still finds their words.\n")
 
-	p("\n  By pieces of about 1,000 characters\n")
+	p("\n  By pieces of about 500 characters\n")
 	for n, count := range r.ByPieces {
 		if n > 0 {
 			p("    %d                                    %d\n", n, count)
@@ -170,8 +170,8 @@ func printMeaningReport(w io.Writer, r search.MeaningReport, have search.Meaning
 		return
 	}
 	p("    made with                            %s\n", have.Model)
-	if model != nil && model.ModelID() != have.Model {
-		p("    that is another model than this version's: it will be made again\n")
+	if model != nil && search.MeaningModel(model) != have.Model {
+		p("    this version makes them in another way: they will be made again\n")
 	}
 	p("    messages found by meaning            %d of %d\n", have.Messages, r.Messages-r.Empty)
 	p("    changes not in the index yet         %d\n", behind)

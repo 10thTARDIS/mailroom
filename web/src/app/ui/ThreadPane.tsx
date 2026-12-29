@@ -41,7 +41,7 @@ import type { JSX } from "react";
 import { effectiveEmail } from "@mailroom/client-core/sync";
 import type { EffectiveEmail, MailState } from "@mailroom/client-core/sync";
 import { KEYWORD_DRAFT } from "@mailroom/client-core/jmap";
-import { isInJunk } from "@mailroom/client-core/mail";
+import { isInJunk, likeQuery } from "@mailroom/client-core/mail";
 import { formatWake } from "@mailroom/client-core/mail";
 import { senderIdentity, stripBidiControls } from "@mailroom/client-core/mail";
 import { mailroomVerified, senderAuthNotice } from "@mailroom/client-core/mail";
@@ -116,7 +116,7 @@ interface Props {
   email: EffectiveEmail;
   onClose: () => void;
   onReply: () => void;
-  /** Reply all (#646) — see ui/compose/recipients.ts for who it addresses and
+  /** Reply all (#646) — see client-core recipients.ts for who it addresses and
    * why that differs from Reply. */
   onReplyAll: () => void;
   onArchive: () => void;
@@ -1314,7 +1314,7 @@ export function ThreadPane({
   backLabel,
 }: Props): JSX.Element {
   const state = useMailState();
-  const { sync, client } = useApp();
+  const { sync, client, setView } = useApp();
   /** On the phone the toolbar docks to the bottom at the thumb and carries four
    * buttons; Mute MOVES INTO the More menu rather than being hidden, which is a
    * different set of children and therefore not something CSS can do
@@ -1429,6 +1429,11 @@ export function ThreadPane({
     // — a route with no areas has nothing to file into.
     ...(onRefile ? [{ key: "refile", label: t("pane.menu.refile"), onSelect: onRefile }] : []),
     { key: "rule", label: t("rules.fromMessage"), onSelect: onCreateRule },
+    // The messages closest in meaning (#629), in the ordinary result list, where they can
+    // be checked, filed or labeled together and undone.
+    ...(client.findsByMeaning()
+      ? [{ key: "like", label: t("pane.menu.like"), onSelect: () => setView({ kind: "search", query: likeQuery(email.id) }) }]
+      : []),
     { key: "print", label: t("action.print"), onSelect: onPrint },
     { key: "viewSource", label: t("pane.menu.viewSource"), onSelect: () => setShowSource(true) },
     // Only for a message the classifier still has an open question about

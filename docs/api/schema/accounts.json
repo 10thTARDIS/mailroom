@@ -1178,6 +1178,9 @@
               "string",
               "null"
             ]
+          },
+          "contacts": {
+            "type": "boolean"
           }
         },
         "required": [

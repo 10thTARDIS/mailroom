@@ -821,11 +821,11 @@ func (in *Ingestor) ingestNew(ctx context.Context, tx *store.UserTx, userID ulid
 	// message we already store is correctly not gated (store.QuotaAdmits admits a
 	// delta <= 0 anyway). Delta is the STORED (ciphertext) size, matching what
 	// StorageQuota sums (app.blobs.size_stored).
-	limit, used, err := tx.StorageQuota(ctx)
+	limit, used, fits, err := tx.StorageRoom(ctx, storedSize)
 	if err != nil {
 		return err
 	}
-	if !store.QuotaAdmits(limit, used, storedSize) {
+	if !fits {
 		return &QuotaExhaustedError{Used: used, Limit: limit}
 	}
 
@@ -1513,7 +1513,13 @@ func (in *Ingestor) scoreMessage(ctx context.Context, tx *store.UserTx, userID, 
 	if in.scorer == nil {
 		return
 	}
-	score, modelVersion, topFeatures, err := in.scorer.ScoreMessage(ctx, userID, in.mlFacts(ctx, tx, proj, parsed, prov, addressed))
+	facts := in.mlFacts(ctx, tx, proj, parsed, prov, addressed)
+	var err error
+	if facts.SignInCode, err = tx.SignInImportant(ctx, msgID); err != nil {
+		slog.WarnContext(ctx, "ingest: could not tell whether this is a sign-in code; scoring it like other mail",
+			"message_id", msgID.String(), "err", err)
+	}
+	score, modelVersion, topFeatures, err := in.scorer.ScoreMessage(ctx, userID, facts)
 	if err != nil {
 		slog.WarnContext(ctx, "ingest: priority scoring failed; message delivered unscored",
 			"message_id", msgID.String(), "err", err)
@@ -1730,6 +1736,7 @@ func tabFactsFor(p projection, recipientCount int) kind.Facts {
 		FromAddress:         p.FromAddress,
 		FromDomain:          domain,
 		Subject:             p.Subject,
+		Preview:             p.Snippet,
 		ListID:              p.ListID,
 		ListUnsubscribe:     p.ListUnsubscribe,
 		ListUnsubscribePost: p.ListUnsubscribePost,

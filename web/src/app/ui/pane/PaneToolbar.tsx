@@ -88,7 +88,7 @@ export interface PaneToolbarProps {
   onSnooze: () => void;
   onMute: () => void;
   onReply: () => void;
-  /** Reply all (#646), beside Reply — see ui/compose/recipients.ts for who it
+  /** Reply all (#646), beside Reply — see client-core recipients.ts for who it
    * addresses and why that differs from Reply. */
   onReplyAll: () => void;
   /** Whether the message is above the line now (#392): the matching verb is

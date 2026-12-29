@@ -51,7 +51,17 @@ func TestCountDueJobsSeesUserJobsThatARawCountCannot(t *testing.T) {
 
 	// Deltas, not absolutes: the harness database is shared with whatever else
 	// this package seeded, so an absolute count would be asserting about rows
-	// this test did not create.
+	// this test did not create. Another test's job can also come due between the
+	// two counts, so those are counted by themselves and taken off.
+	others := func() (n int64) {
+		t.Helper()
+		if err := h.super.QueryRow(ctx, `SELECT count(*) FROM app.jobs
+			WHERE state = 'pending' AND fire_at <= now() AND coalesce(idempotency_key, '') NOT LIKE 'count-%'`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	othersBefore := others()
 	before, err := countDue(ctx, t, s)
 	if err != nil {
 		t.Fatal(err)
@@ -99,7 +109,7 @@ func TestCountDueJobsSeesUserJobsThatARawCountCannot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := after - before; got != 3 {
+	if got := after - before - (others() - othersBefore); got != 3 {
 		t.Errorf("app.count_due_jobs counted %d new due jobs, want 3 "+
 			"(one per user plus one system job; the future-dated and running rows "+
 			"must not count)", got)

@@ -28,6 +28,7 @@ import (
 	"golang.org/x/net/publicsuffix"
 
 	"mailroom/internal/egress"
+	"mailroom/internal/xoauth2"
 )
 
 // PrivateHostsSetting names the operator's list of hosts allowed to have a
@@ -138,6 +139,8 @@ type Client struct {
 	server             *url.URL
 	username, password string
 	allowed            map[string]bool
+	// tokens, when set, take the place of the user name and password (google.go).
+	tokens xoauth2.TokenSource
 }
 
 // NewClient prepares a client. server is what the user typed; allowedHosts are
@@ -228,6 +231,9 @@ func hostLabel(u *url.URL) string {
 // mayContact reports whether the password may go to u's host, which asciiHost
 // has been over.
 func (c *Client) mayContact(u *url.URL) bool {
+	if c.tokens != nil {
+		return hostLabel(u) == hostLabel(c.server)
+	}
 	if c.allowed[hostLabel(u)] {
 		return true
 	}
@@ -274,16 +280,20 @@ func (c *Client) do(ctx context.Context, method string, u *url.URL, header map[s
 		if !c.mayContact(u) {
 			return nil, &HostError{Host: hostLabel(u)}
 		}
-		req, err := http.NewRequestWithContext(ctx, method, u.String(), bytes.NewReader(body))
+		resp, err := c.send(ctx, func() (*http.Request, error) {
+			req, err := http.NewRequestWithContext(ctx, method, u.String(), bytes.NewReader(body))
+			if err != nil {
+				return nil, fmt.Errorf("carddav: build request: %w", err)
+			}
+			for k, v := range header {
+				req.Header.Set(k, v)
+			}
+			return req, nil
+		})
 		if err != nil {
-			return nil, fmt.Errorf("carddav: build request: %w", err)
-		}
-		for k, v := range header {
-			req.Header.Set(k, v)
-		}
-		req.SetBasicAuth(c.username, c.password)
-		resp, err := c.t.doer(u.Hostname()).Do(req)
-		if err != nil {
+			if errors.Is(err, ErrPassword) || errors.Is(err, ErrNotAllowed) {
+				return nil, err
+			}
 			if errors.Is(err, egress.ErrBlockedAddress) {
 				return nil, fmt.Errorf("%w (%s)", ErrPrivateAddress, hostLabel(u))
 			}

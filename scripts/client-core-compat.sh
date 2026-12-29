@@ -207,6 +207,7 @@ docker create --name "$SRV" --network "$NET" --network-alias mailroom -w /src \
     set -eu
     go build -buildvcs=false -o /out/mailroom ./cmd/mailroom
     go build -buildvcs=false -o /out/mailroom-import ./cmd/mailroom-import
+    go build -buildvcs=false -o /out/mailroom-admin ./cmd/mailroom-admin
     mkdir -p /data/blobs /data/search
     # Once per container, not per start: reset_to_seed restarts the server, and a
     # new master key would leave every stored key (and so every body, attachment
@@ -224,6 +225,10 @@ wait_for "mailroom /readyz" 600 "$SRV" docker exec "$SRV" curl -sf http://127.0.
 echo "--- seed"
 n=$(sql -tA -c "WITH u AS (UPDATE app.accounts SET sync_enabled = false WHERE name = 'compat' RETURNING 1) SELECT count(*) FROM u")
 [ "$n" = 1 ] || { echo "FATAL: expected to find the declared account 'compat' (found $n); server log:" >&2; docker logs --tail 40 "$SRV" >&2; exit 1; }
+# The checker for people who publish an app (docs/admin/app-publishing.md) has to accept
+# the test client, which is a complete app website.
+echo "--- app-client-check"
+docker exec -e SSL_CERT_FILE=/cert/cert.pem "$SRV" /out/mailroom-admin app-client-check --allow-private "$CLIENT_ID"
 docker exec "$SRV" /out/mailroom-import --subject compat-operator --account compat --quiet /seed/Inbox
 # The roles an IMAP sync would have given the folders: the importer files mail into
 # "Imported/Inbox" with no role on purpose, and archive, trash, drafts and sent have

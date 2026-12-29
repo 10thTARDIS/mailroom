@@ -28,7 +28,7 @@
 // answered") and it is what makes the fact useful: most first-time recipients
 // have no Contact row at all.
 
-import type { Contact, RecipientKeyInfo } from "@mailroom/client-core/jmap";
+import type { Contact, RecipientKeyInfo } from "./jmap/types";
 
 export type ChipKeyFact = "held" | "none" | "unknown" | "expired" | "revoked";
 
@@ -101,12 +101,18 @@ export function looksLikeAddress(s: string): boolean {
 /** `Name <a@b>` → `{name: "Name", address: "a@b"}`; a bare address → no name.
  * Angle brackets and surrounding quotes are stripped; nothing else is. */
 export function parseChip(raw: string): Chip | null {
-  const s = raw.trim().replace(/,\s*$/, "").trim();
+  let s = raw.trim();
+  if (s.endsWith(",")) s = s.slice(0, -1).trim();
   if (s === "") return null;
-  const m = /^(.*?)\s*<([^>]+)>$/.exec(s);
-  if (m && m[2]) {
-    const name = (m[1] ?? "").trim().replace(/^"(.*)"$/, "$1").trim();
-    return { address: m[2].trim(), name: name === "" ? null : name };
+  // By position and not with one regex: that takes time in the square of a long run of
+  // spaces or of "<", and what is pasted here can be anything.
+  if (s.endsWith(">")) {
+    const lt = s.indexOf("<", s.lastIndexOf(">", s.length - 2) + 1);
+    const before = lt < 0 ? "" : s.slice(0, lt).trimEnd();
+    if (lt >= 0 && lt < s.length - 2 && !/[\n\r\u2028\u2029]/.test(before)) {
+      const name = before.trimStart().replace(/^"(.*)"$/, "$1").trim();
+      return { address: s.slice(lt + 1, -1).trim(), name: name === "" ? null : name };
+    }
   }
   return { address: s.replace(/^<|>$/g, ""), name: null };
 }
@@ -129,7 +135,9 @@ export function parseChip(raw: string): Chip | null {
  */
 export function parseChips(input: string): { chips: Chip[]; rest: string } {
   const parts = input.split(/[,;\n]/);
-  const endsWithSeparator = /[,;\n]\s*$/.test(input);
+  // A separator with only white space after it. A line end is both.
+  const kept = input.trimEnd();
+  const endsWithSeparator = kept.endsWith(",") || kept.endsWith(";") || input.slice(kept.length).includes("\n");
   const tail = endsWithSeparator ? "" : (parts.pop() ?? "");
   const chips: Chip[] = [];
   for (const part of parts) {

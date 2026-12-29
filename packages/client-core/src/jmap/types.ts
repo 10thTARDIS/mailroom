@@ -366,17 +366,28 @@ export interface DevicePush {
   id: Id;
   notifyMode: PushMode;
   showMessage: boolean;
+  /** True when nothing can send to the phone, so that it fetches (`collectPush`). */
+  collects?: boolean;
   createdAt: string;
   /** Set when the push service said that the endpoint is gone: register again. */
   expiredAt: string | null;
 }
 
 /** What an app sends to `AppDevice/setPush`: a registration (`endpoint` and `keys`
- * together), or only the choices to change. An absent choice stays as it was. */
+ * together, or `collect` for a phone that nothing can send to), or only the choices to change. An absent choice stays as it was. */
 export type DevicePushInput = { notifyMode?: PushMode; showMessage?: boolean } & (
-  | { endpoint: string; keys: { p256dh: string; auth: string } }
-  | { endpoint?: undefined; keys?: undefined }
+  | { endpoint: string; keys: { p256dh: string; auth: string }; collect?: undefined }
+  | { collect: true; endpoint?: undefined; keys?: undefined }
+  | { endpoint?: undefined; keys?: undefined; collect?: undefined }
 );
+
+/** What waits for a phone that fetches its notifications. */
+export interface CollectedPush {
+  /** Null when the device is no longer registered, for example removed in a browser. */
+  push: DevicePush | null;
+  /** Oldest first. `notification` is what other devices are sent. */
+  list: Array<{ id: Id; notification: Record<string, unknown> }>;
+}
 
 /**
  * The merged Activity list (ADR-053): what happened to the user's mail and
@@ -1030,6 +1041,9 @@ export interface AddressBookAccount {
   /** For `needsHost`, the host to agree to; otherwise words for people. */
   stateDetail: string;
   checkedAt: string | null;
+  /** The Google mail account whose sign-in it uses; null for one with a password, and
+   * once that mail account is gone. Absent before contacts revision 3. */
+  mailAccountId?: Id | null;
 }
 
 /** One address book on such a server. */
@@ -1163,6 +1177,10 @@ export interface AddressBookSignIn {
 export interface MethodErrorArgs {
   type: string;
   description?: string;
+  /** The contact group a search names and the user does not have (#523). */
+  unknownGroup?: string;
+  /** The message of a `like:` search has no text to compare, or is not there (#629). */
+  nothingToCompare?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -1445,6 +1463,8 @@ export interface QueryResult {
   /** Mailroom extension (urn:mailroom:search revision 2, ADR-067): those of `ids` that
    * an `about:` found only by meaning. They have no words to highlight. */
   foundByMeaning?: Id[];
+  /** How many messages an `about:` or a `like:` compared. */
+  comparedByMeaning?: number;
 }
 
 /**
@@ -3711,6 +3731,10 @@ export interface LearnedSender {
   address: LearnedSenderEvidence;
   domain: LearnedSenderEvidence & { domain: string };
   decidedBy: "address" | "domain" | "none";
+  /** The kind of mail the entry is about, which is the message's: newsletters and
+   * advertising, sign-in codes, other notices, or mail a person wrote. Null for all of the
+   * sender's mail. Absent on an older server. */
+  kind?: "bulk" | "code" | "event" | "person" | null;
   trusted: boolean;
   /**
    * False when the address is at one of the user's own identity domains: mail

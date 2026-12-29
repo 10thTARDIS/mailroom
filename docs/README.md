@@ -31,6 +31,7 @@ The [user guide](guide/README.md) covers everything in the app and assumes no te
 
 - [Developing Mailroom](development.md): layout, tests and house rules.
 - [The notification relay](relay.md): only for whoever publishes an iPhone app.
+- [Publish an app](admin/app-publishing.md): only for whoever publishes a build of the phone app.
 - [Wording](wording.md): how Mailroom writes, and the glossary of terms.
 - [Translating](translating.md): how to add a language to the app, and what a reviewer checks.
 - [Contributing](../CONTRIBUTING.md) and the [security policy](../SECURITY.md).

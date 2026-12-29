@@ -97,6 +97,10 @@ func (noNames) AccountIDByName(context.Context, ulid.ULID, string) (ulid.ULID, b
 	return ulid.ULID{}, false, nil
 }
 
+func (noNames) GroupAddresses(context.Context, ulid.ULID, string, int) ([]string, bool, error) {
+	return nil, false, nil
+}
+
 // Index is the corpus in a search backend, behind the real indexer and search
 // service. Close releases it; the directory is the caller's to remove.
 type Index struct {
@@ -134,14 +138,18 @@ func NewIndex(ctx context.Context, dir string, open search.BackendFactory, c Cor
 	return out, nil
 }
 
-// Meaning ranks by how close messages are in meaning. The index needs an embedder.
+// Meaning ranks by how close messages are in meaning, as a search does. The index needs an embedder.
 func (x *Index) Meaning() Ranker {
 	return RankerFunc(func(ctx context.Context, query string, k int) ([]ulid.ULID, error) {
 		r, err := x.ix.Rank(ctx, corpusUser, query)
 		if err != nil {
 			return nil, err
 		}
-		found := r.Next(k)
+		found, err := x.svc.OrderByWords(ctx, corpusUser, query, r.Next(search.MaxByMeaning))
+		if err != nil {
+			return nil, err
+		}
+		found = found[:min(k, len(found))]
 		ids := make([]ulid.ULID, len(found))
 		for i, s := range found {
 			ids[i] = s.ID

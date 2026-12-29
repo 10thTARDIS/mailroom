@@ -119,7 +119,7 @@ function ComposeForRef({
    *
    * A forward quotes the parent and re-attaches its parts; a resumed draft needs
    * its body and its attachments. A REPLY (and reply all) NOW NEEDS IT TOO
-   * (#646): `replyRecipients` (ui/compose/recipients.ts) reads the parent's
+   * (#646): `replyRecipients` (client-core recipients.ts) reads the parent's
    * Reply-To, To and Cc to decide who a reply goes to, and none of those travel
    * on the LIST's copy of a message — `EMAIL_LIST_PROPERTIES` (core/jmap/types.ts)
    * carries `from` alone. A reply opened straight from a list row, before this,
@@ -291,7 +291,7 @@ function ComposeForRef({
       intent={intent}
       placement={placement}
       // The account the list beneath is scoped to — what "your primary address"
-      // is measured in (ui/compose/from.ts). The LIST route's, not the current
+      // is measured in (client-core sendingAddress.ts). The LIST route's, not the current
       // one's, for the same reason everything else here reads it: settings sits on
       // top of the list without changing it.
       scope={listRoute.acct ?? null}

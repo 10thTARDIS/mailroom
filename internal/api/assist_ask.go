@@ -80,10 +80,31 @@ func (a *API) assistRead(ctx context.Context, userID, id ulid.ULID, thread bool,
 		return out, &MethodError{Type: errAssistNothing}
 	}
 	var list []store.AIMessage
+	own := map[ulid.ULID]bool{}
 	if mErr := a.withUserTx(ctx, userID, func(tx *store.UserTx) *MethodError {
 		var err error
 		if list, out.cut, err = tx.AIMessages(ctx, id, thread); err != nil {
 			return &MethodError{Type: errServerFail, Description: err.Error()}
+		}
+		if !thread {
+			return nil
+		}
+		// In a conversation it matters who said what. A sender can write any From, so only
+		// where a message is says that it is the reader's own (AuthSelfFacts).
+		self, err := tx.AuthSelfFacts(ctx)
+		if err != nil {
+			return &MethodError{Type: errServerFail, Description: err.Error()}
+		}
+		ids := make([]ulid.ULID, len(list))
+		for i, m := range list {
+			ids[i] = m.ID
+		}
+		in, err := tx.LiveMailboxIDs(ctx, ids)
+		if err != nil {
+			return &MethodError{Type: errServerFail, Description: err.Error()}
+		}
+		for id, mailboxes := range in {
+			own[id] = self.IsSelf(mailboxes)
 		}
 		return nil
 	}); mErr != nil {
@@ -110,7 +131,7 @@ func (a *API) assistRead(ctx context.Context, userID, id ulid.ULID, thread bool,
 			from, _, _ = strings.Cut(m.FromAddress, "@") // the address itself is not sent
 		}
 		out.ids = append(out.ids, m.ID)
-		out.messages = append(out.messages, assist.Message{From: from, Date: m.ReceivedAt.In(loc), Subject: m.Subject, Text: text})
+		out.messages = append(out.messages, assist.Message{From: from, Own: own[m.ID], Date: m.ReceivedAt.In(loc), Subject: m.Subject, Text: text})
 	}
 	if len(out.messages) == 0 {
 		why := "there is no such message that AI help may read"
@@ -245,7 +266,7 @@ func assistLanguage(tag string) (string, *MethodError) {
 // material puts mail into a prompt as far as it fits, and counts what did not.
 func (r *assistMail) material(m config.AIProvider, prompt func(assist.Material) assist.Prompt, most int64) assist.Material {
 	empty := prompt(assist.Material{})
-	room := assist.Room(m, empty.System, empty.MaxTokens)
+	room := assist.Room(m, empty.System+empty.User, empty.MaxTokens)
 	if most > 0 {
 		room = min(room, most)
 	}
@@ -342,7 +363,7 @@ func (a *API) assistFindDates(ctx context.Context, userID ulid.ULID, rawArgs jso
 	if err != nil {
 		return nil, assistError(err)
 	}
-	todos, _, err := assist.Todos(answer.Text, mail.messages[0])
+	todos, _, err := assist.Todos(answer.Text, mail.messages[0], mat)
 	if err != nil {
 		return nil, assistError(err)
 	}
@@ -419,9 +440,8 @@ func (a *API) assistDraftReplies(ctx context.Context, userID ulid.ULID, rawArgs 
 	if mErr != nil {
 		return nil, mErr
 	}
-	prompt := func(mat assist.Material) assist.Prompt { return assist.ReplyPrompt(mat, "") }
-	mat := mail.material(m, prompt, 0)
-	answer, err := a.assist.Ask(ctx, userID, assist.Question{Feature: assist.FeatureReply, Messages: 1, Prompt: prompt(mat)}, nil)
+	mat := mail.material(m, assist.ReplyPrompt, 0)
+	answer, err := a.assist.Ask(ctx, userID, assist.Question{Feature: assist.FeatureReply, Messages: 1, Prompt: assist.ReplyPrompt(mat)}, nil)
 	if err != nil {
 		return nil, assistError(err)
 	}

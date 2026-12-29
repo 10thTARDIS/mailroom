@@ -17,8 +17,8 @@ beyond `revision` and `stability`.
 | Revision | Release | Added |
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
-| 2 | 2.2.0 | `browser`, `system` and `deviceUnnamed` on SignedInDevice: the facts behind `description`, so a client can say them in the reader's language. |
-| 3 | 2.5.0 | `AppDevice/setPush`: an app registers the phone it runs on for notifications. `push` on SignedInDevice. |
+| 2 | 2.3.0 | `browser`, `system` and `deviceUnnamed` on SignedInDevice: the facts behind `description`, so a client can say them in the reader's language. |
+| 3 | 2.5.0 | `AppDevice/setPush`: an app registers the phone it runs on for notifications. `AppDevice/collect`: a phone that nothing can send to fetches them. `push` on SignedInDevice. |
 
 ## Capability object
 
@@ -206,10 +206,11 @@ Properties of `push`. An unknown one is refused.
 |---|---|---|
 | `endpoint` | String | The Web Push endpoint, from the phone's distributor or from the publisher's relay. `https` only, at a public address. Together with `keys`; replaces what the device had. |
 | `keys` | Object | `p256dh` (the P-256 public key) and `auth` (16 bytes), both base64url. Write-only. |
+| `collect` | Boolean | `true`, instead of `endpoint` and `keys`: nothing can send to this phone, so it fetches its notifications with `AppDevice/collect`. Replaces what the device had. |
 | `notifyMode` | String | `all`, `above_line`, `vip` or `above_line_or_vip`, as on [WebPushSubscription](push.md). |
 | `showMessage` | Boolean | Whether notifications name the sender and the subject. |
 
-- Without `endpoint` and `keys`, only the choices given change.
+- Without `endpoint` and `keys`, and without `collect`, only the choices given change.
 - An absent `notifyMode` or `showMessage` keeps what the device had. A first
   registration gets `all` and `false`.
 - Create the endpoint with the server's `vapidPublicKey`, from the
@@ -245,9 +246,53 @@ more is sent: register again.
 ```json
 ["AppDevice/setPush", {
   "accountId": "01J0EXAMPLEACCOUNT0000000",
-  "push": { "id": "01J0EXAMPLEPUSH0000000001", "notifyMode": "all", "showMessage": true,
+  "push": { "id": "01J0EXAMPLEPUSH0000000001", "notifyMode": "all", "showMessage": true, "collects": false,
             "createdAt": "2026-03-01T07:00:00Z", "expiredAt": null }
 }, "c3"]
+```
+
+### AppDevice/collect
+
+Fetches the notifications that wait for a phone registered with `collect`. Which mail
+notifies, and what each notification says, was decided when the mail came, as for every
+other device.
+
+**Arguments**
+
+| Name | Type | Description |
+|---|---|---|
+| `accountId` | String | Optional, as above. |
+| `shown` | String[] | Optional. The ids of notifications the phone has shown, or does not need to: they are removed. At most 100. An unknown id is ignored. |
+
+**Response**
+
+| Name | Type | Description |
+|---|---|---|
+| `accountId` | String | The caller's account id. |
+| `push` | DevicePush\|null | The device's registration. `null` when it has none, for example because it was removed in a browser. |
+| `list` | Object[] | What waits, oldest first: `id`, and `notification`, the same object that is pushed to other devices. |
+
+- A notification stays until the phone says that it was shown. Show it, then send its id
+  with the next call.
+- At most 20 wait of each kind (mail, security alerts, other notices), for at most three days. One about a message that has been read is
+  removed. New messages that are only counted become one notification with the sum.
+- Signing the device out removes what waits.
+
+**Errors**: `invalidArguments`, `accountNotFound`, `serverFail`, and `forbidden` when the
+caller is not a first-party app device.
+
+```json
+["AppDevice/collect", { "shown": ["01J0EXAMPLENOTE0000000001"] }, "c4"]
+```
+
+```json
+["AppDevice/collect", {
+  "accountId": "01J0EXAMPLEACCOUNT0000000",
+  "push": { "id": "01J0EXAMPLEPUSH0000000001", "notifyMode": "all", "showMessage": false, "collects": true,
+            "createdAt": "2026-03-01T07:00:00Z", "expiredAt": null },
+  "list": [{ "id": "01J0EXAMPLENOTE0000000002",
+             "notification": { "title": "New mail", "body": "2 new messages in Work", "url": "/" } }]
+}, "c4"]
 ```
 
 ## Objects
@@ -259,6 +304,7 @@ more is sent: register again.
 | `id` | String | The id of the registration. A browser finds the same one in `WebPushSubscription/get` and can change or remove it there. |
 | `notifyMode` | String | What the device is told about. |
 | `showMessage` | Boolean | Whether its notifications name the sender and the subject. |
+| `collects` | Boolean | Whether the phone fetches its notifications (`AppDevice/collect`). |
 | `createdAt` | UTCDate | When it was registered. |
 | `expiredAt` | UTCDate\|null | When the push service said that the endpoint is gone. |
 

@@ -530,7 +530,7 @@ func TestPrincipalFromCallSitesAreReviewed(t *testing.T) {
 	reviewed := map[string]int{
 		// Key-only behavior (restrictions, paging, key-specific refusals): a
 		// device acts as a session here, which is the intent.
-		"changes.go": 1, "contact.go": 3, "decrypt.go": 1, "email.go": 9, "label.go": 1, "mailbox.go": 1,
+		"changes.go": 1, "contact.go": 3, "decrypt.go": 1, "email.go": 10, "label.go": 1, "mailbox.go": 1,
 		// session.go: the restricted key's name, isReadOnly, and AI help, which a key
 		// never sees and a device does.
 		"session.go": 4, "submission.go": 2, "agent_restrict.go": 2,
@@ -538,6 +538,9 @@ func TestPrincipalFromCallSitesAreReviewed(t *testing.T) {
 		"contact_create.go": 1, "contact_photo.go": 2,
 		// quoteOf is refused to every key; a device acts as a session (#456).
 		"quote.go": 1,
+		// A search by contact group is refused to keys, as groups are (ADR-079); a
+		// device may read them.
+		"search.go": 1,
 		// guardLinks is ignored for a key: an agent always reads real hrefs (#318).
 		"link_findings.go": 1,
 		// Session-only guards, each paired with deviceGuard / sessionOnlyGuard.

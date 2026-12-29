@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/oklog/ulid/v2"
 
@@ -56,6 +57,9 @@ type emailCreate struct {
 	// moves to Trash in the same transaction (keyCreateDraft). Refused to a
 	// session, which destroys the old version itself.
 	ReplacesEmailID string `json:"replacesEmailId"`
+	// IdempotencyKey is a Mailroom extension (urn:mailroom:compose, #306): a
+	// repeat of this create gets the draft the first one made (keyedCreateDraft).
+	IdempotencyKey *string `json:"idempotencyKey"`
 	// QuoteOf is a Mailroom extension (urn:mailroom:compose, #456): this draft is
 	// a reply to or forward of the named message, and the SERVER builds the
 	// quoted original into the body from that message's own stored bytes.
@@ -73,6 +77,72 @@ func replacesDraft(raw json.RawMessage) bool {
 		ReplacesEmailID *string `json:"replacesEmailId"`
 	}
 	return json.Unmarshal(raw, &c) == nil && c.ReplacesEmailID != nil
+}
+
+// draftCreateKey reads a create's idempotencyKey: "" when it has none. The
+// bounds are those of an EmailSubmission's key, and one outside them is refused
+// rather than cut short: a shortened key could be another draft's.
+func draftCreateKey(raw json.RawMessage) (string, *SetError) {
+	var c struct {
+		IdempotencyKey *string `json:"idempotencyKey"`
+	}
+	if json.Unmarshal(raw, &c) != nil || c.IdempotencyKey == nil {
+		return "", nil // a create that cannot be read is refused by createDraft
+	}
+	key := strings.TrimSpace(*c.IdempotencyKey)
+	if n := utf8.RuneCountInString(key); n < 8 || n > 200 || strings.ContainsRune(key, 0) {
+		return "", &SetError{Type: setInvalidProps, Properties: []string{"idempotencyKey"},
+			Description: "idempotencyKey must be between 8 and 200 characters"}
+	}
+	return key, nil
+}
+
+// draftKeyed reports whether any create carries an idempotencyKey.
+func draftKeyed(creates map[string]json.RawMessage) bool {
+	for _, raw := range creates {
+		if key, serr := draftCreateKey(raw); serr == nil && key != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// errDraftKeyDestroyed is a repeated create in a call that also destroys the
+// draft it would be answered with. That is a program using one key for two
+// versions of a draft, and going on would delete the text of both.
+var errDraftKeyDestroyed = &MethodError{Type: errInvalidArguments,
+	Description: "this idempotencyKey belongs to the draft being destroyed; each version of a draft needs its own"}
+
+// keyedCreateDraft is one create by a session that carries an idempotencyKey: the
+// draft an earlier create with the key made, with alreadySaved, or a new one. The
+// caller (emailSet) holds the lock that makes a racing repeat wait for this one.
+//
+// The message may have been sent or moved to Trash since. It is still the answer:
+// the program asks what became of its create, and a second draft of a message that
+// was sent is the thing this prevents.
+func (a *API) keyedCreateDraft(ctx context.Context, tx *store.UserTx, userID ulid.ULID, key string, raw json.RawMessage) (map[string]any, ulid.ULID, *SetError, error) {
+	id, found, err := tx.DraftByCreateKey(ctx, key)
+	if err != nil {
+		return nil, ulid.ULID{}, nil, err
+	}
+	if found {
+		obj := map[string]any{"id": id.String()}
+		if views, err := tx.GetEmails(ctx, []ulid.ULID{id}); err != nil {
+			return nil, ulid.ULID{}, nil, err
+		} else if len(views) == 1 {
+			obj = emailObject(views[0], nil, nil)
+		}
+		obj["alreadySaved"] = true
+		return obj, id, nil, nil
+	}
+	obj, id, serr := a.createDraft(ctx, tx, userID, raw)
+	if serr != nil {
+		return nil, ulid.ULID{}, serr, nil
+	}
+	if err := tx.SetDraftCreateKey(ctx, id, key); err != nil {
+		return nil, ulid.ULID{}, nil, err
+	}
+	return obj, id, nil, nil
 }
 
 // jmapAttachment is an RFC 8621 EmailBodyPart used as an attachment in a create:

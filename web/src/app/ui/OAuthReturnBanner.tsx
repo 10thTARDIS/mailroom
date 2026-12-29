@@ -2,7 +2,7 @@
 
 // WHAT HAPPENED AT THE PROVIDER (#52). The connect flow's callback sends the
 // browser back to `/?oauth=<code>&provider=<p>[&account=<id>]#/settings`; this
-// says, in plain words, which of the eighteen outcomes it was, once.
+// says, in plain words, which of the outcomes it was, once.
 //
 // The query is taken off the URL on the first read (oauthReturn.ts), so a
 // reload does not repeat the message. The text is set AFTER mount into a

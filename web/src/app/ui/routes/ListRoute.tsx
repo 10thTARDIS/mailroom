@@ -54,6 +54,8 @@ import { useListVerbs } from "../useListVerbs";
 import { useOpenDwell } from "../useOpenDwell";
 import { draftRuleFrom } from "../ruleDraft";
 import { AskedSearch } from "../assist/AskedSearch";
+import { likeOf } from "@mailroom/client-core/mail";
+import { LikeNote } from "../LikeNote";
 import { SearchSort } from "../SearchSort";
 import { dispatch } from "../keymap";
 
@@ -915,7 +917,11 @@ export function ListRoute(): JSX.Element {
                 tabLabel={(tab) => t(`tabs.${tab}` as Parameters<typeof t>[0])}
               />
               {view.kind === "search" ? <AskedSearch view={view} setView={setView} /> : null}
-              {view.kind === "search" ? <SearchSort view={view} setView={setView} offerMeaning={client.findsByMeaning()} /> : null}
+              {view.kind !== "search" ? null : likeOf(view.query) !== null ? (
+                <LikeNote query={view.query} />
+              ) : (
+                <SearchSort view={view} setView={setView} offerMeaning={client.findsByMeaning()} />
+              )}
             </>
           }
           ids={ids}

@@ -92,6 +92,13 @@ func TestAssistSendsOnlyWhatMayBeRead(t *testing.T) {
 	x.exec(t, `UPDATE app.messages SET is_draft = true WHERE id = $1`, draft.String())
 	gone := x.mail(t, 9, "Hy", "text/plain", "DELETEDMAIL")
 	x.exec(t, `UPDATE app.messages SET trashed_at = now() WHERE id = $1`, gone.String())
+	mine := x.mail(t, 9, "Jo Reader", "text/plain", "MYOWNMAIL")
+	x.exec(t, `INSERT INTO app.identities (id, user_id, account_id, kind, address) VALUES ($1, $2, $3, 'fixed', 'Reader@example.com')`,
+		store.NewULID().String(), u.String(), x.f.AccountID.String())
+	posing := x.mail(t, 9, "Jo Pretender", "text/plain", "POSINGMAIL")
+	x.exec(t, `UPDATE app.messages SET from_address = 'reader@example.com' WHERE id IN ($1, $2)`, mine.String(), posing.String())
+	sentBox := seedMailbox(t, x.super, x.f, "Sent Items", `\Sent`)
+	x.exec(t, `UPDATE app.message_provenance SET mailbox_id = $2 WHERE message_id = $1`, mine.String(), sentBox.String())
 	x.mail(t, 10, "Iv", `multipart/mixed; boundary="o"`, "--o\r\nContent-Type: text/plain\r\n\r\nWITHFILE\r\n--o\r\nContent-Type: text/plain\r\nContent-Disposition: attachment; filename=\"n.txt\"\r\n\r\nATTACHEDTEXT\r\n--o--\r\n")
 
 	x.m.Chunks = []string{"- They meet on 5 March. [1]\n- It is on 6 April. [1]\n- All is fine. [2]\n- No number."}
@@ -100,20 +107,21 @@ func TestAssistSendsOnlyWhatMayBeRead(t *testing.T) {
 		t.Fatal(mErr)
 	}
 	sent := x.lastPrompt(t)
-	for _, want := range []string{"We meet on 5 March", "HTMLTEXT", "WITHFILE", "From: Ann", "See a.example.com"} {
+	for _, want := range []string{"We meet on 5 March", "HTMLTEXT", "WITHFILE", "From: Ann", "See a.example.com", "written-by=\"the reader\">\nFrom: the reader\nDate: Monday, 2 March 2026, 09:09\nSubject: Quarterly report\n\nMYOWNMAIL",
+		"From: Jo Pretender\nDate: Monday, 2 March 2026, 09:09\nSubject: Quarterly report\n\nPOSINGMAIL"} {
 		if !strings.Contains(sent, want) {
 			t.Errorf("%q was not sent", want)
 		}
 	}
 	raw := x.m.Requests()[0].Raw
 	for _, never := range []string{"LINKSECRET", "PLAINONLY", "HIDDENTEXT", "ENCRYPTEDMAIL", "INLINEPGP", "SMIMEMAIL", "CIPHER", "FORWARDNOTE",
-		"JUNKMAIL", "DRAFTMAIL", "DELETEDMAIL", "ATTACHEDTEXT", "private-address", "hidden-recipient", "Cy", "X-Tag"} {
+		"JUNKMAIL", "DRAFTMAIL", "DELETEDMAIL", "ATTACHEDTEXT", "private-address", "hidden-recipient", "Cy", "X-Tag", "Jo Reader", "reader@example"} {
 		if strings.Contains(raw, never) {
 			t.Errorf("%q was sent", never)
 		}
 	}
 	left := got["leftOut"].(map[string]any)
-	if left["encrypted"] != 4.0 || left["junk"] != 1.0 || got["messagesRead"] != 3.0 || got["dropped"] != 1.0 || got["isCut"] != false {
+	if left["encrypted"] != 4.0 || left["junk"] != 1.0 || got["messagesRead"] != 5.0 || got["dropped"] != 1.0 || got["isCut"] != false {
 		t.Errorf("%v", got)
 	}
 	points := got["points"].([]any)
@@ -140,7 +148,7 @@ func TestAssistOneMessage(t *testing.T) {
 	answers := map[string]string{
 		"Assist/findDates":    `["Please send the list by tomorrow at 9:15.", "Send it now"]`,
 		"Assist/translate":    "Bitte <b>morgen</b>",
-		"Assist/draftReplies": `["Yes.", "No."]`,
+		"Assist/draftReplies": `{"asked": ["the list"], "first": "Yes.", "second": "No.", "third": ""}`,
 	}
 	for method, answer := range answers {
 		x.m.Chunks = []string{answer}

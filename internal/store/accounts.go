@@ -631,6 +631,10 @@ func (tx *UserTx) DeleteAccount(ctx context.Context, id ulid.ULID) (found bool, 
 		return false, nil, err
 	}
 
+	if err := tx.releaseAddressBooksOf(ctx, id); err != nil {
+		return false, nil, err
+	}
+
 	var deleted string
 	err = tx.tx.QueryRow(ctx, `
 		DELETE FROM app.accounts WHERE user_id = $1 AND id = $2 RETURNING id`,

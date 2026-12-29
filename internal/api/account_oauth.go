@@ -33,7 +33,7 @@ import (
 // OAuthConnector is the connect flow as the API sees it (oauthmail.Connector).
 type OAuthConnector interface {
 	Providers() []string
-	Start(ctx context.Context, userID ulid.ULID, provider string, reauth *ulid.ULID) (oauthmail.StartResult, error)
+	Start(ctx context.Context, userID ulid.ULID, provider string, reauth *ulid.ULID, contacts bool) (oauthmail.StartResult, error)
 	Disconnect(ctx context.Context, userID, accountID ulid.ULID) (oauthmail.DisconnectResult, error)
 	Forget(userID, accountID ulid.ULID)
 	// PrepareRevoke reads what deleting the account must revoke at the
@@ -71,6 +71,8 @@ type oauthStartArgs struct {
 	// ID names an existing OAuth Account to RE-authenticate (or reconnect
 	// after a disconnect); absent for a new account.
 	ID *string `json:"id"`
+	// Contacts asks for the person's Google contacts too (ADR-081). Needs ID.
+	Contacts bool `json:"contacts"`
 }
 
 type oauthStartResult struct {
@@ -105,7 +107,7 @@ func (a *API) accountOAuthStart(ctx context.Context, userID ulid.ULID, rawArgs j
 		}
 		target = &id
 	}
-	res, err := a.oauth.Start(ctx, userID, args.Provider, target)
+	res, err := a.oauth.Start(ctx, userID, args.Provider, target, args.Contacts)
 	if err != nil {
 		return nil, oauthMethodError(err)
 	}
@@ -176,6 +178,8 @@ func oauthMethodError(err error) *MethodError {
 		return &MethodError{Type: errInvalidArguments, Description: "that account signs in with a password, not with a provider"}
 	case errors.Is(err, oauthmail.ErrWrongProvider):
 		return &MethodError{Type: errInvalidArguments, Description: "that account belongs to another provider"}
+	case errors.Is(err, oauthmail.ErrContactsOff):
+		return &MethodError{Type: errInvalidArguments, Description: "contacts is only for a connected Google account, on a server that reads Google contacts"}
 	case errors.Is(err, oauthmail.ErrNoGrant):
 		return &MethodError{Type: errInvalidArguments, Description: "that account is already disconnected"}
 	}

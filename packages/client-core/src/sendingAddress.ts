@@ -37,27 +37,11 @@
 // statistic exists in the API), so no row prints one. The design asked for none
 // rather than a fabricated one.
 
-import type { Identity } from "@mailroom/client-core/jmap";
-import type { MessageKey } from "../../i18n";
+import type { Identity } from "./jmap/types";
 
-/** What a From row says about itself, as an i18n key. One word each: the rows
+/** Why an address is offered or chosen. The words for it are the client's: one each: the rows
  * are read in a column and a sentence per row would be a paragraph. */
 export type FromReason = "replyingHere" | "primary" | "catchAll" | "disabled";
-
-export const FROM_REASON_KEY: Readonly<Record<FromReason, MessageKey>> = {
-  replyingHere: "compose.from.reason.replyingHere",
-  primary: "compose.from.reason.primary",
-  catchAll: "compose.from.reason.catchAll",
-  disabled: "compose.from.reason.disabled",
-};
-
-/** The long form, for the sentence under the From line (not the row's word). */
-export const FROM_SENTENCE_KEY: Readonly<Record<FromReason, MessageKey>> = {
-  replyingHere: "compose.from.becauseReplying",
-  primary: "compose.from.primary",
-  catchAll: "compose.from.catchAll",
-  disabled: "compose.from.disabled",
-};
 
 /** Everything this module needs to know about the message being replied to or
  * forwarded. A shape rather than `EffectiveEmail` so the tests can state one

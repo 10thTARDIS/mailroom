@@ -317,8 +317,8 @@ func TestClassifierVersionTracksTheRuleList(t *testing.T) {
 	got := hex.EncodeToString(sum[:8])
 
 	// Bump BOTH when the rule list changes: this fingerprint and ClassifierVersion.
-	const wantFingerprint = "f955d3129c59274f"
-	const wantVersion = 1
+	const wantFingerprint = "b9579ca3e676653f"
+	const wantVersion = 2
 
 	if got != wantFingerprint {
 		t.Errorf("the rule list changed (fingerprint %s, was %s).\n"+

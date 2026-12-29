@@ -140,12 +140,25 @@ export interface ListState {
   error: string | null;
   /** True when the view needed the search index and the server has none. */
   searchUnavailable: boolean;
+  /** The contact group the search names and the user does not have, else null. `error`
+   * is set as well. */
+  noGroup: string | null;
+  /** The message of a `like:` search has no text to compare, or is not there. */
+  nothingToCompare: boolean;
   /** The search index's hit limit when it cut this search short (#722, #724),
    * else null. While set, `total` is a LOWER BOUND — "at least N" — and must
    * never be shown as the number of matches. */
   searchCapped: number | null;
   /** The messages of `ids` found only by meaning (`about:`, ADR-067). */
   foundByMeaning: Id[];
+  /** How many messages the search by meaning compared; 0 when it was not one. */
+  comparedByMeaning: number;
+  /** The server didn't answer, and `ids` are what was found among the mail that this
+   * device keeps. There may be more, and the list has to say so. */
+  fromDevice: boolean;
+  /** With `fromDevice`: the parts of the search that only the server can answer, as typed
+   * (`about:`). Nothing was looked for then. */
+  onlyServer: string[];
   /** The store's `moveEpoch` when the query behind `ids` was SENT (#685) —
    * what decides whether a settled move is newer than these ids. */
   epoch: number;
@@ -364,8 +377,13 @@ function emptyList(): ListState {
     loading: false,
     error: null,
     searchUnavailable: false,
+    noGroup: null,
+    nothingToCompare: false,
+    fromDevice: false,
+    onlyServer: [],
     searchCapped: null,
     foundByMeaning: [],
+    comparedByMeaning: 0,
     epoch: 0,
   };
 }

@@ -1,7 +1,7 @@
 ---
 urn: urn:mailroom:search
 stability: stable
-revision: 3
+revision: 5
 ---
 # Search (`urn:mailroom:search`)
 
@@ -20,12 +20,14 @@ is the standard RFC 8621 method.
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
 | 2 | 2.4.0 | The operator `about` (search by meaning) and `foundByMeaning` on `Email/query`. |
 | 3 | 2.5.0 | `searchBehind` on `Email/query`. |
+| 4 | 2.6.0 | `group:NAME` as the value of `from`, `to`, `cc` and `recipient`, `groupSearch`, and `unknownGroup` on the error. |
+| 5 | 2.6.0 | The operator `like` (messages like another one), `comparedByMeaning` on `Email/query`, and `nothingToCompare` on the error. |
 
 ## Capability object
 
 | Property | Type | Description |
 |---|---|---|
-| `operators` | String[] | The operator names the parser accepts, without the colon: `from`, `to`, `cc`, `recipient`, `alias`, `deliveredto`, `subject`, `body`, `filename`, `attachment`, `label`, `account`, `area`, `list`, `is`, `has`, `in`, `keyword`, `after`, `since`, `before`, `until`, `on`, `date`, `newer_than`, `older_than`, `larger`, `smaller`. Read from the server's parser, so the session never advertises one it does not know or hides one it does. Also `about`, only on a server where search by meaning is on. |
+| `operators` | String[] | The operator names the parser accepts, without the colon: `from`, `to`, `cc`, `recipient`, `alias`, `deliveredto`, `subject`, `body`, `filename`, `attachment`, `label`, `account`, `area`, `list`, `is`, `has`, `in`, `keyword`, `after`, `since`, `before`, `until`, `on`, `date`, `newer_than`, `older_than`, `larger`, `smaller`. Read from the server's parser, so the session never advertises one it does not know or hides one it does. Also `about` and `like`, only on a server where search by meaning is on. |
 | `maxSnippetsPerRequest` | UnsignedInt | The most `emailIds` one `SearchSnippet/get` takes (100). |
 | `defaultSearchLimit` | UnsignedInt | How many hits the index may return as candidates for a text filter when `searchLimit` is absent (500). |
 | `maxSearchLimit` | UnsignedInt | The largest `searchLimit` (5000). |
@@ -33,6 +35,7 @@ is the standard RFC 8621 method.
 | `prefixSearch` | Boolean | `queryPrefix` is supported. Always `true`. |
 | `phraseSearch` | Boolean | Quoted phrases are supported. Always `true`. |
 | `relevanceSort` | Boolean | `Email/query` accepts the sort property `relevance`. Always `true`. |
+| `groupSearch` | Boolean | `from`, `to`, `cc` and `recipient` take a contact group, as below. Absent before revision 4. |
 | `revision` | UnsignedInt | This capability's revision. |
 | `stability` | String | `"stable"`. |
 
@@ -42,8 +45,8 @@ is the standard RFC 8621 method.
     "label", "account", "area", "list", "is", "has", "in", "keyword", "after", "since", "before", "until", "on", "date",
     "newer_than", "older_than", "larger", "smaller"],
   "maxSnippetsPerRequest": 100, "defaultSearchLimit": 500, "maxSearchLimit": 5000,
-  "typoTolerance": true, "prefixSearch": true, "phraseSearch": true, "relevanceSort": true,
-  "revision": 3, "stability": "stable"
+  "typoTolerance": true, "prefixSearch": true, "phraseSearch": true, "relevanceSort": true, "groupSearch": true,
+  "revision": 5, "stability": "stable"
 }
 ```
 
@@ -65,6 +68,19 @@ on `Email/query` and `SearchSnippet/get`.
 
 Text conditions (`query`, `text`, `body`) need the search index. On a server with
 no index they are refused with `unsupportedFilter` rather than ignored.
+
+### Contact groups in `query`
+
+`from:group:Family` matches mail from anyone in the user's contact group of that name, and
+`to:`, `cc:` and `recipient:` do the same for To and Cc. The name is compared without case
+and extra spaces. One with a space is quoted: `from:group:"Book club"`. The server looks up
+the group each time the query runs (ADR-079).
+
+- A group the user does not have is `invalidArguments`, and the error has the name in
+  `unknownGroup` (String). It is not an empty result.
+- A group with more than 1,000 addresses is `invalidArguments`.
+- An API key gets `forbidden`, because the mail found would say who is in the group. A
+  device may use it.
 
 ### Email/query: `searchLimit` argument
 
@@ -109,6 +125,24 @@ person's own search.
 - When search by meaning is off, the query is refused with `unsupportedFilter`. While
   a mailbox is being prepared for it, the error is `serverUnavailable`, and
   `Account/getHealth` says how far it is in `searchByMeaning`.
+
+### The operator `like`: messages like another one
+
+`like:01J9ZK3V8N4T5W6X7Y8Z9A0B1C` finds the messages closest in meaning to one of the
+user's own, by its id. `operators` lists it together with `about`, and what is said there
+holds: other operators apply to everything it finds, it is used once and not with `OR` or
+a minus sign, not beside `about`, and most of what is found can be about something else.
+
+- The message itself comes first, unless another condition leaves it out. It is not in
+  `foundByMeaning`. Up to 100 more follow, closest first with the sort `relevance`.
+- A message that can't be compared (there is no such message, it is encrypted or has no
+  text, or it came a moment ago) is `invalidArguments` with `nothingToCompare: true`.
+- Nothing is changed by it. To act on the result, let the person check it first.
+
+### Email/query: `comparedByMeaning` result property
+
+How many messages an `about` or `like` compared, before the other conditions. Absent for
+any other query.
 
 ### Email/query: `foundByMeaning` result property
 

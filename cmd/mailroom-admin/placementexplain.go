@@ -18,6 +18,7 @@ import (
 
 	"mailroom/internal/crypto"
 	"mailroom/internal/ingest"
+	"mailroom/internal/kind"
 	"mailroom/internal/ml"
 	"mailroom/internal/placement"
 	"mailroom/internal/store"
@@ -223,6 +224,11 @@ func printExplanation(w io.Writer, ex ingest.LearnedExplanation, names map[ulid.
 	p("  the message's area at arrival: %s, decided by %s\n", cur, by)
 
 	p("\n3. EVIDENCE (the user's own filings into an area's own label)\n")
+	if s := tr.Evidence.Stream; s == kind.NoStream {
+		p("  kind of mail: not known, so all of the sender's filings count\n")
+	} else {
+		p("  kind of mail: %s. Only filings of this kind count, or of no known kind when there are none.\n", s)
+	}
 	printKeyEvidence(w, "address", mq(tr.Address.Value), tr.Evidence.Address, tr.Evidence.AddressVerdict, names)
 	printKeyEvidence(w, "domain ", mq(tr.Domain.Value), tr.Evidence.Domain, tr.Evidence.DomainVerdict, names)
 	for _, m := range []struct {
