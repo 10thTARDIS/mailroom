@@ -582,11 +582,12 @@ func addNone(qb *tantivy.QueryBuilder, mod tantivy.QueryModifier) {
 //	              two-word value would quietly match on one word.
 //	MatchPhrase → PhraseQuery: analyzed, position-aware, ordered.
 //	MatchPrefix → TermPrefixQuery: as-you-type.
-//	MatchFuzzy  → OneOfTermQuery over the n-gram field: the query word is
-//	              n-grammed by the field's analyzer and the grams are OR-ed with
-//	              decaying weights, so a misspelling that preserves most grams
-//	              still scores. This is Mailroom's typo tolerance — the binding
-//	              exposes no FuzzyTermQuery at all (docs/search-spike.md §6).
+//	MatchFuzzy  → EveryTermQuery over the n-gram field, for ONE three-letter
+//	              piece of a word. The binding exposes no FuzzyTermQuery
+//	              (docs/search-spike.md §6), and its OneOfTermQuery for a whole
+//	              word matches a text that shares any single piece with it, which
+//	              is nearly all of them. How many pieces a word needs is decided in
+//	              the search package (typo.go), for every backend.
 func addTerm(qb *tantivy.QueryBuilder, t search.Term, mod tantivy.QueryModifier) {
 	boost := t.Boost
 	if boost == 0 {
@@ -610,8 +611,6 @@ func addTerm(qb *tantivy.QueryBuilder, t search.Term, mod tantivy.QueryModifier)
 		qt = tantivy.PhraseQuery
 	case search.MatchPrefix:
 		qt = tantivy.TermPrefixQuery
-	case search.MatchFuzzy:
-		qt = tantivy.OneOfTermQuery
 	case search.MatchExact:
 		qt = tantivy.TermQuery
 	default:

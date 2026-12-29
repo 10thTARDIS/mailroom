@@ -159,6 +159,7 @@ func (s *Service) SnippetsFor(ctx context.Context, userID ulid.ULID, q Query, id
 		return map[ulid.ULID][]Snippet{}, nil
 	}
 	q.Highlight = true
+	q.Text = true // for markPhrases
 	q.Limit = len(ids)
 
 	idNodes := make([]Node, 0, len(ids))
@@ -175,7 +176,9 @@ func (s *Service) SnippetsFor(ctx context.Context, userID ulid.ULID, q Query, id
 		return nil, err
 	}
 	out := make(map[ulid.ULID][]Snippet, len(res.Hits))
+	terms := Expand(q)
 	for _, h := range res.Hits {
+		markPhrases(terms, &h)
 		out[h.ID] = h.Snippets
 	}
 	return out, nil

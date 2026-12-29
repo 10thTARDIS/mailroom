@@ -19,7 +19,7 @@
 
 import { KEYWORD_JUNK } from "./jmap/types";
 import type { Email, EmailAddress, EmailBodyPart, EmailFilter, Id, Label, Mailbox } from "./jmap/types";
-import { ABOUT, groupValue, isOperatorName } from "./searchQuery";
+import { ABOUT, type Quote, groupValue, isOperatorName, quoteAfter } from "./searchQuery";
 
 /** What a search of this device needs to know besides the messages. */
 export interface LocalSearchContext {
@@ -200,7 +200,7 @@ function tokenize(q: string): Item[] {
   const out: Item[] = [];
   let cur = "";
   let field = "";
-  let inQ = false;
+  let inQ: Quote = "";
   let negated = false;
   let had = false;
   let quoted = false;
@@ -218,8 +218,9 @@ function tokenize(q: string): Item[] {
   };
   for (const c of q) {
     const fresh = cur === "" && field === "";
-    if (c === '"') {
-      inQ = !inQ;
+    const next = quoteAfter(inQ, c);
+    if (next !== inQ) {
+      inQ = next;
       had = quoted = true;
     } else if (inQ) {
       cur += c;

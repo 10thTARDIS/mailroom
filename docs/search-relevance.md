@@ -37,17 +37,17 @@ An answer is graded 2 if it is about the subject and 1 if it only mentions it.
 
 ## The baseline
 
-Full-text search on the shipped engine, 24 December 2026, corpus `562a4d9f2798`:
+Full-text search on the shipped engine, 29 December 2026, corpus `562a4d9f2798`:
 
 | Class | Recall@10 | nDCG@10 | Queries with no result |
 |---|---|---|---|
-| about | 0.004 [0.000, 0.013] | 0.005 [0.000, 0.016] | 37 of 48 |
-| exact | 1.000 [1.000, 1.000] | 0.989 [0.966, 1.000] | 0 of 58 |
-| mixed | 0.008 [0.000, 0.025] | 0.010 [0.000, 0.031] | 39 of 48 |
+| about | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 48 of 48 |
+| exact | 1.000 [1.000, 1.000] | 1.000 [1.000, 1.000] | 0 of 58 |
+| mixed | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 48 of 48 |
 
-- **About is near zero**, as it must be. If it were not, the queries would be leaking keywords.
-- **Mixed is near zero too.** Every word of a query has to match, so one wrong word empties the result.
-- **Typo tolerance costs a little order.** Without it, exact nDCG is 1.000: a weak match on part of a word can rank above a real one.
+- **About is zero**, as it must be. If it were not, the queries would be leaking keywords.
+- **Mixed is zero too.** Every word of a query has to match, so one wrong word empties the result.
+- **Typo tolerance costs nothing here.** Before #626 exact nDCG was 0.989, because a match on part of a word could rank above a real one. A word is now taken for a typo only when no message has it.
 
 `TestFullTextOnTantivy` fails when these numbers move.
 
@@ -75,7 +75,7 @@ Both read the low end of the interval, not the mean.
 
 ## Joining word matches and meaning
 
-Two ways of joining the lists were measured with a semantic ranker that returns random messages, the worst a model could do:
+Two ways of joining the lists were measured, on 24 December and so before #626, with a semantic ranker that returns random messages, the worst a model could do:
 
 | Fusion | Change in exact nDCG@10 | No regression |
 |---|---|---|

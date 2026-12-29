@@ -10,6 +10,12 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### Search finds what you typed
+
+- **Every word counts now.** A search for several words also found mail with only some of them, because a few shared letters in a subject were enough to count as a typo. Now a word is only treated as a typo when none of your messages has it.
+- **Quotes from a phone or a Mac work.** These devices often turn " into curly quotes, and Mailroom ignored those. Words in quotes are now found together and in order, whichever quotes you type.
+- **A phrase is marked as a whole in the results,** and you see the part of the message it's in.
+
 ## [2.6.0-beta.1] — 2026-12-29
 
 **Mailroom 2.6 searches the mail of a whole contact group, and can bring in your Google contacts.** This first test version is here so that people can try both.
