@@ -77,6 +77,16 @@ const (
 	FieldDeliveredToDomain Field = "deliveredto_domain"
 )
 
+// GroupTerm is "from (or to) somebody in the user's contact group of this name"
+// (#523, ADR-079). No index holds groups: Service.resolve puts the addresses of the
+// group's members in its place when the search runs, so the group is as it is now.
+type GroupTerm struct {
+	Field Field // FieldFrom or FieldTo
+	Name  string
+}
+
+func (GroupTerm) node() {}
+
 // TextFields is the expansion of FieldAny: the analyzed fields free text is
 // searched across, in descending order of how much a match in them means. Both
 // backends use this list, so "invoice" means the same thing everywhere.

@@ -204,12 +204,14 @@ export class JmapTransportError extends Error {
 export class JmapMethodError extends Error {
   readonly type: string;
   readonly description: string | undefined;
+  readonly unknownGroup: string | null;
   readonly callId: string;
   constructor(callId: string, args: MethodErrorArgs) {
     super(`jmap: ${args.type}${args.description ? `: ${args.description}` : ""}`);
     this.name = "JmapMethodError";
     this.type = args.type;
     this.description = args.description;
+    this.unknownGroup = args.unknownGroup ?? null;
     this.callId = callId;
   }
 }
@@ -1255,6 +1257,12 @@ export class JmapClient {
     if (!this.hasCapability(CAP_SEARCH)) return false;
     const cap = this.session?.capabilities[CAP_SEARCH] as { operators?: unknown } | null | undefined;
     return Array.isArray(cap?.operators) && cap.operators.includes(ABOUT);
+  }
+
+  /** Whether this server searches by contact group (`from:group:NAME`, ADR-079). */
+  searchesGroups(): boolean {
+    if (!this.hasCapability(CAP_SEARCH)) return false;
+    return (this.session?.capabilities[CAP_SEARCH] as { groupSearch?: unknown } | null | undefined)?.groupSearch === true;
   }
 
   /** How many saved searches the Inbox can show (ADR-069), or 0 on a server that

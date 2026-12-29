@@ -10,6 +10,8 @@
 import { describe, expect, it } from "vitest";
 
 import { MAX_SUGGESTIONS, lastToken, sendersOf, suggestSearch } from "./searchSuggest";
+import type { ContactGroup } from "./jmap/types";
+import { groupMailQuery } from "./searchQuery";
 import type { SuggestSources } from "./searchSuggest";
 
 const SRC: SuggestSources = {
@@ -237,5 +239,35 @@ describe("about: (ADR-067)", () => {
     expect(labels()).toEqual([]);
     expect(labels(false)).toEqual([]);
     expect(labels(true)).toEqual(["about:"]);
+  });
+});
+
+describe("suggestSearch: contact groups (#523)", () => {
+  const group = (name: string, members = 1): ContactGroup =>
+    ({ id: name, name, memberIds: Object.fromEntries(Array.from({ length: members }, (_, i) => [String(i), true])), onlyInMailroom: [], addressBooks: [] }) as ContactGroup;
+  const src: SuggestSources = { ...SRC, groups: [group("Family"), group("Allotment"), group("Al\u202eumni"), group("Album fans", 0), group("Book club")] };
+  const got = (input: string): string[][] => suggestSearch(input, src).map((s) => [s.label, s.apply]);
+
+  it("come before the addresses, by what is typed of their name", () => {
+    expect(got("invoice from:al")).toEqual([
+      ["Allotment", "invoice from:group:Allotment"],
+      ["Alumni", "invoice from:group:Alumni"],
+      ["alice@example.com", "invoice from:alice@example.com"],
+      ["bob@example.net", "invoice from:bob@example.net"],
+    ]);
+    expect(got("to:book")).toEqual([["Book club", 'to:"group:Book club"']]);
+  });
+  it("are all there after group:, and nobody else is", () => {
+    expect(got("from:group:").map(([label]) => label)).toEqual(["Family", "Allotment", "Alumni", "Album fans", "Book club"]);
+    expect(got("from:group:al").map(([label]) => label)).toEqual(["Allotment", "Alumni"]);
+    expect(got('cc:"group:Boo')).toEqual([["Book club", 'cc:"group:Book club"']]);
+  });
+  it("are not offered for one's own addresses, nor without the server", () => {
+    expect(got("alias:group:")).toEqual([]);
+    expect(suggestSearch("from:group:", SRC)).toEqual([]);
+  });
+  it("have a search for all their mail", () => {
+    expect(groupMailQuery("Family")).toBe("from:group:Family OR to:group:Family");
+    expect(groupMailQuery('The "Book" club')).toBe('from:"group:The Book club" OR to:"group:The Book club"');
   });
 });

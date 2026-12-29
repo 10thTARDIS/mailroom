@@ -208,6 +208,9 @@ type Resolver interface {
 	LabelIDByName(ctx context.Context, userID ulid.ULID, name string) (ulid.ULID, bool, error)
 	// AccountIDByName resolves an account name (exact, case-insensitive).
 	AccountIDByName(ctx context.Context, userID ulid.ULID, name string) (ulid.ULID, bool, error)
+	// GroupAddresses returns the addresses of everyone in the contact group of this
+	// name (exact, case-insensitive), at most limit of them.
+	GroupAddresses(ctx context.Context, userID ulid.ULID, name string, limit int) ([]string, bool, error)
 }
 
 // StoreResolver is the production Resolver.
@@ -242,6 +245,16 @@ func (r *StoreResolver) AccountIDByName(ctx context.Context, userID ulid.ULID, n
 		return e
 	})
 	return id, found, err
+}
+
+// GroupAddresses returns the addresses of everyone in a contact group of the user.
+func (r *StoreResolver) GroupAddresses(ctx context.Context, userID ulid.ULID, name string, limit int) (addrs []string, found bool, err error) {
+	err = r.st.UserTx(ctx, userID, func(tx *store.UserTx) error {
+		var e error
+		addrs, found, e = tx.GroupAddresses(ctx, name, limit)
+		return e
+	})
+	return addrs, found, err
 }
 
 var _ Resolver = (*StoreResolver)(nil)
