@@ -598,6 +598,35 @@ type item struct {
 	negated bool
 }
 
+// quoteMark is the kind of double quote at a place in a query.
+type quoteMark int
+
+const (
+	noQuote quoteMark = iota
+	straightQuote
+	curlyQuote
+)
+
+// quoteAt returns the double quote s starts with, and its length in bytes.
+func quoteAt(s string) (quoteMark, int) {
+	if s[0] == '"' {
+		return straightQuote, 1
+	}
+	for _, c := range []string{"“", "”", "„", "‟"} {
+		if strings.HasPrefix(s, c) {
+			return curlyQuote, len(c)
+		}
+	}
+	return noQuote, 0
+}
+
+// toggledBy reports whether m opens a quote, or closes the open one. Between straight
+// quotes a curly one is a character like any other, so a name that has one can still
+// be written.
+func (open quoteMark) toggledBy(m quoteMark) bool {
+	return m != noQuote && (open != straightQuote || m == straightQuote)
+}
+
 // tokenize splits a query on whitespace, honoring double quotes (which may
 // follow an operator: label:"Client Work"), brackets, and the OR keyword. An
 // unterminated quote runs to the end of the string rather than being an error —
@@ -611,12 +640,14 @@ type item struct {
 //
 // OR is the operator only as a bare, unquoted, upper-case word: "or" and "OR"
 // in quotes are words to search for.
+//
+// Phones and word processors turn a typed " into a curly quote, so those count too.
 func tokenize(q string) []item {
 	var (
 		out       []item
 		cur       strings.Builder
 		field     string
-		inQ       bool
+		inQ       quoteMark
 		neg       bool
 		had       bool // cur holds something (possibly an empty quoted string)
 		wasQ      bool
@@ -645,33 +676,39 @@ func tokenize(q string) []item {
 
 	for i := 0; i < len(q); i++ {
 		c := q[i]
+		if mark, size := quoteAt(q[i:]); inQ.toggledBy(mark) {
+			if inQ == noQuote {
+				inQ = mark
+			} else {
+				inQ = noQuote
+			}
+			had, wasQ = true, true
+			i += size - 1
+			continue
+		}
 		switch {
-		case c == '"':
-			inQ = !inQ
-			had = true
-			wasQ = true
-		case !inQ && (c == ' ' || c == '\t' || c == '\n' || c == '\r'):
+		case inQ == noQuote && (c == ' ' || c == '\t' || c == '\n' || c == '\r'):
 			flush()
-		case !inQ && c == '-' && cur.Len() == 0 && field == "" && !neg:
+		case inQ == noQuote && c == '-' && cur.Len() == 0 && field == "" && !neg:
 			neg = true
-		case !inQ && c == '(' && cur.Len() == 0 && field == "" && !had && depth < MaxGroupDepth:
+		case inQ == noQuote && c == '(' && cur.Len() == 0 && field == "" && !had && depth < MaxGroupDepth:
 			out = append(out, item{kind: itemOpen, negated: neg})
 			neg = false
 			depth++
-		case !inQ && c == ')' && wordParen == 0 && depth > 0:
+		case inQ == noQuote && c == ')' && wordParen == 0 && depth > 0:
 			flush()
 			out = append(out, item{kind: itemClose})
 			depth--
-		case !inQ && c == ')' && wordParen == 0 && cur.Len() == 0 && !had && field == "":
+		case inQ == noQuote && c == ')' && wordParen == 0 && cur.Len() == 0 && !had && field == "":
 			// A bracket closing nothing, on its own: dropped. As a word it would
 			// be a term with no searchable text, which matches nothing.
-		case !inQ && c == ':' && field == "" && cur.Len() > 0 && !wasQ && isOperator(cur.String()):
+		case inQ == noQuote && c == ':' && field == "" && cur.Len() > 0 && !wasQ && isOperator(cur.String()):
 			field = strings.ToLower(cur.String())
 			cur.Reset()
 		default:
-			if !inQ && c == '(' {
+			if inQ == noQuote && c == '(' {
 				wordParen++
-			} else if !inQ && c == ')' && wordParen > 0 {
+			} else if inQ == noQuote && c == ')' && wordParen > 0 {
 				wordParen--
 			}
 			cur.WriteByte(c)

@@ -524,6 +524,28 @@
    "want": []
   },
   {
+   "q": "“quarterly revenue”",
+   "want": [
+    "A"
+   ]
+  },
+  {
+   "q": "„revenue quarterly“",
+   "want": []
+  },
+  {
+   "q": "“quarterly revenue\"",
+   "want": [
+    "A"
+   ]
+  },
+  {
+   "q": "label:“Client Work”",
+   "want": [
+    "D"
+   ]
+  },
+  {
    "q": "quarter*",
    "want": [
     "A"

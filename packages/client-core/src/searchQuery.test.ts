@@ -8,6 +8,19 @@ import { describe, expect, it } from "vitest";
 import { aboutOf, liveQueryOf, operatorTerm, quoteValue, searchByMeaning, searchByWords, segments, tokenAtCaret } from "./searchQuery";
 
 describe("segments", () => {
+  it("takes the curly quotes phones type for quotes", () => {
+    const got = segments("“end of year” label:„Client Work“ x");
+    expect(got.map((s) => [s.raw, s.field, s.value, s.quoted])).toEqual([
+      ["“end of year”", "", "end of year", true],
+      ["label:„Client Work“", "label", "Client Work", true],
+      ["x", "", "x", false],
+    ]);
+    expect(liveQueryOf("“end of")).toBeNull();
+    expect(liveQueryOf("“end of year”")).toEqual({ query: "“end of year”", prefix: false });
+    // Between straight quotes they are characters, so a name can have them.
+    expect(segments(quoteValue("the “big” one"))[0]?.value).toBe("the “big” one");
+  });
+
   it("splits where the server's tokenizer does", () => {
     const got = segments('from:alice "end of year" -spam (a OR b) -(c d) OR x https://example.com/y');
     expect(got.map((s) => [s.kind, s.raw])).toEqual([

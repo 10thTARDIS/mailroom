@@ -10,6 +10,20 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+## [2.5.1] — 2026-12-29
+
+**Mailroom 2.5.1 fixes search.** If you search for several words, you now get mail with all of them, and words in quotes are found together.
+
+### Search finds what you typed
+
+- **Every word counts now.** A search for several words also found mail with only some of them, because a few shared letters in a subject were enough to count as a typo. Now a word is only treated as a typo when none of your messages has it.
+- **Quotes from a phone or a Mac work.** These devices often turn " into curly quotes, and Mailroom ignored those. Words in quotes are now found together and in order, whichever quotes you type.
+- **A phrase is marked as a whole in the results,** and you see the part of the message it's in.
+
+### Upgrading
+
+- There are no database migrations and no settings to change, and your search index is kept.
+
 ## [2.5.0] — 2026-12-29
 
 **Mailroom 2.5 puts your saved searches at the top of your Inbox, lets you archive from a notification, tells other programs about your mail, and searches without a connection.** Search by meaning and AI help, both new in 2.4, give better results. Notification buttons and webhooks are off until you turn them on.

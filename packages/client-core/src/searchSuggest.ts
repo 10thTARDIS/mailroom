@@ -39,7 +39,13 @@
 // offered only for an EMPTY input — a half-typed query and a whole remembered one are
 // answers to different questions, and mixing them makes the list unpredictable.
 
+<<<<<<< HEAD
 import { ABOUT, quoteValue, tokenAtCaret } from "./searchQuery";
+=======
+import { groupName, groupsMatching } from "./contacts";
+import type { ContactGroup } from "./jmap/types";
+import { ABOUT, GROUP_PREFIX, groupValue, isQuote, quoteValue, tokenAtCaret } from "./searchQuery";
+>>>>>>> 5bf9b58 (fix(search): require every word, and take curly quotes for quotes (for #626))
 
 /** What kind of thing a suggestion is, so the UI can label and order it. */
 export type SuggestionKind = "history" | "operator" | "value";
@@ -239,7 +245,7 @@ export function suggestSearch(input: string, src: SuggestSources, caret: number 
     const op = token.slice(0, colon + 1).toLowerCase();
     let partial = token.slice(colon + 1);
     // A value the user opened a quote on (`area:"Side`) is still being typed.
-    if (partial.startsWith('"')) partial = partial.slice(1).replace(/"$/, "");
+    if (isQuote(partial[0])) partial = partial.slice(1).replace(/["“”„‟]$/, "");
     return valueSuggestions(op, partial, src, replace).slice(0, MAX_SUGGESTIONS);
   }
 

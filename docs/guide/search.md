@@ -9,12 +9,12 @@ How to find mail across all your accounts, using plain words or operators.
 
 Press `/`, or click the search box, and type. Results update after a short pause.
 
-- Every word you type must match.
+- Every word you type has to be in the message, in any order. One can be in the subject and another in the text.
 - The last word can be the start of a word, so `invo` finds "invoice".
 
-- Put a phrase in quotes: `"quarterly revenue"`.
+- Put words in quotes to find them together, in that order: `"quarterly revenue"`. Other endings of a word count too, so this also finds "quarterly revenues".
 - End a word with `*` to match any ending: `overd*`.
-- Small typos in subjects and people's names are forgiven. Message bodies are matched exactly.
+- A small typo is forgiven when none of your messages has the word as you typed it. Mailroom then looks for something close in subjects and people's names. It needs at least four letters to go by.
 - Trash and Junk are left out unless you add `in:anywhere`.
 
 Use **Sort search results** to choose **Newest first** or **Best match**.

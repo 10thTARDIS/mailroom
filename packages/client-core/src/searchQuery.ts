@@ -11,7 +11,8 @@
 //
 // What it mirrors from the Go tokenizer, and nothing more:
 //   * whitespace separates tokens, except inside double quotes (there is no
-//     escape character — a `"` always toggles quoting);
+//     escape character — a `"` always toggles quoting). The curly quotes that
+//     phones type count too, except between two straight ones;
 //   * a token that starts with `(` (or `-(`) opens a bracketed group, which
 //     runs to its matching `)`;
 //   * a leading `-` negates the token or group it is attached to;
@@ -91,6 +92,18 @@ function isSpace(c: string | undefined): boolean {
   return c === " " || c === "\t" || c === "\n" || c === "\r";
 }
 
+/** The kind of quote that is open: straight, curly or none. */
+export type Quote = "" | '"' | "“";
+
+export const isQuote = (c: string | undefined): boolean => c !== undefined && /^["“”„‟]$/.test(c);
+
+/** What is open after `c`. Between straight quotes a curly one is an ordinary character,
+ * so a name that has one can still be written. */
+export function quoteAfter(open: Quote, c: string): Quote {
+  if (!isQuote(c) || (open === '"' && c !== '"')) return open;
+  return open !== "" ? "" : c === '"' ? '"' : "“";
+}
+
 /** Splits a query into its top-level segments, in order. Total: never throws,
  * and the segments' raw texts, in order, are every non-whitespace character of
  * the input. */
@@ -109,11 +122,11 @@ export function segments(q: string): Segment[] {
       // A group: to the matching close bracket, quote-aware. An unclosed group
       // runs to the end, as the server's forgiving parser treats it.
       let depth = 0;
-      let inQ = false;
+      let inQ: Quote = "";
       for (; j < n; j++) {
-        const c = q[j];
-        if (c === '"') inQ = !inQ;
-        else if (!inQ && c === "(") depth++;
+        const c = q[j] as string;
+        inQ = quoteAfter(inQ, c);
+        if (!inQ && c === "(") depth++;
         else if (!inQ && c === ")") {
           depth--;
           if (depth === 0) {
@@ -126,12 +139,12 @@ export function segments(q: string): Segment[] {
       i = j;
       continue;
     }
-    let inQ = false;
+    let inQ: Quote = "";
     j = start;
     while (j < n) {
-      const c = q[j];
-      if (c === '"') inQ = !inQ;
-      else if (!inQ && isSpace(c)) break;
+      const c = q[j] as string;
+      inQ = quoteAfter(inQ, c);
+      if (!inQ && isSpace(c)) break;
       j++;
     }
     out.push(parseWord(q.slice(start, j), start, j));
@@ -157,7 +170,7 @@ function parseWord(raw: string, start: number, end: number): Segment {
     field = body.slice(0, colon).toLowerCase();
     valueRaw = body.slice(colon + 1);
   }
-  const quoted = valueRaw.length >= 2 && valueRaw.startsWith('"') && valueRaw.endsWith('"');
+  const quoted = valueRaw.length >= 2 && isQuote(valueRaw[0]) && isQuote(valueRaw[valueRaw.length - 1]);
   const value = quoted ? valueRaw.slice(1, -1) : valueRaw;
   return { kind: "word", raw, start, end, negated, field, value, quoted };
 }
@@ -175,7 +188,7 @@ export function hasTopLevelOr(q: string): boolean {
  * dropped rather than allowed to split the query somewhere else. */
 export function quoteValue(v: string): string {
   const clean = v.replace(/"/g, "");
-  return /[\s()]/.test(clean) || clean === "" ? `"${clean}"` : clean;
+  return /[\s()“”„‟]/.test(clean) || clean === "" ? `"${clean}"` : clean;
 }
 
 /** `field:value`, written so the parser reads it back as that field and value. */
@@ -225,7 +238,7 @@ export function tokenAtCaret(input: string, caret: number = input.length): Caret
 export function liveQueryOf(raw: string): { query: string; prefix: boolean } | null {
   const query = raw.trim();
   if (query === "") return null;
-  if (((query.match(/"/g) ?? []).length & 1) === 1) return null;
+  if ([...query].reduce<Quote>(quoteAfter, "") !== "") return null;
   const segs = segments(query);
   const last = segs[segs.length - 1];
   if (!last) return null;
