@@ -1375,7 +1375,7 @@ components:
         phraseSearch: { type: boolean }
         groupSearch:
           type: boolean
-          description: from:, to:, cc: and recipient: take group:NAME, a contact group (ADR-079).
+          description: "from:, to:, cc: and recipient: take group:NAME, a contact group (ADR-079)."
 
     PushCapability:
       type: object
