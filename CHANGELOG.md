@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### For the person who runs the server
+
+- **`mailroom-admin filing-content-report`** shows whether the text of a message could tell where someone files it, when it comes from a new sender. It replays the last three months week by week and compares its answers with what that person did. It is the second question, after `filing-report`, before we decide whether Mailroom should sort mail by what it says. It changes nothing, keeps nothing of what it reads, and never looks inside encrypted mail.
+
 ## [2.5.0-beta.2] — 2026-12-29
 
 **The second test version of 2.5 is about the two things that were weak in 2.4: search by meaning, and the answers of AI help.** Everything from the first test version is in it too.
