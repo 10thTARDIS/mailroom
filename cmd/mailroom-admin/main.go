@@ -275,6 +275,10 @@
 //	                   (#376: how much of the user's filing the sender already explains, by
 //	                   area, what is left over and why, with the measurement's own controls.
 //	                   Counts and your area names only; read-only.)
+//	filing-kind-report --user-id [--days N]
+//	                   (#627: how many senders send several kinds of mail, and what
+//	                   sorting by sender AND kind would change for mail that is sorted
+//	                   by sender today. Counts and your area names only; read-only.)
 //	app-client-check   [--allow-custom-scheme] [--allow-private] <document URL>
 //	                   (#288: checks what somebody who publishes a Mailroom app has to put
 //	                   on a website: the document as the server reads it, the page behind
@@ -559,6 +563,7 @@ var subcommands = map[string]func(context.Context, []string) error{
 	"placement-explain":            runPlacementExplain,
 	"placement-measure":            runPlacementMeasure,
 	"filing-report":                runFilingReport,
+	"filing-kind-report":           runFilingKindReport,
 	"app-client-check":             runAppClientCheck,
 	"filing-content-report":        runFilingContentReport,
 	"plan-check":                   runPlanCheck,
