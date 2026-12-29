@@ -280,6 +280,11 @@
 //	                   on a website: the document as the server reads it, the page behind
 //	                   each redirect address, the files that tie it to the app. Prints the
 //	                   pin. Needs no database; writes nothing.)
+//	filing-content-report --user-id [--weeks N]
+//	                   (#377: would the text of a message say where the user files it, when
+//	                   the sender is new? Replayed week by week, with controls. Reads the
+//	                   filed mail and keeps nothing of it. Counts and your area names only;
+//	                   read-only.)
 //	placement-measure  --user-id [--window-days N] [--split-days N] [--recent-days N]
 //	                   [--auth-scan-max N] [--no-headers]
 //	                   (mailroom#28/#169: what learned sorting COULD do, measured before it
@@ -555,6 +560,7 @@ var subcommands = map[string]func(context.Context, []string) error{
 	"placement-measure":            runPlacementMeasure,
 	"filing-report":                runFilingReport,
 	"app-client-check":             runAppClientCheck,
+	"filing-content-report":        runFilingContentReport,
 	"plan-check":                   runPlanCheck,
 	"plaintext-report":             runPlaintextReport,
 	"nudge-report":                 runNudgeReport,

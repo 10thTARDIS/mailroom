@@ -54,6 +54,8 @@ type Filing struct {
 	By      string
 	At      time.Time
 	Arrived time.Time
+	// Content is nil when a report does not look at it, or may not.
+	Content *Content
 }
 
 // Set is the user's own filings, one for each message, oldest first.
@@ -111,7 +113,9 @@ const (
 
 // Split is what teaches and what scores.
 type Split struct {
-	Day         time.Time
+	Day time.Time
+	// Until ends the mail that scores, when it is not zero.
+	Until       time.Time
 	Kind        Kind
 	Train, Test []Filing
 	// FiledLate counts mail that arrived before D and was filed after: it can neither
@@ -173,6 +177,8 @@ func (s Split) Check() error {
 			return fmt.Errorf("%w: a filing by %q scores", ErrLeak, f.By)
 		case f.Arrived.Before(s.Day):
 			return fmt.Errorf("%w: mail from before the split day scores", ErrLeak)
+		case !s.Until.IsZero() && !f.Arrived.Before(s.Until):
+			return fmt.Errorf("%w: mail from after the end of the split scores", ErrLeak)
 		case messages[f.Message]:
 			return fmt.Errorf("%w: a message is on both sides", ErrLeak)
 		case s.Kind == NewSenders && senders[f.Sender]:
@@ -189,6 +195,7 @@ func (s Split) Check() error {
 type Question struct {
 	Message ulid.ULID
 	Sender  string
+	Content *Content
 }
 
 // Model files mail. Learn is called once.
@@ -224,27 +231,51 @@ func (r Result) Rate() float64 {
 
 // Evaluate teaches the model and scores it. It refuses a split that leaks.
 func Evaluate(s Split, m Model) (Result, error) {
-	if err := s.Check(); err != nil {
-		return Result{}, err
-	}
-	return score(s.Train, s.Test, m), nil
+	return EvaluateAll([]Split{s}, func() Model { return m })
 }
 
-func score(train, test []Filing, m Model) Result {
+// EvaluateAll does so for several splits, each with a model of its own, and adds up the
+// answers. Train is what the last of them learned from.
+func EvaluateAll(splits []Split, newModel func() Model) (Result, error) {
+	t := newTally()
+	for _, s := range splits {
+		if err := s.Check(); err != nil {
+			return Result{}, err
+		}
+		t.score(s.Train, s.Test, newModel())
+	}
+	return t.result(), nil
+}
+
+// tally adds up answers.
+type tally struct {
+	r            Result
+	said, actual map[ulid.ULID]int
+}
+
+func newTally() *tally {
+	return &tally{Result{Areas: map[ulid.ULID]AreaResult{}, Chance: math.NaN()}, map[ulid.ULID]int{}, map[ulid.ULID]int{}}
+}
+
+func (t *tally) score(train, test []Filing, m Model) {
+	r := &t.r
+	r.Train = len(train)
+	r.Test += len(test)
+	if len(test) == 0 {
+		return
+	}
 	m.Learn(slices.Clone(train))
-	r := Result{Train: len(train), Test: len(test), Areas: map[ulid.ULID]AreaResult{}, Chance: math.NaN()}
-	said, actual := map[ulid.ULID]int{}, map[ulid.ULID]int{}
 	for _, f := range test {
 		a := r.Areas[f.Area]
 		a.Filed++
 		r.Areas[f.Area] = a
-		area, ok := m.File(Question{Message: f.Message, Sender: f.Sender})
+		area, ok := m.File(Question{Message: f.Message, Sender: f.Sender, Content: f.Content})
 		if !ok {
 			continue
 		}
 		r.Answered++
-		said[area]++
-		actual[f.Area]++
+		t.said[area]++
+		t.actual[f.Area]++
 		b := r.Areas[area]
 		if area == f.Area {
 			r.Right++
@@ -254,6 +285,10 @@ func score(train, test []Filing, m Model) Result {
 		}
 		r.Areas[area] = b
 	}
+}
+
+func (t *tally) result() Result {
+	r := t.r
 	for id, a := range r.Areas {
 		a.Gate = placement.Gate(placement.GateCounts{Kept: a.Right, Corrected: a.Wrong})
 		r.Areas[id] = a
@@ -261,8 +296,8 @@ func score(train, test []Filing, m Model) Result {
 	if r.Answered > 0 {
 		r.Chance = 0
 		n := float64(r.Answered)
-		for id, k := range said {
-			r.Chance += float64(k) / n * float64(actual[id]) / n
+		for id, k := range t.said {
+			r.Chance += float64(k) / n * float64(t.actual[id]) / n
 		}
 	}
 	return r
@@ -312,7 +347,14 @@ const (
 
 // Controls runs the self-tests of a model on a split. newModel makes an untaught one.
 func Controls(s Split, newModel func() Model) (ControlResult, error) {
-	onSplit, err := Evaluate(s, newModel())
+	return ControlsAll([]Split{s}, newModel)
+}
+
+// ControlsAll runs them on several splits together. The model has to answer always, or
+// about as often whatever it is taught: one that answers more after it has seen the
+// answers can be right less often, and that says nothing.
+func ControlsAll(splits []Split, newModel func() Model) (ControlResult, error) {
+	onSplit, err := EvaluateAll(splits, newModel)
 	if err != nil {
 		return ControlResult{}, err
 	}
@@ -324,9 +366,13 @@ func Controls(s Split, newModel func() Model) (ControlResult, error) {
 	var got, want float64
 	answered := 0
 	for range shuffles {
-		train := slices.Clone(s.Train)
-		rng.Shuffle(len(train), func(i, j int) { train[i].Area, train[j].Area = train[j].Area, train[i].Area })
-		r := score(train, s.Test, newModel())
+		t := newTally()
+		for _, s := range splits {
+			train := slices.Clone(s.Train)
+			rng.Shuffle(len(train), func(i, j int) { train[i].Area, train[j].Area = train[j].Area, train[i].Area })
+			t.score(train, s.Test, newModel())
+		}
+		r := t.result()
 		if r.Answered == 0 {
 			continue
 		}
@@ -349,7 +395,11 @@ func Controls(s Split, newModel func() Model) (ControlResult, error) {
 		}
 	}
 
-	cheat := score(append(slices.Clone(s.Train), s.Test...), s.Test, newModel())
+	t := newTally()
+	for _, s := range splits {
+		t.score(append(slices.Clone(s.Train), s.Test...), s.Test, newModel())
+	}
+	cheat := t.result()
 	out.NoSplit.Got = cheat.Rate()
 	if onSplit.Answered >= minAnswers {
 		out.NoSplit.Verdict = Passed

@@ -14,6 +14,9 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 - **A new guide, [Publish an app](docs/admin/app-publishing.md)**, lists what the app's website needs so that people can sign in safely, with files to copy.
 - **`mailroom-admin app-client-check`** looks at that website and says what is missing or unsafe. It also prints the line that allows the app on a server.
+### For the person who runs the server
+
+- **`mailroom-admin filing-content-report`** shows whether the text of a message could tell where someone files it, when it comes from a new sender. It replays the last three months week by week and compares its answers with what that person did. It is the second question, after `filing-report`, before we decide whether Mailroom should sort mail by what it says. It changes nothing, keeps nothing of what it reads, and never looks inside encrypted mail.
 
 ## [2.5.0-beta.2] — 2026-12-29
 
