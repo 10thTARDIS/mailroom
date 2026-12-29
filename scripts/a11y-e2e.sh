@@ -1377,7 +1377,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       ]);
       inboxCount = iq0[1].total || 0;
     }
-    if (ids.length >= WANT && inboxCount >= WANT) break;
+    if (ids.length >= WANT && inboxCount >= WANT) {
+      // Read the list again: a message that arrived after the first read is in the
+      // count but not in `ids`, and the fixture then misses its subject.
+      const [again] = await jmap([["Email/query", { accountId, filter: {}, limit: 60 }, "again"]]);
+      ids = again[1].ids || [];
+      break;
+    }
     if (Date.now() - started > 180000) {
       console.log("NOFIXTURE only " + ids.length + " of " + WANT + " messages synced in 180s");
       process.exit(5);
