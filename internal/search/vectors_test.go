@@ -690,3 +690,34 @@ func TestRankingKeep(t *testing.T) {
 		}
 	}
 }
+
+// Two messages with the same footer are not alike because of it.
+func TestMiddleOfAMessage(t *testing.T) {
+	v, err := openVectors(t.TempDir(), 3, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = v.close() }()
+	topic, footer, other := []float32{1, 0, 0}, []float32{0, 1, 0}, []float32{0, 0, 1}
+	asked, same, footed := ulid.Make(), ulid.Make(), ulid.Make()
+	for id, x := range map[ulid.ULID][][]float32{
+		asked: {topic, topic, footer}, same: {topic, other}, footed: {other, footer},
+	} {
+		if err := v.put(id, x); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r, err := v.rank(context.Background(), v.middle(asked))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Of() != 3 {
+		t.Errorf("%d compared", r.Of())
+	}
+	if got := r.Next(3); got[2].ID != footed {
+		t.Errorf("the message with only the footer is not last: %v", got)
+	}
+	if v.middle(ulid.Make()) != nil {
+		t.Error("a message that is not there has a middle")
+	}
+}

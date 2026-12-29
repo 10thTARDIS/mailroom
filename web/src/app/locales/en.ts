@@ -187,6 +187,12 @@ export const en = {
   "search.sort.meaningNeedsWords": "Type a few words first. This doesn't work with OR or brackets.",
   "search.meaningNote":
     "These are the messages closest in meaning to your words. There is always a closest one, so many may be about something else.",
+  "search.likeNote":
+    "The messages closest in meaning to “{subject}”. There is always a closest one, so check the list before you move anything. Messages compared: {count}.",
+  "search.likeNote.noSubject":
+    "The messages closest in meaning to the one you chose. There is always a closest one, so check the list before you move anything. Messages compared: {count}.",
+  "search.nothingToCompare":
+    "Mailroom can't compare this message with others. It may be deleted, encrypted or without text, or it only just arrived.",
   "search.byMeaning": "By meaning",
   "search.byMeaningTitle": "Found by what it means, not by your words",
   "nav.smartFolders": "Smart folders",
@@ -3591,6 +3597,7 @@ export const en = {
   // View source (#43): the raw message as text, and its header block. The
   // ellipsis promises a dialog.
   "pane.menu.viewSource": "View source…",
+  "pane.menu.like": "More like this",
   "source.title": "Message source",
   "source.tabs": "What to show",
   "source.tab.source": "Source",

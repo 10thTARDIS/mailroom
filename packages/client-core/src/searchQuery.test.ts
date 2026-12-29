@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { aboutOf, liveQueryOf, operatorTerm, quoteValue, searchByMeaning, searchByWords, segments, tokenAtCaret } from "./searchQuery";
+import { aboutOf, isByMeaning, likeOf, likeQuery, liveQueryOf, operatorTerm, quoteValue, searchByMeaning, searchByWords, segments, tokenAtCaret } from "./searchQuery";
 
 describe("segments", () => {
   it("takes the curly quotes phones type for quotes", () => {
@@ -130,5 +130,19 @@ describe("search by meaning (ADR-067)", () => {
     expect(liveQueryOf("about:")).toBeNull();
     expect(liveQueryOf('about:"money I')).toBeNull();
     expect(liveQueryOf("about:mon")).toEqual({ query: "about:mon", prefix: false });
+  });
+});
+
+describe("messages like another one (#629)", () => {
+  it("writes and reads the query, and has no words to switch to", () => {
+    const q = likeQuery("01J9ZK3V8N4T5W6X7Y8Z9A0B1C");
+    expect(q).toBe("like:01J9ZK3V8N4T5W6X7Y8Z9A0B1C");
+    expect(likeOf(`${q} from:alice`)).toBe("01J9ZK3V8N4T5W6X7Y8Z9A0B1C");
+    expect(likeOf(`-${q}`)).toBeNull();
+    expect(likeOf("like:")).toBeNull();
+    expect(likeOf("something like that")).toBeNull();
+    expect(isByMeaning(q)).toBe(true);
+    expect(isByMeaning("invoice")).toBe(false);
+    expect(searchByMeaning(`${q} invoice`)).toBeNull();
   });
 });

@@ -73,6 +73,9 @@ type MethodError struct {
 	// UnknownGroup is the contact group a search names and the user does not have
 	// (invalidArguments, #523), for a client to say so in the user's language.
 	UnknownGroup string `json:"unknownGroup,omitempty"`
+	// NothingToCompare is true when the message of a `like:` search has no text that
+	// can be compared, or is not there (#629).
+	NothingToCompare bool `json:"nothingToCompare,omitempty"`
 }
 
 func (e *MethodError) json() json.RawMessage {

@@ -19,7 +19,10 @@ const client = {
   imageProxyEnabled: () => false,
   blobUrl: (blobId: string) => `/jmap/download/A/${blobId}`,
   fetchProxiedImage: vi.fn(async () => null),
+  findsByMeaning: () => byMeaning,
 };
+let byMeaning = false;
+const setView = vi.fn();
 const sync = { loadThread: vi.fn(async () => undefined) };
 const actions = new Proxy({}, { get: () => vi.fn(async () => true) });
 
@@ -46,7 +49,7 @@ function stateFor(email: unknown) {
 }
 
 vi.mock("../state", () => ({
-  useApp: () => ({ client, actions, sync, pushToast: vi.fn() }),
+  useApp: () => ({ client, actions, sync, setView, pushToast: vi.fn() }),
   useMailState: () => stateFor(current),
 }));
 vi.mock("./shellContext", () => ({ useShell: () => ({ openViewer: vi.fn(), paneLayout: "right" }) }));
@@ -142,5 +145,27 @@ describe("reading a plain-text message", () => {
     );
     expect(host.querySelector("iframe")).not.toBeNull();
     expect(host.querySelector("pre.message-text")).toBeNull();
+  });
+});
+
+describe("More like this (#629)", () => {
+  const entry = async (): Promise<HTMLElement | undefined> => {
+    await mount(email({ textBody: [plain], htmlBody: [plain], bodyValues: {} }));
+    await act(async () => host.querySelector<HTMLElement>('[aria-haspopup="menu"]')?.click());
+    const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    expect(items.length).toBeGreaterThan(3);
+    return items.find((i) => i.textContent === "More like this");
+  };
+
+  it("is in the menu where the server searches by meaning, and opens the list", async () => {
+    byMeaning = true;
+    const item = await entry();
+    await act(async () => item?.click());
+    expect(setView).toHaveBeenCalledWith({ kind: "search", query: "like:M1" });
+  });
+
+  it("is not there on a server without it", async () => {
+    byMeaning = false;
+    expect(await entry()).toBeUndefined();
   });
 });

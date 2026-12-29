@@ -205,6 +205,7 @@ export class JmapMethodError extends Error {
   readonly type: string;
   readonly description: string | undefined;
   readonly unknownGroup: string | null;
+  readonly nothingToCompare: boolean;
   readonly callId: string;
   constructor(callId: string, args: MethodErrorArgs) {
     super(`jmap: ${args.type}${args.description ? `: ${args.description}` : ""}`);
@@ -212,6 +213,7 @@ export class JmapMethodError extends Error {
     this.type = args.type;
     this.description = args.description;
     this.unknownGroup = args.unknownGroup ?? null;
+    this.nothingToCompare = args.nothingToCompare ?? false;
     this.callId = callId;
   }
 }

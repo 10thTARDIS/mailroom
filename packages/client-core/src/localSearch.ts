@@ -19,7 +19,7 @@
 
 import { KEYWORD_JUNK } from "./jmap/types";
 import type { Email, EmailAddress, EmailBodyPart, EmailFilter, Id, Label, Mailbox } from "./jmap/types";
-import { ABOUT, type Quote, groupValue, isOperatorName, quoteAfter } from "./searchQuery";
+import { ABOUT, LIKE, type Quote, groupValue, isOperatorName, quoteAfter } from "./searchQuery";
 
 /** What a search of this device needs to know besides the messages. */
 export interface LocalSearchContext {
@@ -405,6 +405,7 @@ class Reader {
         return w.field === "newer_than" ? between(from, Infinity) : between(-Infinity, from);
       }
       case ABOUT:
+      case LIKE:
       case "area":
       case "account":
       case "attachment":

@@ -80,6 +80,16 @@ The search box then shows `about:"money I lent to family"`. You can type that yo
 
 Choose **Newest first** or **Best match** to go back to searching for the words.
 
+### More like this
+
+Find the messages closest in meaning to one you have, for example to sort old mail in one go. It is there when search by meaning is on.
+
+1. Open a message and choose **More** (**⋯**) → **More like this**.
+2. Look through the list. The message itself is first, and the closest others follow, up to 100. There is always a closest one, so the ones further down may be about something else.
+3. Select the ones you want and move or label them together. **Undo** takes it all back.
+
+Nothing moves until you do that, and what you move counts as your own choice, so [learned sorting](sorting.md#learned-sorting) learns from it. You can narrow the list like any search: add `from:` or `before:` after the `like:` in the search box.
+
 ## Ask a question
 
 If you turned on AI help, you can search for a question in plain words and have it turned into a search. See [AI help](ai-help.md#while-searching).

@@ -126,6 +126,10 @@ A **label** says what mail is about, and a message can have several. Press `l` t
 - **Label all** files a group at once.
 - `-` marks a message as not needing sorting.
 
+## Sort old mail that is alike
+
+Open a message and choose **More** (**⋯**) → **More like this** to list the messages closest in meaning, then select the ones you want and move them together. See [More like this](search.md#more-like-this).
+
 ## Clean up old senders
 
 Settings → **Data** → **Clean up** ranks senders, domains or mailing lists by **Most mail** or **Most ignored**, with **Unsubscribe…**, **Archive all**, **Move all to…** and **Block…** for each.

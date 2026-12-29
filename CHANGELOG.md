@@ -23,6 +23,12 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 - **You can turn it down.** Mark a sender's code as Not important, and its next codes are ranked like other mail.
 - **Mailroom recognizes codes in English,** and the most common wordings in German, French and Spanish.
 
+### More like this
+
+- **Sort old mail in one go.** Open a message and choose **More like this** to see the messages closest in meaning. Check the list, select the ones that belong together, and move or label them at once. You can undo all of it.
+- **Nothing moves by itself.** There is always a closest message, so the list says so, and how many messages it compared. What you move counts as your own choice, and sorting learns from it.
+- It's there on servers where search by meaning is on.
+
 ### Search finds what you typed
 
 - **Every word counts now.** A search for several words also found mail with only some of them, because a few shared letters in a subject were enough to count as a typo. Now a word is only treated as a typo when none of your messages has it.

@@ -1179,6 +1179,8 @@ export interface MethodErrorArgs {
   description?: string;
   /** The contact group a search names and the user does not have (#523). */
   unknownGroup?: string;
+  /** The message of a `like:` search has no text to compare, or is not there (#629). */
+  nothingToCompare?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -1461,6 +1463,8 @@ export interface QueryResult {
   /** Mailroom extension (urn:mailroom:search revision 2, ADR-067): those of `ids` that
    * an `about:` found only by meaning. They have no words to highlight. */
   foundByMeaning?: Id[];
+  /** How many messages an `about:` or a `like:` compared. */
+  comparedByMeaning?: number;
 }
 
 /**
