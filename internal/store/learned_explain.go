@@ -151,7 +151,11 @@ func (tx *UserTx) learnedArrival(ctx context.Context, msgID ulid.ULID, sender pl
 	}
 
 	// 4. THE EVIDENCE AND THE DECISION.
-	d, ev, err := tx.decideLearnedEvidence(ctx, addrKey, domainKey, opt.AsOf)
+	stream, err := tx.messageStream(ctx, msgID)
+	if err != nil {
+		return LearnedTrace{}, err
+	}
+	d, ev, err := tx.decideLearnedEvidence(ctx, addrKey, domainKey, stream, opt.AsOf)
 	if err != nil {
 		return LearnedTrace{}, err
 	}
@@ -347,7 +351,7 @@ func LearnedPlacementLabels() []string {
 	return []string{
 		LearnedLabelPlaced, LearnedLabelAlreadyPlaced, string(LearnedAgreesWithDesk), string(LearnedGated),
 		string(LearnedOff), string(placement.NoEvidence), string(placement.Thin), string(placement.Mixed),
-		string(placement.Contradicted), string(placement.NoKey), string(placement.DomainBlocked),
+		string(placement.Contradicted), string(placement.OtherKind), string(placement.NoKey), string(placement.DomainBlocked),
 		string(placement.Unauthenticated), string(placement.SenderWarned), string(placement.AmbiguousFrom),
 		LearnedLabelError, LearnedLabelOther,
 	}

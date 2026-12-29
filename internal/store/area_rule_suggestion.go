@@ -10,6 +10,7 @@ import (
 
 	"github.com/oklog/ulid/v2"
 
+	"mailroom/internal/kind"
 	"mailroom/internal/placement"
 	"mailroom/internal/rules"
 	"mailroom/internal/senderwarn"
@@ -183,15 +184,24 @@ func (tx *UserTx) learnedWouldNotFile(ctx context.Context, areaID ulid.ULID, add
 		return RuleReasonOff, true, nil
 	}
 	// 4. The evidence and the decision (learnedArrival step 4): THE function.
-	d, _, err := tx.decideLearnedEvidence(ctx, addrKey, domainKey, time.Time{})
+	// It is asked for each kind of mail the user filed here. A rule goes by the address
+	// alone, so it is not offered for a sender whose kinds are sorted apart.
+	memory, _, err := tx.learnedMemory(ctx, domainKey.Value, []placement.Key{addrKey, domainKey}, time.Time{})
 	if err != nil {
 		return "", false, err
 	}
-	if !d.Act {
-		return string(d.Reason), true, nil
+	kinds := memory.filedInto(addrKey, areaID)
+	if len(kinds) == 0 {
+		kinds = []kind.Stream{kind.NoStream}
 	}
-	if d.Area != areaID {
-		return RuleReasonElsewhere, true, nil
+	for _, s := range kinds {
+		d, _ := memory.decide(addrKey, domainKey, s)
+		if !d.Act {
+			return string(d.Reason), true, nil
+		}
+		if d.Area != areaID {
+			return RuleReasonElsewhere, true, nil
+		}
 	}
 	// 5. The gate (LearnedPlacementForNewMessage step 5), read without the
 	// aged-placement write the live path does first: effectiveOutcomeSQL

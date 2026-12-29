@@ -3668,6 +3668,20 @@ export const en = {
   "learnedSender.heading": "Learned sorting",
   "learnedSender.acting.address": "Files new mail from this sender to {area} (learned from {count} of your moves).",
   "learnedSender.acting.domain": "Files new mail from this sender's domain to {area} (learned from {count} of your moves).",
+  "learnedSender.acting.address.bulk":
+    "Files newsletters and other bulk mail from this sender to {area} (learned from {count} of your moves).",
+  "learnedSender.acting.address.event":
+    "Files notices from this sender, such as codes and receipts, to {area} (learned from {count} of your moves).",
+  "learnedSender.acting.address.person":
+    "Files personal mail from this sender to {area} (learned from {count} of your moves).",
+  "learnedSender.acting.domain.bulk":
+    "Files newsletters and other bulk mail from this sender's domain to {area} (learned from {count} of your moves).",
+  "learnedSender.acting.domain.event":
+    "Files notices from this sender's domain, such as codes and receipts, to {area} (learned from {count} of your moves).",
+  "learnedSender.acting.domain.person":
+    "Files personal mail from this sender's domain to {area} (learned from {count} of your moves).",
+  "learnedSender.otherKind":
+    "You've filed other mail from this sender, but none of this kind. Move this message to teach Mailroom where it goes.",
   "learnedSender.none": "Nothing learned about this sender yet.",
   "learnedSender.forgotten": "You asked Mailroom to forget this sender on {date}.",
   "learnedSender.thin.one": "Not sure yet: you've filed this sender once.",

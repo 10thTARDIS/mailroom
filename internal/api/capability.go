@@ -130,7 +130,8 @@ var capabilityRevision = map[string]int{
 	// 5: DeskPreferences.readReceiptPolicy, the synced read-receipt setting (2.3.0).
 	// 6: DeskPreferences.language, the synced language (2.3.0).
 	// 7: DeskPreferences.shortcuts, the user's keyboard shortcuts (2.3.0).
-	capDesk: 8,
+	// 9: LearnedSender.kind (2.6.0).
+	capDesk: 9,
 	// 2: read receipts (v2.1): Email.receiptRequest, Email.receipts and the
 	// requestReceipt option on an Email create.
 	// 3: quoteOf (v2.1): the server builds a reply's or forward's quoted original

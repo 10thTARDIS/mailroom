@@ -11,6 +11,7 @@ import (
 
 	"github.com/oklog/ulid/v2"
 
+	"mailroom/internal/kind"
 	"mailroom/internal/placement"
 	"mailroom/internal/senderwarn"
 )
@@ -69,7 +70,9 @@ type LearnedSenderView struct {
 	DomainName string
 	// DecidedBy is "address", "domain" or "none".
 	DecidedBy string
-	Trusted   bool
+	// Kind is the kind of mail the entry is about (kind.Stream), or "" for all of it.
+	Kind    string
+	Trusted bool
 	// TrustUseful is false when the address is at one of the user's OWN identity
 	// domains: mail claiming to be from there is always checked (the self-spoof
 	// warning refuses it whatever trust says), so trusting it cannot help.
@@ -100,18 +103,25 @@ func LearnedSenderEmpty(sender string) LearnedSenderView {
 // context: authentication is a property of a message, so it reports "acting" as
 // if authenticated and never reports "unauthenticated".
 func (tx *UserTx) LearnedSenderViewOf(ctx context.Context, sender string) (LearnedSenderView, error) {
-	return tx.learnedSenderView(ctx, sender, nil)
+	return tx.learnedSenderView(ctx, sender, kind.NoStream, nil)
 }
 
 // LearnedSenderViewOfMessage is LearnedSenderViewOf with a message's sender
 // (built as ingest builds it, from the message's raw headers): the SAME sender
 // checks the arrival path runs (senderChecks) refine "acting" and "reason", and
 // TrustWouldHelp is set. msg is ignored when its From address is not sender.
-func (tx *UserTx) LearnedSenderViewOfMessage(ctx context.Context, sender string, msg placement.Sender) (LearnedSenderView, error) {
-	return tx.learnedSenderView(ctx, sender, &msg)
+func (tx *UserTx) LearnedSenderViewOfMessage(ctx context.Context, sender string, id ulid.ULID, msg placement.Sender) (LearnedSenderView, error) {
+	stream, err := tx.messageStream(ctx, id)
+	if err != nil {
+		return LearnedSenderView{}, err
+	}
+	if a, _, ok := msg.Keys(); !ok || a.Value != strings.ToLower(strings.TrimSpace(sender)) {
+		stream = kind.NoStream // another sender's message says nothing about this one
+	}
+	return tx.learnedSenderView(ctx, sender, stream, &msg)
 }
 
-func (tx *UserTx) learnedSenderView(ctx context.Context, sender string, msg *placement.Sender) (LearnedSenderView, error) {
+func (tx *UserTx) learnedSenderView(ctx context.Context, sender string, stream kind.Stream, msg *placement.Sender) (LearnedSenderView, error) {
 	addrKey, domainKey, ok := placement.KeysFor(sender)
 	if !ok {
 		return LearnedSenderView{}, ErrSenderInvalid
@@ -120,11 +130,11 @@ func (tx *UserTx) learnedSenderView(ctx context.Context, sender string, msg *pla
 	if err != nil {
 		return LearnedSenderView{}, err
 	}
-	d, ev, err := tx.decideLearnedEvidence(ctx, addrKey, domainKey, time.Time{})
+	d, ev, err := tx.decideLearnedEvidence(ctx, addrKey, domainKey, stream, time.Time{})
 	if err != nil {
 		return LearnedSenderView{}, err
 	}
-	out := LearnedSenderView{Sender: addrKey.Value, DomainName: domainKey.Value, DecidedBy: "none"}
+	out := LearnedSenderView{Sender: addrKey.Value, DomainName: domainKey.Value, DecidedBy: "none", Kind: string(ev.Stream)}
 	if out.Trusted, err = tx.SenderTrusted(ctx, addrKey.Value); err != nil {
 		return out, err
 	}
@@ -203,14 +213,14 @@ func (tx *UserTx) learnedSenderView(ctx context.Context, sender string, msg *pla
 	out.Address = LearnedSenderSide{AreaID: ev.AddressVerdict.Area, Filings: ev.Address.Total(), Verdict: ev.AddressVerdict.Reason}
 	out.Domain = LearnedSenderSide{AreaID: ev.DomainVerdict.Area, Filings: ev.Domain.Total(), Verdict: ev.DomainVerdict.Reason}
 	switch {
-	case ev.Address.Total() > 0:
+	case ev.Address.Total() > 0 || ev.AddressOtherKind:
 		out.DecidedBy = "address"
 		out.Address.Acting = acting
 		if !acting {
 			out.Address.Reason = why()
 		}
 		out.Domain.Reason = SenderReasonAddressDecides
-	case !ev.DomainFallbackBlocked && ev.Domain.Total() > 0:
+	case !ev.DomainFallbackBlocked && (ev.Domain.Total() > 0 || ev.DomainOtherKind):
 		out.DecidedBy = "domain"
 		out.Address.Reason = string(placement.NoEvidence)
 		out.Domain.Acting = acting

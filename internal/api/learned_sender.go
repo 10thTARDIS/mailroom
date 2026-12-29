@@ -56,11 +56,16 @@ func strOrNullPtr(s string) any {
 }
 
 func learnedSenderJSON(v store.LearnedSenderView) map[string]any {
+	var kind any
+	if v.Kind != "" {
+		kind = v.Kind
+	}
 	return map[string]any{
 		"sender":         v.Sender,
 		"address":        learnedSenderSideJSON(v.Address, nil),
 		"domain":         learnedSenderSideJSON(v.Domain, map[string]any{"domain": v.DomainName}),
 		"decidedBy":      v.DecidedBy,
+		"kind":           kind,
 		"trusted":        v.Trusted,
 		"trustUseful":    v.TrustUseful,
 		"trustWouldHelp": v.TrustWouldHelp,
@@ -105,10 +110,11 @@ func (a *API) learnedSenderGet(ctx context.Context, userID ulid.ULID, rawArgs js
 		// user_id predicate), unreadable, or not from one of the senders is
 		// ignored without an error: nothing says whether it exists.
 		var msgSender *placement.Sender
+		var msgID ulid.ULID
 		if id, err := ulid.Parse(args.MessageID); err == nil && args.MessageID != "" {
 			if cands, err := tx.ExplainCandidates(ctx, &id, "", 1); err == nil && len(cands) == 1 {
 				if sd, err := a.ruleSuggestionSender(userID)(ctx, cands[0]); err == nil {
-					msgSender = &sd
+					msgSender, msgID = &sd, id
 				}
 			}
 		}
@@ -122,7 +128,7 @@ func (a *API) learnedSenderGet(ctx context.Context, userID ulid.ULID, rawArgs js
 			var v store.LearnedSenderView
 			var err error
 			if msgSender != nil {
-				v, err = tx.LearnedSenderViewOfMessage(ctx, s, *msgSender)
+				v, err = tx.LearnedSenderViewOfMessage(ctx, s, msgID, *msgSender)
 			} else {
 				v, err = tx.LearnedSenderViewOf(ctx, s)
 			}

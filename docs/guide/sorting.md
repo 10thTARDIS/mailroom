@@ -18,6 +18,7 @@ File mail in areas, let Mailroom learn from you, write rules, and set mail aside
 When you move a sender's mail to an area, Mailroom files that sender's next mail there too. There is nothing to set up. It acts on:
 
 - **One move.** Move a sender's mail to an area **once**, and never anywhere else, and new mail from that exact address goes there. If you then correct it (move a learned message elsewhere), the sender stays unsorted until you have moved **two more** of its messages to the same place.
+- **Each kind of mail by itself.** One address can send a newsletter and your sign-in codes. Moving the newsletter to News says nothing about the codes, and the other way round. Mailroom tells three kinds apart: newsletters and advertising, notices such as codes and receipts, and mail a person wrote. When it can't tell, all your moves of that sender count.
 - **A recent run.** For a sender you have filed in more than one area, your **latest** habit wins: when your three most recent moves of that sender all went to the same area, with none elsewhere in between, new mail goes there. Two moves are not enough.
 - **A whole company, carefully.** Mail from an address you have never moved follows its domain only when you have filed at least two different addresses at that domain the same way. This never happens for shared providers such as Gmail or Outlook, or for your own domains.
 
@@ -28,7 +29,7 @@ It is careful on purpose:
 - **Your rules always win.**
 - **Only genuine senders.** A message is sorted this way only when its sender is confirmed as genuine. Mail that cannot be authenticated, or that carries a [sender warning](reading.md#sender-warnings), is never sorted by learning. Trusting the sender (below) lifts the first condition, never the second.
 - **Not for shared providers.** Learning never spreads from one Gmail or Outlook address to every address at that provider.
-- **It backs off when you correct it.** If you move a learned message elsewhere, that sender is no longer sorted by learning, and an area where corrections are frequent is paused.
+- **It backs off when you correct it.** If you move a learned message elsewhere, that sender's mail of the same kind is no longer sorted by learning, and an area where corrections are frequent is paused.
 
 ### See and change what it learned
 
