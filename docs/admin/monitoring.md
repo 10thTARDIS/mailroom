@@ -42,7 +42,7 @@ The proxy or firewall is the only thing that scopes it.
 | `mailroom_scanner_signature_published_timestamp_seconds` | Alert on `time() - x > 259200` (3 days). Zero means unknown, treated as stale. Read within seconds of boot, then every 10 minutes. |
 | `mailroom_scanner_signature_version` | Loaded daily signature database. |
 | `mailroom_jmap_method_duration_seconds{method}`, `mailroom_jmap_request_duration_seconds` | API latency. `method` is a known method name or `unknown`. |
-| `mailroom_search_duration_seconds{kind="search"\|"snippet"}` | Search-index latency. |
+| `mailroom_search_duration_seconds{kind="search"\|"snippet"\|"meaning"}` | Search-index latency. `meaning` is the comparison that [search by meaning](search-by-meaning.md) makes. |
 | `mailroom_proxy_refusals_total{reason}`, `mailroom_proxy_fetches_total{result}` | Image-proxy refusals and successes. |
 | `mailroom_proxy_prefetch_total{result}` | Prefetched images (`fetched`, `already_cached`, `refused`, `empty`) and `cap_reached`. |
 | `mailroom_proxy_cache_bytes{user,kind}`, `mailroom_proxy_cache_entries` | Kept-image size, `referenced` or `unreferenced`. Only `unreferenced` is cap-bounded. |

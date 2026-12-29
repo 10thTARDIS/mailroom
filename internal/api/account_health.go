@@ -457,6 +457,8 @@ type accountHealthResult struct {
 	AccountID              string          `json:"accountId"`
 	List                   []accountHealth `json:"list"`
 	SearchStalenessSeconds *float64        `json:"searchStalenessSeconds,omitempty"`
+	// SearchByMeaning is absent when search by meaning is off (ADR-067).
+	SearchByMeaning *healthMeaning `json:"searchByMeaning,omitempty"`
 	// AttachmentScanner is per-USER for the same reason searchStaleness is: one
 	// scanner and one corpus, not one per mail account. Omitted entirely when no
 	// scanner is configured (#395, ADR-027 §5c/§5d/§9).
@@ -473,6 +475,16 @@ type accountHealthResult struct {
 	// last 30 days. Omitted for anyone who is not an admin, and when app
 	// sign-in is not configured.
 	AppClientChanges *[]healthAppClientChange `json:"appClientChanges,omitempty"`
+}
+
+// healthMeaning is how far search by meaning is for this user (ADR-067). While it is
+// not ready, `about:` is refused and every other search works as before.
+type healthMeaning struct {
+	Ready bool `json:"ready"`
+	// Prepared is how many messages can be found by meaning, or while it is not ready,
+	// how many the new index has so far.
+	Prepared int64 `json:"prepared"`
+	Messages int64 `json:"messages"` // how many the index has
 }
 
 // healthScanner is the malware scanner's freshness, and the aggregate that makes
@@ -574,6 +586,7 @@ func (a *API) accountGetHealth(ctx context.Context, userID ulid.ULID, rawArgs js
 	now := time.Now()
 	var list []accountHealth
 	var searchStaleness *float64
+	var byMeaning *healthMeaning
 	var scannerHealth *healthScanner
 	var operatorNotices *[]healthOperatorNotice
 	var appChanges *[]healthAppClientChange
@@ -735,6 +748,12 @@ func (a *API) accountGetHealth(ctx context.Context, userID ulid.ULID, rawArgs js
 				if secs, err := tx.IndexStalenessSeconds(ctx, stats.Cursor); err == nil {
 					searchStaleness = &secs
 				}
+				if a.search.FindsByMeaning() {
+					byMeaning = &healthMeaning{Ready: stats.Meaning, Prepared: int64(stats.Embedded), Messages: int64(stats.Documents)} //nolint:gosec // a count of messages
+					if !stats.Meaning {
+						byMeaning.Prepared = int64(stats.Rebuilt)
+					}
+				}
 			}
 		}
 		// Attachment-scanner freshness (#395, ADR-027 §5c/§5d), per-USER for the
@@ -783,6 +802,7 @@ func (a *API) accountGetHealth(ctx context.Context, userID ulid.ULID, rawArgs js
 		AccountID:              userID.String(),
 		List:                   list,
 		SearchStalenessSeconds: searchStaleness,
+		SearchByMeaning:        byMeaning,
 		AttachmentScanner:      scannerHealth,
 		OperatorNotices:        operatorNotices,
 		AppClientChanges:       appChanges,

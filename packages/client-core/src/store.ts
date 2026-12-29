@@ -143,6 +143,8 @@ export interface ListState {
    * else null. While set, `total` is a LOWER BOUND — "at least N" — and must
    * never be shown as the number of matches. */
   searchCapped: number | null;
+  /** The messages of `ids` found only by meaning (`about:`, ADR-067). */
+  foundByMeaning: Id[];
   /** The store's `moveEpoch` when the query behind `ids` was SENT (#685) —
    * what decides whether a settled move is newer than these ids. */
   epoch: number;
@@ -359,6 +361,7 @@ function emptyList(): ListState {
     error: null,
     searchUnavailable: false,
     searchCapped: null,
+    foundByMeaning: [],
     epoch: 0,
   };
 }

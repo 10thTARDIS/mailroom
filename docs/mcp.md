@@ -184,7 +184,7 @@ prompts may rely on them.
 
 | tool | what it does | JMAP methods | scopes needed |
 |---|---|---|---|
-| `search_mail` | Search, newest first: text, from, to, subject, mailbox, area, unread, flagged, before/after; up to 50 results | Email/query, Email/get | `mail:read` (+ `search:read` for text, from, to, subject) |
+| `search_mail` | Search, newest first: text, from, to, subject, mailbox, area, unread, flagged, before/after; up to 50 results. `about` finds mail by what it means, closest first, where the operator has turned on [search by meaning](admin/search-by-meaning.md) | Email/query, Email/get | `mail:read` (+ `search:read` for text, about, from, to, subject) |
 | `read_message` | One message: headers, text body (HTML as text, up to 64 KiB, `truncated` when cut), attachment names/types/sizes, never their content | Email/get | `mail:read` |
 | `list_mailboxes` | Mailboxes (folders) with role, account and counts | Mailbox/get | `mail:read` |
 | `list_labels` | Labels | Label/get | `labels:read` |

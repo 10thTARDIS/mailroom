@@ -7,11 +7,12 @@
 import type { ActivityEntry, ActivityPage, ActivitySource } from "@mailroom/client-core/jmap";
 import type { Route } from "../../../../core/routes";
 import { keyDateLong } from "@mailroom/client-core/mail";
+import { formatNumber } from "../../../format";
 import { t, tCount } from "../../../i18n";
 import { appOnDeviceWords, browserWords } from "../devices/words";
 
 /** The filter groups, in display order. */
-export const ACTIVITY_SOURCES: readonly ActivitySource[] = ["ai_tool", "decryption", "purge", "session", "bulk", "unsubscribe", "address_book"];
+export const ACTIVITY_SOURCES: readonly ActivitySource[] = ["ai_tool", "decryption", "purge", "session", "bulk", "unsubscribe", "address_book", "ai_help"];
 
 export function sourceLabel(s: ActivitySource): string {
   return t(`activity.source.${s}`);
@@ -181,6 +182,17 @@ export function entryWords(e: ActivityEntry): EntryWords {
       const n = e.count ?? 0;
       const undo = e.outcome === "rule.apply_undo";
       return { template: tCount(undo ? "activity.rule.undo" : "activity.rule.apply", n, { name: NAME }), name: key, tone: "plain" };
+    }
+    case "ai_help": {
+      // keyName is the language model. No tokens on a failure: it was never reached.
+      const name = e.keyName ?? "";
+      if (e.outcome === "failed" && e.tokens === 0) return { template: withName("activity.aiHelp.unreached"), name, tone: "warn" };
+      const sent = tCount(e.purpose === "outside" ? "activity.aiHelp.outside" : "activity.aiHelp.local", e.count ?? 0, { name: NAME });
+      const end =
+        e.outcome === "ok"
+          ? t("activity.aiHelp.used", { tokens: formatNumber(e.tokens ?? 0) })
+          : t(e.outcome === "cancelled" ? "activity.aiHelp.cancelled" : "activity.aiHelp.noAnswer");
+      return { template: `${sent} ${end}`, name, tone: e.outcome === "ok" || e.outcome === "cancelled" ? "plain" : "warn" };
     }
     case "lost_edit":
       return { template: withName("activity.lostEdit"), name: e.keyName || t("addressBooks.unnamed"), tone: "warn" };

@@ -107,12 +107,12 @@ type Index struct {
 // NewIndex indexes the corpus in dir with the given engine. It fails if any
 // message is missing from the index or was indexed without its body, because a
 // baseline over part of the corpus would read as a worse ranking.
-func NewIndex(ctx context.Context, dir string, open search.BackendFactory, c Corpus) (*Index, error) {
+func NewIndex(ctx context.Context, dir string, open search.BackendFactory, c Corpus, opts ...search.Option) (*Index, error) {
 	src, err := newSource(c)
 	if err != nil {
 		return nil, err
 	}
-	ix, err := search.NewIndexer(dir, open, src, src, search.WithLogger(slog.New(slog.NewTextHandler(io.Discard, nil))))
+	ix, err := search.NewIndexer(dir, open, src, src, append(opts, search.WithLogger(slog.New(slog.NewTextHandler(io.Discard, nil))))...)
 	if err != nil {
 		return nil, err
 	}
@@ -132,6 +132,22 @@ func NewIndex(ctx context.Context, dir string, open search.BackendFactory, c Cor
 		return nil, err
 	}
 	return out, nil
+}
+
+// Meaning ranks by how close messages are in meaning. The index needs an embedder.
+func (x *Index) Meaning() Ranker {
+	return RankerFunc(func(ctx context.Context, query string, k int) ([]ulid.ULID, error) {
+		r, err := x.ix.Rank(ctx, corpusUser, query)
+		if err != nil {
+			return nil, err
+		}
+		found := r.Next(k)
+		ids := make([]ulid.ULID, len(found))
+		for i, s := range found {
+			ids[i] = s.ID
+		}
+		return ids, nil
+	})
 }
 
 // Close releases the engine.

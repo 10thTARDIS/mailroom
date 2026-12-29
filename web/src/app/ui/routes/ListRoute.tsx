@@ -53,6 +53,7 @@ import { useShell } from "../shellContext";
 import { useListVerbs } from "../useListVerbs";
 import { useOpenDwell } from "../useOpenDwell";
 import { draftRuleFrom } from "../ruleDraft";
+import { AskedSearch } from "../assist/AskedSearch";
 import { SearchSort } from "../SearchSort";
 import { dispatch } from "../keymap";
 
@@ -61,7 +62,7 @@ import { dispatch } from "../keymap";
 const BULK_BATCH = 1000;
 
 export function ListRoute(): JSX.Element {
-  const { actions, sync, store, view, setView, pushToast, offerUndo } = useApp();
+  const { actions, client, sync, store, view, setView, pushToast, offerUndo } = useApp();
   const state = useMailState();
   const shell = useShell();
   // The LIST route, not the current one: settings sits on top of the list
@@ -913,7 +914,8 @@ export function ListRoute(): JSX.Element {
                 label={t("tabs.strip")}
                 tabLabel={(tab) => t(`tabs.${tab}` as Parameters<typeof t>[0])}
               />
-              {view.kind === "search" ? <SearchSort view={view} setView={setView} /> : null}
+              {view.kind === "search" ? <AskedSearch view={view} setView={setView} /> : null}
+              {view.kind === "search" ? <SearchSort view={view} setView={setView} offerMeaning={client.findsByMeaning()} /> : null}
             </>
           }
           ids={ids}

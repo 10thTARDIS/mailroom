@@ -42,7 +42,7 @@ import (
 var activityKindsInOrder = []string{
 	store.ActivityKindAITool, store.ActivityKindAIKey, store.ActivityKindDecryption, store.ActivityKindPurge,
 	store.ActivityKindSignIn, store.ActivityKindSignOut, store.ActivityKindPlacement, store.ActivityKindRuleApply,
-	store.ActivityKindLearnedSender, store.ActivityKindAppDevice, store.ActivityKindUnsubscribe, store.ActivityKindLostEdit,
+	store.ActivityKindLearnedSender, store.ActivityKindAppDevice, store.ActivityKindUnsubscribe, store.ActivityKindLostEdit, store.ActivityKindAIHelp,
 }
 
 // activityDefaultCap bounds how many entries one user contributes to the counts.

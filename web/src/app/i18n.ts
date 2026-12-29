@@ -169,7 +169,7 @@ function devLocaleFlag(search: string): string | null {
   return q.get("locale");
 }
 
-function browserLanguages(): readonly string[] {
+export function browserLanguages(): readonly string[] {
   return typeof navigator === "undefined" ? [] : (navigator.languages ?? [navigator.language]);
 }
 

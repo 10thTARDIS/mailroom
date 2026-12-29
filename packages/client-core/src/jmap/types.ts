@@ -309,7 +309,7 @@ export interface SignedInDevice {
 export const CAP_ACTIVITY = "urn:mailroom:activity";
 
 /** The filter groups of the Activity list, in display order. */
-export type ActivitySource = "ai_tool" | "decryption" | "purge" | "session" | "bulk" | "unsubscribe" | "address_book";
+export type ActivitySource = "ai_tool" | "decryption" | "purge" | "session" | "bulk" | "unsubscribe" | "address_book" | "ai_help";
 
 /** The branch an entry came from (finer than its source). */
 export type ActivityKind =
@@ -324,7 +324,8 @@ export type ActivityKind =
   | "learned_sender"
   | "app_device"
   | "unsubscribe"
-  | "lost_edit";
+  | "lost_edit"
+  | "ai_help";
 
 /** One entry. Fields a kind does not have are null. Never message content. */
 export interface ActivityEntry {
@@ -339,7 +340,8 @@ export interface ActivityEntry {
   keyName: string | null;
   method: string | null;
   reason: string | null;
-  purpose: "body" | "attachment" | null;
+  /** What was decrypted, or where a language model runs. */
+  purpose: "body" | "attachment" | "outside" | "local" | null;
   fingerprint: string | null;
   /** In English: "Firefox on Linux" for a session, "App on Device" for an app; the
    * raw user agent is never sent. Compose it from the facts below instead when the
@@ -357,6 +359,8 @@ export interface ActivityEntry {
    * is then English words for older apps). */
   senderMissing?: boolean;
   count: number | null;
+  /** What a call to a language model used. Absent from a server before v2.4. */
+  tokens?: number | null;
   /** What the entry concerns; `exists` is false once it is gone. */
   object: { type: string; id: Id; exists: boolean } | null;
 }
@@ -369,6 +373,76 @@ export interface ActivityPage {
   limit: number;
   covers: Partial<Record<ActivitySource, string | null>>;
 }
+
+/**
+ * AI help (ADR-068). A session has it only when the server's operator set up a
+ * language model. Absent from `MAILROOM_USING` for CAP_PGP's reason.
+ */
+export const CAP_ASSIST = "urn:mailroom:assist";
+
+/** A language model a person can choose. */
+export interface AIProvider {
+  name: string;
+  /** Where questions go. */
+  host: string;
+  model: string;
+  /** True unless the operator says it runs on their own network. */
+  isExternal: boolean;
+}
+
+/** `Assist/get`'s answer: where a person stands with AI help. */
+export interface AIHelp {
+  /** What they agreed to, or null when AI help is off. */
+  provider: (AIProvider & { agreedAt: string }) | null;
+  /** It does not count now, because the language model changed since. */
+  askAgain: boolean;
+  /** Tokens in any 24 hours. */
+  tokenLimit: number;
+  tokensUsed: number;
+}
+
+/** What every answer of a language model has beside what was asked for. */
+export interface AIAnswer {
+  /** Which model answered. */
+  provider: string;
+  isExternal: boolean;
+  /** The mail was longer than the model reads, or the answer longer than it may be. */
+  isCut: boolean;
+}
+
+export interface AISummary extends AIAnswer {
+  points: { text: string; emailId: Id | null }[];
+  /** Lines left out because they had a number or date that is not in the mail. */
+  dropped: number;
+  messagesRead: number;
+  leftOut: { encrypted: number; junk: number; unreadable: number; tooLong: number };
+}
+
+/** Words of a message that ask for something or name a day. */
+export interface AIFoundDate {
+  /** Exactly as they stand in the message. */
+  quote: string;
+  /** `YYYY-MM-DD`, or with `hasTime` `YYYY-MM-DDThh:mm:ss`, in the time zone asked for. */
+  date: string | null;
+  hasTime: boolean;
+  /** People use these words for more than one day. */
+  isUnsure: boolean;
+}
+
+/** The questions, by method: what each takes and what it answers. */
+export interface AIQuestions {
+  "Assist/summarize": [{ threadId: Id; language: string; timeZone: string }, AISummary];
+  "Assist/findDates": [{ emailId: Id; timeZone: string }, AIAnswer & { items: AIFoundDate[] }];
+  "Assist/translate": [{ emailId: Id; language: string }, AIAnswer & { text: string }];
+  "Assist/draftReplies": [{ emailId: Id }, AIAnswer & { replies: string[] }];
+  "Assist/improve": [{ text: string }, AIAnswer & { text: string }];
+  "Assist/search": [{ text: string; timeZone: string }, AIAnswer & { query: string }];
+}
+
+/** Why there is no answer. `failed` is everything a person can do nothing about. */
+export type AIRefusal = "off" | "askAgain" | "busy" | "nothingToRead" | "overLimit" | "tooLong" | "failed";
+
+export type AIReply<T> = { ok: true; answer: T } | { ok: false; why: AIRefusal };
 
 /** The `urn:mailroom:apikeys` session object (internal/api/agent_keys.go
  * apiKeysCapability): what a client building a key needs to know, stated by
@@ -1286,6 +1360,9 @@ export interface QueryResult {
    * value. `total` and `ids` then count only those, so `total` is a LOWER BOUND
    * on the matches, never the number of them. */
   searchCapped?: number;
+  /** Mailroom extension (urn:mailroom:search revision 2, ADR-067): those of `ids` that
+   * an `about:` found only by meaning. They have no words to highlight. */
+  foundByMeaning?: Id[];
 }
 
 /**
@@ -3972,6 +4049,14 @@ export interface AppClientChange {
   newRedirectUris: string[];
 }
 
+/** While `ready` is false, `about:` is refused, and `prepared` is how many of
+ * `messages` are done. */
+export interface SearchByMeaningHealth {
+  ready: boolean;
+  prepared: number;
+  messages: number;
+}
+
 /** The `Account/getHealth` response: one entry per mail account, RLS-scoped to
  * the caller's own accounts.
  *
@@ -3983,6 +4068,8 @@ export interface AccountHealthResult {
   accountId: Id;
   list: AccountHealth[];
   searchStalenessSeconds?: number;
+  /** How far search by meaning is; absent when it is off on this server (ADR-067). */
+  searchByMeaning?: SearchByMeaningHealth;
   /** Admins only, and only when a sign-in provider is configured (#52). */
   operatorNotices?: OperatorNotice[];
 }

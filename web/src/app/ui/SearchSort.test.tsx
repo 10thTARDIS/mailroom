@@ -51,6 +51,50 @@ describe("SearchSort", () => {
   });
 });
 
+describe("by meaning (ADR-067)", () => {
+  type Search = Extract<View, { kind: "search" }>;
+  const buttons = (): HTMLButtonElement[] => [...host.querySelectorAll<HTMLButtonElement>(".search-sort button")];
+  const pressed = (): (string | null)[] => buttons().map((b) => b.getAttribute("aria-pressed"));
+  const show = (view: Search, offerMeaning = true): ReturnType<typeof vi.fn> => {
+    const setView = vi.fn();
+    flushSync(() => root.render(<SearchSort view={view} setView={setView} offerMeaning={offerMeaning} />));
+    return setView;
+  };
+
+  it("is offered only where the server has it", () => {
+    show({ kind: "search", query: "money I lent" }, false);
+    expect(buttons()).toHaveLength(2);
+    show({ kind: "search", query: "money I lent" });
+    expect(buttons()[2]?.textContent).toBe("By meaning");
+    expect(host.querySelector(".search-meaning-note")).toBeNull();
+  });
+
+  it("rewrites the query, and says what the results are", () => {
+    const setView = show({ kind: "search", query: "money I lent from:bo", prefix: true, sort: "relevance" });
+    expect(pressed()).toEqual(["false", "true", "false"]);
+    flushSync(() => buttons()[2]?.click());
+    expect(setView).toHaveBeenCalledWith({ kind: "search", query: 'about:"money I lent" from:bo' });
+
+    const back = show({ kind: "search", query: 'about:"money I lent" from:bo' });
+    expect(pressed()).toEqual(["false", "false", "true"]);
+    expect(host.querySelector(".search-meaning-note")?.textContent).toContain("closest in meaning");
+    flushSync(() => buttons()[2]?.click());
+    expect(back).not.toHaveBeenCalled();
+    flushSync(() => buttons()[0]?.click());
+    expect(back).toHaveBeenLastCalledWith({ kind: "search", query: "money I lent from:bo" });
+    flushSync(() => buttons()[1]?.click());
+    expect(back).toHaveBeenLastCalledWith({ kind: "search", query: "money I lent from:bo", sort: "relevance" });
+  });
+
+  it("says why it can't when there are no words", () => {
+    const setView = show({ kind: "search", query: "is:unread" });
+    expect(buttons()[2]?.getAttribute("aria-disabled")).toBe("true");
+    expect(buttons()[2]?.title).toContain("Type a few words");
+    flushSync(() => buttons()[2]?.click());
+    expect(setView).not.toHaveBeenCalled();
+  });
+});
+
 describe("the count shows a capped search as a bound", () => {
   it("says 'at least' when the index stopped at its limit, and never the bare total", () => {
     expect(listCountText(50, 500, 500)).toBe("50 of at least 500");

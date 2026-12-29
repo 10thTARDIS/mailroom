@@ -3803,6 +3803,51 @@ CREATE POLICY ai_providers_isolation ON app.ai_providers
   USING (user_id = app.current_user_id())
   WITH CHECK (user_id = app.current_user_id());
 
+-- The optional AI tier (ADR-068, migration 00130): what a person agreed to, and one
+-- row per call. See the migration for why a call's row is written before the call.
+CREATE TABLE app.ai_consents (
+  id           app.ulid PRIMARY KEY,
+  user_id      app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  provider     text NOT NULL CHECK (length(provider) BETWEEN 1 AND 60),
+  host         text NOT NULL CHECK (length(host) BETWEEN 1 AND 260),
+  model        text NOT NULL CHECK (length(model) BETWEEN 1 AND 200),
+  is_external  boolean NOT NULL,
+  given_at     timestamptz NOT NULL DEFAULT now(),
+  withdrawn_at timestamptz
+);
+CREATE UNIQUE INDEX ai_consents_in_force ON app.ai_consents (user_id) WHERE withdrawn_at IS NULL;
+ALTER TABLE app.ai_consents ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.ai_consents FORCE ROW LEVEL SECURITY;
+CREATE POLICY ai_consents_isolation ON app.ai_consents
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+-- A record of what was agreed to: only its end is filled in.
+GRANT SELECT, INSERT, UPDATE (withdrawn_at) ON app.ai_consents TO mailroom_app;
+
+CREATE TABLE app.ai_usage (
+  id           app.ulid PRIMARY KEY,
+  user_id      app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  provider     text NOT NULL CHECK (length(provider) BETWEEN 1 AND 60),
+  is_external  boolean NOT NULL,
+  feature      text NOT NULL CHECK (length(feature) BETWEEN 1 AND 40),
+  messages     integer NOT NULL CHECK (messages >= 0),
+  tokens       bigint NOT NULL CHECK (tokens >= 0),
+  outcome      text NOT NULL DEFAULT 'pending'
+               CHECK (outcome IN ('pending', 'ok', 'failed', 'cancelled')),
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  finished_at  timestamptz,
+  CONSTRAINT ai_usage_finished CHECK ((outcome = 'pending') = (finished_at IS NULL))
+);
+CREATE INDEX ai_usage_by_user ON app.ai_usage (user_id, created_at DESC, id DESC);
+ALTER TABLE app.ai_usage ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.ai_usage FORCE ROW LEVEL SECURITY;
+CREATE POLICY ai_usage_isolation ON app.ai_usage
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+GRANT SELECT, INSERT, UPDATE (tokens, outcome, finished_at) ON app.ai_usage TO mailroom_app;
+
 -- ----------------------------------------------------------------------------
 -- 12. Areas, and desk/client preferences (migration 00046, #442 increment 1)
 -- ----------------------------------------------------------------------------

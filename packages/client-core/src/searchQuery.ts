@@ -61,8 +61,13 @@ export const OPERATOR_NAMES = [
 
 const OPERATORS = new Set(OPERATOR_NAMES);
 
+/** The operator for search by meaning (ADR-067). It is not in OPERATOR_NAMES, because a
+ * server offers it only when its operator turned it on (JmapClient.findsByMeaning), but
+ * the server always reads it as an operator, so this module does too. */
+export const ABOUT = "about";
+
 export function isOperatorName(name: string): boolean {
-  return OPERATORS.has(name.toLowerCase());
+  return OPERATORS.has(name.toLowerCase()) || name.toLowerCase() === ABOUT;
 }
 
 /** One top-level piece of a query: a word (possibly `field:value`), a whole
@@ -229,4 +234,44 @@ export function liveQueryOf(raw: string): { query: string; prefix: boolean } | n
   const prefix =
     !isSpace(raw[raw.length - 1]) && last.kind === "word" && last.field === "" && !last.quoted && !last.negated;
   return { query, prefix };
+}
+
+/** What a query asks for by meaning (`about:"money I lent"`), or null when it doesn't. */
+export function aboutOf(query: string): string | null {
+  const seg = segments(query).find((s) => s.field === ABOUT && !s.negated && s.value !== "");
+  return seg ? seg.value : null;
+}
+
+/**
+ * The same search by meaning: the words and phrases become one `about:`, and every
+ * operator stays. Null when that can't be done: there are no words, it is by meaning
+ * already, or it has an OR or brackets, which `about:` doesn't go with.
+ */
+export function searchByMeaning(query: string): string | null {
+  const segs = segments(query);
+  if (segs.some((s) => s.kind === "or" || (s.kind === "group" && !s.negated) || s.field === ABOUT)) return null;
+  const isWord = (s: Segment): boolean => s.field === "" && !s.negated && s.kind === "word";
+  const words = segs
+    .filter(isWord)
+    .map((s) => s.value.replace(/"/g, "").replace(/\*+$/, "").trim())
+    .filter((w) => w !== "");
+  if (words.length === 0) return null;
+  return [`${ABOUT}:"${words.join(" ")}"`, ...segs.filter((s) => !isWord(s)).map((s) => s.raw)].join(" ");
+}
+
+/** The way back: the text of `about:` as ordinary words, in its place. */
+export function searchByWords(query: string): string {
+  return segments(query)
+    .map((s) => {
+      if (s.field !== ABOUT || s.negated) return s.raw;
+      return s.value
+        .replace(/"/g, "")
+        .split(/\s+/)
+        .filter((w) => w !== "")
+        // A word that would mean something else outside the quotes stays in them.
+        .map((w) => (w === "OR" || /^[-(]|[:()]/.test(w) ? `"${w}"` : w))
+        .join(" ");
+    })
+    .filter((w) => w !== "")
+    .join(" ");
 }

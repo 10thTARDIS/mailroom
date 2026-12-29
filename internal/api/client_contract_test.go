@@ -141,6 +141,13 @@ func TestWebClientDeclaresCapabilitiesForEveryMethodItCalls(t *testing.T) {
 		activity[urn] = true
 	}
 
+	// Assist/* (ADR-068) rides a wider set the same way (MAILROOM_USING + CAP_ASSIST),
+	// behind hasCapability: most servers have no language model.
+	assist := map[string]bool{capAssist: true}
+	for urn := range using {
+		assist[urn] = true
+	}
+
 	client := readWebSource(t, webClientTS)
 	seen := map[string]bool{}
 	for _, m := range reMethod.FindAllStringSubmatch(client, -1) {
@@ -173,6 +180,9 @@ func TestWebClientDeclaresCapabilitiesForEveryMethodItCalls(t *testing.T) {
 		}
 		if strings.HasPrefix(name, "Activity/") {
 			declared = activity
+		}
+		if strings.HasPrefix(name, "Assist/") {
+			declared = assist
 		}
 
 		urn, known := methodCapabilities[name]

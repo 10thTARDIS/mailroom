@@ -1049,6 +1049,11 @@ type queryResult struct {
 	// the ids then count only those. A client shows "at least" or "first N"
 	// rather than presenting the number as every match (#722).
 	SearchCapped int `json:"searchCapped,omitempty"`
+
+	// FoundByMeaning (urn:mailroom:search, ADR-067) holds those of ids that an
+	// `about:` found only by meaning, so that a client can say why they are there:
+	// they need not have a word of the search in them.
+	FoundByMeaning []string `json:"foundByMeaning,omitempty"`
 }
 
 type emailQueryArgs struct {
@@ -1274,6 +1279,9 @@ func (a *API) emailQueryWith(ctx context.Context, svc *search.Service, userID ul
 		total    int
 		state    int64
 		position int // the offset actually applied; a negative request is resolved
+
+		byMeaning map[ulid.ULID]bool
+		filled    bool
 	)
 	mErr = a.withUserTx(ctx, userID, func(tx *store.UserTx) *MethodError {
 		var err error
@@ -1296,6 +1304,11 @@ func (a *API) emailQueryWith(ctx context.Context, svc *search.Service, userID ul
 				return &MethodError{Type: errServerFail, Description: perr.Error()}
 			}
 			q.LineThreshold = prefs.LineThreshold
+		}
+		if found.about != nil {
+			if q.RestrictIDs, byMeaning, filled, err = found.about.candidates(ctx, tx, q); err != nil {
+				return queryErrToMethodError(err)
+			}
 		}
 		// RFC 8620 §5.5 anchor: the window starts at the anchor's index in THIS
 		// result plus anchorOffset, and position is ignored. The index is asked of
@@ -1359,8 +1372,15 @@ func (a *API) emailQueryWith(ctx context.Context, svc *search.Service, userID ul
 		IDs:                 ulidStrings(ids),
 		Limit:               serverLimit,
 	}
-	if found.capped {
+	if filled {
+		res.SearchCapped = search.MaxByMeaning
+	} else if found.capped || found.about != nil && found.about.capped {
 		res.SearchCapped = plan.searchLimit
+	}
+	for _, id := range ids {
+		if byMeaning[id] {
+			res.FoundByMeaning = append(res.FoundByMeaning, id.String())
+		}
 	}
 	return mustMarshal(res), nil
 }

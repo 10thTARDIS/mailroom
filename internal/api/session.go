@@ -238,6 +238,9 @@ func (a *API) SessionHandler(w http.ResponseWriter, r *http.Request) {
 	capabilities[capPGP] = signingCap
 	acctCaps := accountCapabilityObjects()
 	acctCaps[capPGP] = signingCap
+	// Whether search by meaning is on (ADR-067).
+	capabilities[capSearch] = a.liveSearchCapability()
+	acctCaps[capSearch] = capabilities[capSearch]
 	// Which providers a mailbox can be connected through by signing in there
 	// (#52, ADR-046 §3): instance configuration, so filled in live, in BOTH
 	// maps for capPGP's reason. Empty when none is configured, and the
@@ -245,6 +248,13 @@ func (a *API) SessionHandler(w http.ResponseWriter, r *http.Request) {
 	accountsCap := map[string]any{"oauthProviders": a.oauthProviders()}
 	capabilities[capAccounts] = accountsCap
 	acctCaps[capAccounts] = accountsCap
+	if a.assist != nil && principalFrom(r.Context()) == nil {
+		capabilities[capAssist] = a.assistCapability()
+		acctCaps[capAssist] = capabilities[capAssist]
+	} else {
+		delete(capabilities, capAssist)
+		delete(acctCaps, capAssist)
+	}
 	capabilities[capServer] = map[string]any{"version": a.serverVersion}
 	// Revision and stability on every Mailroom capability (ADR-060 section
 	// 3.2-3.3), after the live values above, in both maps.

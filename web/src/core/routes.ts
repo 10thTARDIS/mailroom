@@ -66,6 +66,7 @@ export type SettingsSection =
   | "search"
   | "keys"
   | "api-keys"
+  | "ai-help"
   | "devices"
   | "activity"
   | "saved-searches"
@@ -104,6 +105,7 @@ export const SETTINGS_ROWS: readonly SettingsRowId[] = [
   "search",
   "keys",
   "api-keys",
+  "ai-help",
   "devices",
   "activity",
   "saved-searches",

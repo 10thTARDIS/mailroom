@@ -87,6 +87,8 @@ const (
 	// plaintext of mail (spec §7/§11, ADR-006; not of mail that arrived
 	// encrypted, ADR-037).
 	DefaultSearchRoot = "/var/lib/mailroom/search"
+	// DefaultSearchModelDir is where the image has the model for search by meaning.
+	DefaultSearchModelDir = "/usr/share/mailroom/search-model"
 	// DefaultIndexInterval is how often the indexer drains the change log when
 	// idle. Seconds, not minutes: spec §15's "new mail visible within seconds"
 	// includes being findable.
@@ -517,6 +519,16 @@ const (
 	EnvIndexInterval  = "MAILROOM_INDEX_INTERVAL"
 	EnvSearchDisabled = "MAILROOM_SEARCH_DISABLED"
 
+	// EnvSearchByMeaning turns on search by meaning (ADR-067), and EnvSearchModelDir
+	// says where its model is. See Config.SearchByMeaning.
+	EnvSearchByMeaning = "MAILROOM_SEARCH_BY_MEANING"
+	EnvSearchModelDir  = "MAILROOM_SEARCH_MODEL_DIR"
+
+	// AI help (ADR-068). See ai.go and Config.AIProvidersFile.
+	EnvAIProvidersFile = "MAILROOM_AI_PROVIDERS_FILE"
+	EnvAIDailyTokens   = "MAILROOM_AI_DAILY_TOKENS"
+	EnvAIMaxCalls      = "MAILROOM_AI_MAX_CALLS"
+
 	// EnvWritebackDisabled is the instance-level half of ingest-only mode
 	// (ADR-028 §2, #521). See Config.WritebackDisabled for what it does.
 	EnvWritebackDisabled = "MAILROOM_WRITEBACK_DISABLED"
@@ -836,6 +848,24 @@ type Config struct {
 	// It exists for the operator who wants no plaintext index on disk at all.
 	SearchDisabled bool
 
+	// SearchByMeaning lets people search with `about:` (MAILROOM_SEARCH_BY_MEANING=1,
+	// ADR-067). It is off by default: turning it on makes every user's index again,
+	// with numbers made from the text of each message, and turning it off deletes them.
+	SearchByMeaning bool
+
+	// SearchModelDir is the directory of the model search by meaning uses. The image has
+	// it at DefaultSearchModelDir; only a server run without the image needs another
+	// place. It is not a choice of model: one that is not the expected one is refused.
+	SearchModelDir string
+
+	// AIProvidersFile names the file with the language models AI help may use
+	// (LoadAIProviders). Empty, the default, means AI help is not offered.
+	AIProvidersFile string
+	// AIDailyTokens is how many tokens each person may use in any 24 hours; 0 turns AI
+	// help off. AIMaxCalls is how many calls the server makes at once.
+	AIDailyTokens int64
+	AIMaxCalls    int
+
 	// WritebackDisabled is the INSTANCE-level half of ingest-only mode
 	// (ADR-028 §2, MAILROOM_WRITEBACK_DISABLED=1). It ANDs with the per-account
 	// `writeback_enabled` column (store.Account.WritebackEnabled): either one
@@ -1018,6 +1048,11 @@ func Load() (*Config, error) {
 		ClamdMaxBytes:            envInt64(EnvClamdMaxBytes),
 		SearchRoot:               envOrDefault(EnvSearchRoot, DefaultSearchRoot),
 		SearchDisabled:           envBool(EnvSearchDisabled),
+		SearchByMeaning:          envBool(EnvSearchByMeaning),
+		SearchModelDir:           envOrDefault(EnvSearchModelDir, DefaultSearchModelDir),
+		AIProvidersFile:          strings.TrimSpace(os.Getenv(EnvAIProvidersFile)),
+		AIDailyTokens:            DefaultAIDailyTokens,
+		AIMaxCalls:               DefaultAIMaxCalls,
 		WritebackDisabled:        envBool(EnvWritebackDisabled),
 		AllowPrivateAccountHosts: envBool(EnvAllowPrivateAccountHosts),
 
@@ -1225,6 +1260,20 @@ func Load() (*Config, error) {
 	// it is the operator's explicit "this server has no SEARCH ceiling, do not
 	// pace me". Negative is refused — it would read as "disabled" through a typo
 	// on the one knob whose accidental OFF state produces the #638 refusals.
+	if raw := strings.TrimSpace(os.Getenv(EnvAIDailyTokens)); raw != "" {
+		v, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || v < 0 {
+			problems = append(problems, fmt.Sprintf("%s must be 0 or a positive integer (tokens per 24 hours), got %q", EnvAIDailyTokens, raw))
+		}
+		cfg.AIDailyTokens = v
+	}
+	if raw := strings.TrimSpace(os.Getenv(EnvAIMaxCalls)); raw != "" {
+		v, err := strconv.Atoi(raw)
+		if err != nil || v < 1 || v > 64 {
+			problems = append(problems, fmt.Sprintf("%s must be from 1 to 64, got %q", EnvAIMaxCalls, raw))
+		}
+		cfg.AIMaxCalls = v
+	}
 	if raw := strings.TrimSpace(os.Getenv(EnvGmailDailyDownloadMB)); raw != "" {
 		v, perr := strconv.Atoi(raw)
 		if perr != nil || v <= 0 {
@@ -1633,6 +1682,7 @@ func parseBool(name string) (val, set, ok bool) {
 var boolToggles = []string{
 	EnvWritebackDisabled,
 	EnvSearchDisabled,
+	EnvSearchByMeaning,
 	EnvAllowPrivateAccountHosts,
 	EnvOAuthAllowPrivateClientHosts,
 	EnvOAuthDCR,

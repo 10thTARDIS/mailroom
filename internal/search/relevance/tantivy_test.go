@@ -38,3 +38,8 @@ func TestFullTextOnTantivy(t *testing.T) {
 		}
 	}
 }
+
+func TestMeaningOnTantivy(t *testing.T) {
+	t.Parallel()
+	checkMeaning(t, tantivy.Open)
+}

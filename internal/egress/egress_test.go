@@ -441,3 +441,19 @@ func TestRequestCheckIsAppliedToEveryRedirectHop(t *testing.T) {
 	}
 	_ = resp.Body.Close()
 }
+
+// PrivateOnly is the table turned around, link-local and metadata addresses excepted.
+func TestPrivateOnly(t *testing.T) {
+	p := Policy{PrivateOnly: true, Exempt: func(netip.Addr) bool { return true }}
+	for addr, ok := range map[string]bool{
+		"10.1.2.3": true, "172.31.0.1": true, "192.168.0.9": true, "100.64.0.1": true, "127.0.0.1": true,
+		"::1": true, "fd00::1": true, "::ffff:10.0.0.1": true,
+		"8.8.8.8": false, "172.32.0.1": false, "::ffff:8.8.8.8": false, "2606:4700::1111": false,
+		"169.254.169.254": false, "::ffff:169.254.169.254": false, "fe80::1": false, "0.0.0.0": false,
+		"224.0.0.1": false, "64:ff9b::a00:1": false, "2002:a00:1::": false,
+	} {
+		if err := p.check(netip.MustParseAddr(addr)); (err == nil) != ok {
+			t.Errorf("%s: %v, want allowed=%v", addr, err, ok)
+		}
+	}
+}

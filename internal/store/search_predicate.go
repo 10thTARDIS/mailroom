@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/oklog/ulid/v2"
 )
@@ -51,6 +52,12 @@ const (
 	SearchPinned    // pinned
 	SearchAboveLine // above the desk's line (EmailQuery.LineThreshold)
 	SearchVIP       // from a contact marked VIP (#59)
+	SearchReceived  // received in [From, To); a zero time is an open end
+	SearchSeen      // read
+	SearchFlagged   // starred
+	SearchAnswered
+	SearchDraft
+	SearchHasAttachment
 )
 
 // SearchPredicate is a boolean tree of store-side search predicates.
@@ -59,6 +66,8 @@ type SearchPredicate struct {
 	Kids   []SearchPredicate // SearchAnd / SearchOr; SearchNot has exactly one
 	AreaID ulid.ULID         // SearchArea
 	IDs    []ulid.ULID       // SearchIDs
+	From   time.Time         // SearchReceived
+	To     time.Time         // SearchReceived
 }
 
 // Uses reports whether op occurs anywhere in the tree (the caller reads the
@@ -165,6 +174,25 @@ func searchPredicateSQL(p SearchPredicate, bind func(any) string, lineThreshold 
 			// The push counter's own definition (contact_flags.go fromVIPSQL):
 			// a hashed SubPlan over the caller's VIP addresses, two-valued.
 			return fromVIPSQL, nil
+		case SearchReceived:
+			parts := []string{"TRUE"}
+			if !p.From.IsZero() {
+				parts = append(parts, "m.received_at >= "+bind(p.From))
+			}
+			if !p.To.IsZero() {
+				parts = append(parts, "m.received_at < "+bind(p.To))
+			}
+			return "(" + strings.Join(parts, " AND ") + ")", nil
+		case SearchSeen:
+			return "(m.is_seen)", nil
+		case SearchFlagged:
+			return "(m.is_flagged)", nil
+		case SearchAnswered:
+			return "(m.is_answered)", nil
+		case SearchDraft:
+			return "(m.is_draft)", nil
+		case SearchHasAttachment:
+			return "(m.has_attachments)", nil
 		}
 		return "", fmt.Errorf("store: search predicate: unknown op %d", p.Op)
 	}

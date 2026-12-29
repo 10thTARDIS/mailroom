@@ -41,6 +41,7 @@ import type {
   Id,
   ImportFailuresResponse,
   OperatorNotice,
+  SearchByMeaningHealth,
   StuckChangesResponse,
 } from "@mailroom/client-core/jmap";
 import type { JmapClient } from "@mailroom/client-core/jmap";
@@ -116,6 +117,7 @@ export interface AccountsSnapshot {
    * one search index is (spec §7), or undefined when this server has no search
    * backend installed. */
   searchStalenessSeconds: number | undefined;
+  searchByMeaning: SearchByMeaningHealth | undefined;
   /** Admins only (#52): providers refusing this server's sign-in client.
    * undefined for everyone else, and on a server without sign-in providers. */
   operatorNotices: OperatorNotice[] | undefined;
@@ -169,6 +171,7 @@ interface Fetched {
   /** The same cards, in the order the server listed them. */
   healthList: AccountHealth[];
   searchStalenessSeconds: number | undefined;
+  searchByMeaning: SearchByMeaningHealth | undefined;
   operatorNotices: OperatorNotice[] | undefined;
   /** Admins only (ADR-061): a listed app whose published document changed. */
   appClientChanges: AppClientChange[] | undefined;
@@ -181,6 +184,7 @@ const EMPTY: Fetched = {
   health: null,
   healthList: [],
   searchStalenessSeconds: undefined,
+  searchByMeaning: undefined,
   operatorNotices: undefined,
   appClientChanges: undefined,
   loading: false,
@@ -256,6 +260,9 @@ async function loadAccounts(client: JmapClient, accountId: string): Promise<void
           ? undefined
           : (health?.value as { searchStalenessSeconds?: number } | null)
               ?.searchStalenessSeconds,
+        searchByMeaning: health?.error
+          ? undefined
+          : (health?.value as { searchByMeaning?: SearchByMeaningHealth } | null)?.searchByMeaning,
         operatorNotices: health?.error
           ? undefined
           : (health?.value as { operatorNotices?: OperatorNotice[] } | null)?.operatorNotices,
@@ -440,6 +447,7 @@ export function useAccounts(): AccountsSnapshot {
       error: remote.error,
       loaded,
       searchStalenessSeconds: remote.searchStalenessSeconds,
+      searchByMeaning: remote.searchByMeaning,
       operatorNotices: remote.operatorNotices,
       appClientChanges: remote.appClientChanges,
       reload,

@@ -145,6 +145,20 @@ describe("initial sync, views and threads", () => {
     expect(app.store.getState().list.ids.length).toBe(8);
   });
 
+  it("offers no search by meaning on a server where it is off", async () => {
+    // Raw as well as through the package: an older one doesn't know about it.
+    const cap = app.client.currentSession?.capabilities["urn:mailroom:search"] as { operators: string[]; revision: number };
+    expect(cap.revision).toBeGreaterThanOrEqual(2);
+    expect(cap.operators).not.toContain("about");
+    if (env.kind === "current") expect(app.client.findsByMeaning()).toBe(false);
+    // Asked anyway, it is refused, never answered as if the clause weren't there.
+    await app.sync.loadView({ kind: "search", query: "about:lunch" });
+    expect(app.store.getState().list.ids).toEqual([]);
+    expect(app.store.getState().list.error !== null || app.store.getState().list.searchUnavailable).toBe(true);
+    await app.sync.loadView({ kind: "role", role: "inbox" });
+    expect(app.store.getState().list.error).toBeNull();
+  });
+
   it("reads a thread, with its bodies", async () => {
     const e = byEmailSubject(app, "Quarterly planning");
     await app.sync.loadThread(e.threadId, e.id);

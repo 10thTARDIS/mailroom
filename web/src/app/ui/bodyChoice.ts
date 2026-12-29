@@ -63,6 +63,16 @@ export function htmlToRender(src: BodySource, sep = "\n\n"): string {
     .join(sep);
 }
 
+/** The words of a message, for telling its language. Never shown. */
+export function wordsOf(src: BodySource): string {
+  const html = htmlToRender(src);
+  if (html === "") return (src.textBody ?? []).map((p) => (p.partId ? (src.bodyValues?.[p.partId]?.value ?? "") : "")).join("\n");
+  // An inert document: nothing in it runs or loads.
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  doc.querySelectorAll("style, script, title").forEach((el) => el.remove());
+  return doc.body.textContent ?? "";
+}
+
 /** Whether the server cut a text/html part short (EmailBodyValue.isTruncated):
  * the HTML the message is shown or quoted from is then not all of the original. */
 export function htmlBodyTruncated(src: BodySource): boolean {

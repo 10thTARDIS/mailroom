@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { liveQueryOf, operatorTerm, quoteValue, segments, tokenAtCaret } from "./searchQuery";
+import { aboutOf, liveQueryOf, operatorTerm, quoteValue, searchByMeaning, searchByWords, segments, tokenAtCaret } from "./searchQuery";
 
 describe("segments", () => {
   it("splits where the server's tokenizer does", () => {
@@ -80,5 +80,40 @@ describe("liveQueryOf: what a pause in typing runs", () => {
     for (const raw of ["", "   ", "from:", "invoice from:", 'subject:"end of', "invoice -", "invoice ("]) {
       expect(liveQueryOf(raw)).toBeNull();
     }
+  });
+});
+
+describe("search by meaning (ADR-067)", () => {
+  it("puts the words in about: and keeps the operators", () => {
+    for (const [words, meaning] of [
+      ["money", 'about:"money"'],
+      ["money I lent", 'about:"money I lent"'],
+      ['from:bo "money I" lent* is:unread -tax -(a OR b)', 'about:"money I lent" from:bo is:unread -tax -(a OR b)'],
+      ["https://x.example/a", 'about:"https://x.example/a"'],
+    ] as const) {
+      expect(searchByMeaning(words)).toBe(meaning);
+      expect(aboutOf(meaning)).not.toBeNull();
+      expect(aboutOf(words)).toBeNull();
+    }
+  });
+
+  it("refuses what about: doesn't go with", () => {
+    for (const q of ["", "is:unread", "a OR b", "(a b) c", "about:money", "about:money more", '""', "*"]) {
+      expect(searchByMeaning(q), q).toBeNull();
+    }
+  });
+
+  it("goes back to words that mean the same", () => {
+    expect(searchByWords('about:"money I lent" from:bo')).toBe("money I lent from:bo");
+    expect(searchByWords("ABOUT:money")).toBe("money");
+    expect(searchByWords('about:"this OR -that from:x (y"')).toBe('this "OR" "-that" "from:x" "(y"');
+    expect(searchByWords("no about here")).toBe("no about here");
+    expect(searchByWords("-about:x")).toBe("-about:x");
+  });
+
+  it("waits while the quoted text is being typed", () => {
+    expect(liveQueryOf("about:")).toBeNull();
+    expect(liveQueryOf('about:"money I')).toBeNull();
+    expect(liveQueryOf("about:mon")).toEqual({ query: "about:mon", prefix: false });
   });
 });

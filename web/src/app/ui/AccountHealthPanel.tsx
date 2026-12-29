@@ -42,6 +42,7 @@ import type {
   AccountHealth,
   AccountImportFailure,
   ImportFailuresResponse,
+  SearchByMeaningHealth,
   StuckChange,
   StuckChangesResponse,
 } from "@mailroom/client-core/jmap";
@@ -578,6 +579,23 @@ function SearchStaleness({ staleness }: { staleness: number | undefined }): JSX.
   );
 }
 
+/** How far search by meaning is, while it can't be used yet. Nothing once it can: then
+ * it is a part of search like any other. */
+export function MeaningProgress({ health }: { health: SearchByMeaningHealth | undefined }): JSX.Element | null {
+  if (!health || health.ready) return null;
+  return (
+    <p className="health-line health-muted">
+      {health.messages > 0
+        ? t("health.meaningPreparing", {
+            // Mail can arrive meanwhile, and "105 of 100" would look broken.
+            prepared: Math.min(health.prepared, health.messages),
+            messages: health.messages,
+          })
+        : t("health.meaningPreparingStart")}
+    </p>
+  );
+}
+
 /**
  * The backlog of changes queued while sync is paused (ADR-028 A10): they keep
  * queueing and are all applied on resume, so the user sees how many before
@@ -652,6 +670,7 @@ export function AccountHealthContent({ refresh = true }: { refresh?: boolean } =
     error,
     loaded,
     searchStalenessSeconds,
+    searchByMeaning,
     reload,
     resolveStuck,
     resolveImportFailures,
@@ -703,6 +722,7 @@ export function AccountHealthContent({ refresh = true }: { refresh?: boolean } =
         ))}
       </ul>
       <SearchStaleness staleness={searchStalenessSeconds} />
+      <MeaningProgress health={searchByMeaning} />
     </>
   );
 }

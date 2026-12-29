@@ -51,6 +51,7 @@ Every section of Settings on one page, with where to read more.
 | **Reading and safety** | Read receipts, and **Senders whose images load** | [Read receipts](reading.md#read-receipts), [Remote images](reading.md#remote-images) |
 | **Search** | One switch, **Search inside attachments** (on by default, for every device); what is never searched; and progress, such as "1,240 of 3,500 attachments searched so far" | [Search](search.md#searching-inside-attachments) |
 | **Keys** | Your PGP keys and your correspondents' keys | [Encryption](encryption.md) |
+| **AI help** | Which language model you may ask about your mail, if any, and what is sent. There only if your server has one | [AI help](ai-help.md) |
 | **AI tools** | API keys, connected apps and approvals, with a link to **Activity** | [AI assistants](ai-assistants.md) |
 | **Activity** | What happened to your mail and your access | [AI assistants](ai-assistants.md#see-what-happened) |
 | **Signed-in devices** | Where you are signed in. **Sign out** one device, or **Sign out all other devices**. | [Below](#signed-in-devices) |

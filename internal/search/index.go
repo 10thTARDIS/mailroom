@@ -13,9 +13,12 @@ import (
 	"path/filepath"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/oklog/ulid/v2"
+
+	"mailroom/internal/embed"
 )
 
 // buildID names a rebuild/replaced index directory: unique and time-sortable, so
@@ -141,6 +144,8 @@ type meta struct {
 	// Rebuilding marks an index whose reindex was interrupted. It is never
 	// trusted for serving cursors: a set flag forces another reindex.
 	Rebuilding bool `json:"rebuilding,omitempty"`
+	// Model names what made the index's vectors (ADR-067); "" for an index without.
+	Model string `json:"model,omitempty"`
 }
 
 // userIndex is one user's open index: the backend, its cursor, and the lock that
@@ -149,7 +154,11 @@ type userIndex struct {
 	mu      sync.RWMutex
 	dir     string
 	backend SearchBackend
+	vectors *vectorStore // nil without vectors of the current model
 	meta    meta
+	// rebuilt is how many messages a rebuild has written so far, and one more, so that
+	// 0 means that none is running.
+	rebuilt atomic.Int64
 }
 
 // Indexer owns every user's index directory and drives them from the change log.
@@ -161,6 +170,8 @@ type Indexer struct {
 	// attach, when set, supplies the extracted text of attachments (ADR-058 §9).
 	attach AttachmentTexts
 	log    *slog.Logger
+	// embedder, when set, makes the vectors for search by meaning (ADR-067).
+	embedder embed.Embedder
 	// syncSink, when set, receives each catch-up pass Progress (see WithSyncSink).
 	syncSink func(userID ulid.ULID, p Progress)
 	// stateSink, when set, receives each user's index schema version and whether
@@ -292,12 +303,23 @@ func (ix *Indexer) index(ctx context.Context, userID ulid.ULID) (*userIndex, err
 		return nil, fmt.Errorf("search: open index for %s: %w", userID, err)
 	}
 	ui := &userIndex{dir: dir, backend: backend, meta: m}
+	if m.Model != "" && m.Model == ix.model() {
+		if ui.vectors, err = openVectors(dir, ix.embedder.Dims(), false); err != nil {
+			// Full-text search does not need them, and the rebuild this leads to makes
+			// them again.
+			ix.log.Warn("search: vectors unavailable; the index will be rebuilt", "user_id", userID.String(), "err", err)
+			ui.meta.Model = ""
+		}
+	}
 
 	ix.mu.Lock()
 	defer ix.mu.Unlock()
 	// Lost a race: another goroutine opened it first. Close ours and use theirs.
 	if existing, ok := ix.users[userID]; ok {
 		_ = backend.Close()
+		if ui.vectors != nil {
+			_ = ui.vectors.close()
+		}
 		return existing, nil
 	}
 	ix.users[userID] = ui
@@ -342,8 +364,13 @@ func (ix *Indexer) Sync(ctx context.Context, userID ulid.ULID) (Progress, error)
 	m := ui.meta
 	ui.mu.RUnlock()
 
-	if m.SchemaVersion != schemaVersion || m.Rebuilding {
+	if m.SchemaVersion != schemaVersion || m.Rebuilding || ix.embedder != nil && m.Model != ix.model() {
 		return ix.Reindex(ctx, userID)
+	}
+	if ix.embedder == nil && m.Model != "" {
+		if err := ix.dropVectors(ui); err != nil {
+			return Progress{}, err
+		}
 	}
 	ix.reportIndexState(userID, IndexState{SchemaVersion: m.SchemaVersion})
 
@@ -387,12 +414,14 @@ func (ix *Indexer) Sync(ctx context.Context, userID ulid.ULID) (Progress, error)
 	}
 }
 
-func rebuildReason(m meta) string {
+func rebuildReason(m meta, model string) string {
 	switch {
 	case m.Rebuilding:
 		return "previous rebuild was interrupted"
 	case m.SchemaVersion == 0:
 		return "no index metadata (new or discarded index)"
+	case m.SchemaVersion == schemaVersion && m.Model != model:
+		return "the vectors for search by meaning are missing or from another model"
 	case m.SchemaVersion == schemaVersion:
 		return "reindex requested (or change-log cursor too old)"
 	default:
@@ -407,6 +436,10 @@ func (ix *Indexer) apply(ctx context.Context, ui *userIndex, userID ulid.ULID, u
 	if err != nil {
 		return 0, 0, err
 	}
+	vectors, err := ix.embed(ctx, docs)
+	if err != nil {
+		return 0, 0, err
+	}
 
 	ui.mu.Lock()
 	defer ui.mu.Unlock()
@@ -418,6 +451,11 @@ func (ix *Indexer) apply(ctx context.Context, ui *userIndex, userID ulid.ULID, u
 	if len(remove) > 0 {
 		if err := ui.backend.Delete(ctx, remove); err != nil {
 			return 0, 0, fmt.Errorf("search: delete %d documents: %w", len(remove), err)
+		}
+	}
+	if ui.vectors != nil {
+		if err := ui.vectors.apply(vectors, remove); err != nil {
+			return 0, 0, err
 		}
 	}
 	return len(docs), missing, nil
@@ -512,10 +550,12 @@ func (ix *Indexer) Reindex(ctx context.Context, userID ulid.ULID) (Progress, err
 	// an index that is quietly being rebuilt, or quietly abandoned, is the thing
 	// this makes observable (#207).
 	ix.log.Info("search: rebuilding index",
-		"user_id", userID.String(), "reason", rebuildReason(have),
+		"user_id", userID.String(), "reason", rebuildReason(have, ix.model()),
 		"have_version", have.SchemaVersion, "want_version", schemaVersion)
 	ix.reportIndexState(userID, IndexState{SchemaVersion: have.SchemaVersion, Rebuilding: true})
 	start := time.Now()
+	ui.rebuilt.Store(1)
+	defer ui.rebuilt.Store(0)
 
 	prog, swapped, err := ix.reindex(ctx, ui, userID, have.SchemaVersion, start)
 	if err != nil && !swapped {
@@ -561,6 +601,18 @@ func (ix *Indexer) reindex(ctx context.Context, ui *userIndex, userID ulid.ULID,
 	if err != nil {
 		return Progress{}, false, fmt.Errorf("search: open rebuild index: %w", err)
 	}
+	var freshVectors *vectorStore
+	defer func() {
+		if !swapped && freshVectors != nil {
+			_ = freshVectors.close()
+		}
+	}()
+	if ix.embedder != nil {
+		if freshVectors, err = openVectors(buildDir, ix.embedder.Dims(), true); err != nil {
+			_ = fresh.Close()
+			return Progress{}, false, err
+		}
+	}
 
 	prog = Progress{Rebuilt: true, Cursor: head}
 	var after ulid.ULID
@@ -587,20 +639,31 @@ func (ix *Indexer) reindex(ctx context.Context, ui *userIndex, userID ulid.ULID,
 				_ = fresh.Close()
 				return prog, false, fmt.Errorf("search: rebuild upsert: %w", err)
 			}
+			if freshVectors != nil {
+				vectors, err := ix.embed(ctx, docs)
+				if err == nil {
+					err = freshVectors.apply(vectors, nil)
+				}
+				if err != nil {
+					_ = fresh.Close()
+					return prog, false, err
+				}
+			}
 			prog.Indexed += len(docs)
+			ui.rebuilt.Store(int64(prog.Indexed) + 1)
 		}
 		prog.BodiesMissing += missing
 		after = ids[len(ids)-1]
 	}
 
 	if err := writeMeta(buildDir, meta{ // (3)
-		SchemaVersion: schemaVersion, Cursor: head, UpdatedAt: time.Now().UTC(),
+		SchemaVersion: schemaVersion, Cursor: head, UpdatedAt: time.Now().UTC(), Model: ix.model(),
 	}); err != nil {
 		_ = fresh.Close()
 		return prog, false, err
 	}
 
-	if err := ix.swap(ctx, ui, buildDir, fresh, head); err != nil { // (4) closes fresh on error
+	if err := ix.swap(ctx, ui, buildDir, fresh, freshVectors, head); err != nil { // (4) closes fresh on error
 		return prog, false, err
 	}
 
@@ -642,7 +705,7 @@ type PathBound interface {
 // file or directory" until the process restarted
 // (TestIndexerIndexesNewMailAfterARebuild). The in-memory backend keeps no
 // files, and reopening it would come back empty, so its handle is kept.
-func (ix *Indexer) swap(ctx context.Context, ui *userIndex, buildDir string, fresh SearchBackend, cursor int64) error {
+func (ix *Indexer) swap(ctx context.Context, ui *userIndex, buildDir string, fresh SearchBackend, vectors *vectorStore, cursor int64) error {
 	ui.mu.Lock()
 	defer ui.mu.Unlock()
 
@@ -680,9 +743,15 @@ func (ix *Indexer) swap(ctx context.Context, ui *userIndex, buildDir string, fre
 		}
 	}
 
-	old := ui.backend
-	ui.backend = fresh
-	ui.meta = meta{SchemaVersion: schemaVersion, Cursor: cursor, UpdatedAt: time.Now().UTC()}
+	old, oldVectors := ui.backend, ui.vectors
+	ui.backend, ui.vectors = fresh, vectors // an open file, which follows the rename
+	ui.meta = meta{SchemaVersion: schemaVersion, Cursor: cursor, UpdatedAt: time.Now().UTC(), Model: ix.model()}
+
+	if oldVectors != nil {
+		if err := oldVectors.close(); err != nil {
+			ix.log.Warn("search: closing the replaced vectors failed", "err", err)
+		}
+	}
 
 	if old != nil {
 		if err := old.Close(); err != nil {
@@ -699,7 +768,7 @@ func (ix *Indexer) swap(ctx context.Context, ui *userIndex, buildDir string, fre
 func (ix *Indexer) setCursor(ui *userIndex, cursor int64) error {
 	ui.mu.Lock()
 	defer ui.mu.Unlock()
-	m := meta{SchemaVersion: schemaVersion, Cursor: cursor, UpdatedAt: time.Now().UTC()}
+	m := meta{SchemaVersion: schemaVersion, Cursor: cursor, UpdatedAt: time.Now().UTC(), Model: ui.meta.Model}
 	if err := writeMeta(ui.dir, m); err != nil {
 		return err
 	}
@@ -809,6 +878,16 @@ type Stats struct {
 	Head      int64 // the current change state in Postgres
 	Lag       int64 // Head - Cursor: how many change sequences behind
 	Documents uint64
+	// Embedded is how many messages have vectors for search by meaning, and Pieces
+	// how many vectors that is.
+	Embedded, Pieces int
+	// Meaning is true when search by meaning can answer for this user: the index has
+	// the vectors of the current model.
+	Meaning bool
+	// Rebuilding is true while a new index is being made, and Rebuilt how many
+	// messages it has so far.
+	Rebuilding bool
+	Rebuilt    int
 }
 
 // Stats reads the user's index health.
@@ -824,13 +903,20 @@ func (ix *Indexer) Stats(ctx context.Context, userID ulid.ULID) (Stats, error) {
 	ui.mu.RLock()
 	cursor := ui.meta.Cursor
 	backend := ui.backend
+	st := Stats{Cursor: cursor, Head: head, Lag: head - cursor}
+	if v := ui.vectors; v != nil {
+		st.Meaning = true
+		st.Embedded, st.Pieces = len(v.slots), v.count()-len(v.free)
+	}
+	if n := ui.rebuilt.Load(); n > 0 {
+		st.Rebuilding, st.Rebuilt = true, int(n-1)
+	}
 	ui.mu.RUnlock()
 
-	n, err := backend.NumDocs(ctx)
-	if err != nil {
+	if st.Documents, err = backend.NumDocs(ctx); err != nil {
 		return Stats{}, fmt.Errorf("search: count documents: %w", err)
 	}
-	return Stats{Cursor: cursor, Head: head, Lag: head - cursor, Documents: n}, nil
+	return st, nil
 }
 
 // Close releases every open index. Safe to call once, at shutdown.
@@ -845,6 +931,12 @@ func (ix *Indexer) Close() error {
 		ui.mu.Lock()
 		if err := ui.backend.Close(); err != nil && firstErr == nil {
 			firstErr = fmt.Errorf("search: close index for %s: %w", id, err)
+		}
+		if ui.vectors != nil {
+			if err := ui.vectors.close(); err != nil && firstErr == nil {
+				firstErr = err
+			}
+			ui.vectors = nil
 		}
 		ui.mu.Unlock()
 	}

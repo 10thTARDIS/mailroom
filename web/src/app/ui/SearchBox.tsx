@@ -185,10 +185,11 @@ export function SearchBox({ value, onChange, onSubmit, onLive, onClear, inputRef
           areas: areaNames.map((name) => ({ name })),
           accounts: [],
           history,
+          byMeaning: client.findsByMeaning(),
         },
         caret,
       ),
-    [value, caret, state.labels, contacts, directory, areaNames, history],
+    [value, caret, state.labels, contacts, directory, areaNames, history, client],
   );
 
   // The highlight is reset whenever the list changes underneath it. Without this, typing

@@ -65,6 +65,7 @@ import (
 
 	"mailroom/internal/addressbook"
 	"mailroom/internal/api"
+	"mailroom/internal/assist"
 	"mailroom/internal/attachtext"
 	"mailroom/internal/auth"
 	"mailroom/internal/blob"
@@ -77,6 +78,7 @@ import (
 	"mailroom/internal/dkimverify"
 	"mailroom/internal/drawer"
 	"mailroom/internal/egress"
+	"mailroom/internal/embed"
 	"mailroom/internal/ingest"
 	"mailroom/internal/jobs"
 	"mailroom/internal/keypub"
@@ -1140,6 +1142,17 @@ func buildAppHandler(ctx context.Context, st *store.Store, cfg *config.Config, o
 	opts = append(opts, api.WithOneClickUnsubscribe(unsubscribe.NewClient(), func() unsubscribe.Prover {
 		return dkimverify.New(dkimverify.Options{MaxLookups: 10})
 	}))
+	// AI help (ADR-068): off unless the operator names a file of language models.
+	models, err := config.LoadAIProviders(cfg.AIProvidersFile)
+	if err != nil {
+		return nil, nil, err
+	}
+	if helper := assist.New(st, logger, models, cfg.AIDailyTokens, cfg.AIMaxCalls); helper != nil {
+		opts = append(opts, api.WithAssist(helper))
+		for _, m := range models {
+			logger.Info("ai help: language model", "name", m.Name, "host", m.Host, "model", m.Model, "outside", !m.Local)
+		}
+	}
 	opts = append(opts, api.WithRequestTiming(jmapTimingObserver(m, logger)))
 	opts = append(opts, api.WithVersion(version))
 	// The origin the JMAP session's URLs are built on: the same one OAuth
@@ -2782,6 +2795,24 @@ func (t *indexLagTracker) set(userID ulid.ULID, seconds float64) {
 	t.m.IndexCursorLagSeconds.Set(worst)
 }
 
+// searchModel loads the model for search by meaning (ADR-067), or returns nil when the
+// operator has not turned it on. Without a model that should be there, search goes on
+// as if it were off.
+func searchModel(cfg *config.Config, logger *slog.Logger) embed.Embedder {
+	if !cfg.SearchByMeaning {
+		return nil
+	}
+	start := time.Now()
+	model, err := embed.Load(cfg.SearchModelDir)
+	if err != nil {
+		logger.Error("search by meaning is OFF although "+config.EnvSearchByMeaning+" is on: its model could not be loaded",
+			"dir", cfg.SearchModelDir, "err", err)
+		return nil
+	}
+	logger.Info("search by meaning is on", "model", model.ModelID(), "took", time.Since(start).String())
+	return model
+}
+
 func openSearch(ctx context.Context, st *store.Store, blobs blob.BlobStore, keys crypto.KeyProvider, cfg *config.Config, haveBlobs bool, m *metrics.Metrics, logger *slog.Logger) (*search.Service, *search.Indexer) {
 	if cfg.SearchDisabled {
 		logger.Warn("search is disabled (" + config.EnvSearchDisabled + "); Email/query will reject text filters")
@@ -2818,6 +2849,7 @@ func openSearch(ctx context.Context, st *store.Store, blobs blob.BlobStore, keys
 	lag := &indexLagTracker{m: m, byUser: map[ulid.ULID]float64{}}
 	state := metrics.NewIndexStateTracker(m)
 	ix, err := search.NewIndexer(cfg.SearchRoot, open, search.NewStoreSource(st), content,
+		search.WithEmbedder(searchModel(cfg, logger)),
 		search.WithLogger(logger), search.WithIndexStateSink(func(userID ulid.ULID, s search.IndexState) {
 			state.Set(userID.String(), s.SchemaVersion, s.Rebuilding)
 		}), search.WithInterval(cfg.IndexInterval),

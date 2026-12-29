@@ -9,7 +9,7 @@
           "accountId": { "type": "string" },
           "sources": {
             "type": ["array", "null"],
-            "items": { "type": "string", "enum": ["ai_tool", "decryption", "purge", "session", "bulk", "unsubscribe", "address_book"] }
+            "items": { "type": "string", "enum": ["ai_tool", "decryption", "purge", "session", "bulk", "unsubscribe", "address_book", "ai_help"] }
           },
           "since": { "type": ["string", "null"], "description": "RFC 3339 date, inclusive." },
           "until": { "type": ["string", "null"], "description": "RFC 3339 date, exclusive." },
@@ -43,6 +43,7 @@
                 "deviceName": { "type": ["string", "null"] },
                 "senderMissing": { "type": "boolean" },
                 "count": { "type": ["integer", "null"] },
+                "tokens": { "type": ["integer", "null"] },
                 "object": {
                   "type": ["object", "null"],
                   "properties": {

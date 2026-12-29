@@ -227,3 +227,62 @@ func MentionsFlagPositively(n Node, atom string) bool {
 	}
 	return false
 }
+
+// SplitStates takes the clauses that the store can answer exactly as the index does out
+// of a tree: dates, and the states that are a column of the message. rest is All when
+// nothing is left, states nil when there are none.
+//
+// Nothing needs it to find the right mail. It is for a caller that asks about messages
+// one page at a time (`about:`), which the store does many times faster.
+func SplitStates(root Node) (rest, states Node) {
+	var others, own []Node
+	for _, c := range flattenAnd(root) {
+		if isState(c) {
+			own = append(own, c)
+		} else {
+			others = append(others, c)
+		}
+	}
+	if rest = andOf(others); rest == nil {
+		rest = All{}
+	}
+	return rest, andOf(own)
+}
+
+func isState(n Node) bool {
+	all := func(ns []Node) bool {
+		for _, c := range ns {
+			if !isState(c) {
+				return false
+			}
+		}
+		return len(ns) > 0
+	}
+	switch v := n.(type) {
+	case DateRange:
+		return true
+	case Term:
+		switch v.Value {
+		case FlagRead, FlagUnread, FlagStarred, FlagAnswered, FlagDraft, FlagAttachment:
+			return v.Field == FieldFlag
+		}
+	case And:
+		return all(v.Nodes)
+	case Or:
+		return all(v.Nodes)
+	case Not:
+		return isState(v.Node)
+	}
+	return false
+}
+
+// Days is the range as the index reads it: whole days, UTC. A zero time is an open end.
+func (r DateRange) Days() DateRange {
+	if !r.From.IsZero() {
+		r.From = truncDay(r.From)
+	}
+	if !r.To.IsZero() {
+		r.To = truncDay(r.To)
+	}
+	return r
+}

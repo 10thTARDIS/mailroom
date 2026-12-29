@@ -33,6 +33,11 @@ import type {
   ApiKeySettings,
   OAuthClient,
   ApiKeysCapability,
+  AIHelp,
+  AIProvider,
+  AIQuestions,
+  AIRefusal,
+  AIReply,
   ActivityPage,
   ActivitySource,
   SignedInDevice,
@@ -112,7 +117,8 @@ import type {
   WebPushSubscription,
   WebPushSubscriptionGetResult,
 } from "./types";
-import { CAP_ACCOUNTS, CAP_ACTIVITY, CAP_APIKEYS, CAP_CATEGORY_TABS, CAP_COMPOSE_SNIPPETS, CAP_CONTACTS, CAP_DEVICES, CAP_LABELS, CAP_OUT_OF_OFFICE, CAP_PGP, CAP_PUSH, CAP_REMOTE_CONTENT, CAP_RULES, CAP_SAVED_SEARCHES, CAP_SERVER_FILTERS, CAP_TRIAGE, CAP_UNSUBSCRIBE, MAILROOM_USING } from "./types";
+import { CAP_ACCOUNTS, CAP_ACTIVITY, CAP_APIKEYS, CAP_ASSIST, CAP_CATEGORY_TABS, CAP_COMPOSE_SNIPPETS, CAP_CONTACTS, CAP_DEVICES, CAP_LABELS, CAP_OUT_OF_OFFICE, CAP_PGP, CAP_PUSH, CAP_REMOTE_CONTENT, CAP_RULES, CAP_SAVED_SEARCHES, CAP_SEARCH, CAP_SERVER_FILTERS, CAP_TRIAGE, CAP_UNSUBSCRIBE, MAILROOM_USING } from "./types";
+import { ABOUT } from "../searchQuery";
 import type { OutOfOffice, OutOfOfficeUpdate, ServerFilter, ServerFilters, ServerFiltersCapability } from "./types";
 import type {
   ContactMergeResult,
@@ -201,6 +207,16 @@ export class JmapMethodError extends Error {
   }
 }
 
+/** The server's words for a question that was not answered (docs/api/assist.md). */
+const AI_REFUSALS: ReadonlyMap<string, AIRefusal> = new Map([
+  ["assistOff", "off"],
+  ["assistAskAgain", "askAgain"],
+  ["assistBusy", "busy"],
+  ["assistNothingToRead", "nothingToRead"],
+  ["overQuota", "overLimit"],
+  ["requestTooLarge", "tooLong"],
+]);
+
 export interface JmapClientConfig {
   /** The JMAP session resource. Same-origin: `/jmap/session` (the server also
    * serves the RFC 8620 well-known alias `/.well-known/jmap`). */
@@ -265,6 +281,7 @@ const METHOD_PREFIX_CAPABILITY: ReadonlyMap<string, string> = new Map([
   ["OAuthFamily", CAP_APIKEYS],
   ["SignedInDevice", CAP_DEVICES],
   ["Activity", CAP_ACTIVITY],
+  ["Assist", CAP_ASSIST],
 ]);
 
 /** A method call the caller wants dispatched, before it is turned into an
@@ -1224,6 +1241,13 @@ export class JmapClient {
     return caps !== undefined && caps !== null && Object.hasOwn(caps, urn);
   }
 
+  /** Whether this server searches by meaning (`about:`, ADR-067). */
+  findsByMeaning(): boolean {
+    if (!this.hasCapability(CAP_SEARCH)) return false;
+    const cap = this.session?.capabilities[CAP_SEARCH] as { operators?: unknown } | null | undefined;
+    return Array.isArray(cap?.operators) && cap.operators.includes(ABOUT);
+  }
+
   /**
    * Whether THIS SERVER can sign outbound mail AT ALL (#492), read from the
    * `signing` property of the session's `urn:mailroom:pgp` capability object
@@ -1869,6 +1893,63 @@ export class JmapClient {
       if (!r || r.error || !r.value) return null;
       const v = r.value as unknown as Partial<ActivityPage>;
       return { list: v.list ?? [], next: v.next ?? null, limit: v.limit ?? 0, covers: v.covers ?? {} };
+    } catch {
+      return null;
+    }
+  }
+
+  // -- AI help (ADR-068) --------------------------------------------------------
+
+  /** The language models to choose from, or null when this server has no AI help:
+   * the app then shows nothing about it. */
+  aiProviders(): AIProvider[] | null {
+    if (!this.hasCapability(CAP_ASSIST)) return null;
+    const cap = this.session?.capabilities[CAP_ASSIST] as { providers?: AIProvider[] } | null | undefined;
+    return cap?.providers ?? [];
+  }
+
+  /** Where the person stands, or null when it could not be asked. */
+  aiHelp(): Promise<AIHelp | null> {
+    return this.assist("Assist/get");
+  }
+
+  /** Records that the person agrees to this language model, as it was shown to them.
+   * Null when nothing was recorded. */
+  aiHelpOn(p: AIProvider): Promise<AIHelp | null> {
+    return this.assist("Assist/turnOn", { name: p.name, host: p.host, model: p.model });
+  }
+
+  aiHelpOff(): Promise<AIHelp | null> {
+    return this.assist("Assist/turnOff");
+  }
+
+  /** Asks the language model one question. Aborting `signal` stops it on the server
+   * too, and rejects; every other way of not getting an answer is a refusal. */
+  async aiAsk<M extends keyof AIQuestions>(
+    method: M,
+    args: AIQuestions[M][0],
+    signal?: AbortSignal,
+  ): Promise<AIReply<AIQuestions[M][1]>> {
+    if (!this.hasCapability(CAP_ASSIST)) return { ok: false, why: "off" };
+    try {
+      const [r] = await this.request(
+        [{ name: method, args: { accountId: this.accountId, ...args }, id: "q" }],
+        [...MAILROOM_USING, CAP_ASSIST],
+        signal,
+      );
+      if (r?.value) return { ok: true, answer: r.value as unknown as AIQuestions[M][1] };
+      return { ok: false, why: AI_REFUSALS.get(r?.error?.type ?? "") ?? "failed" };
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      return { ok: false, why: "failed" };
+    }
+  }
+
+  private async assist(name: string, args: Record<string, unknown> = {}): Promise<AIHelp | null> {
+    if (!this.hasCapability(CAP_ASSIST)) return null;
+    try {
+      const [r] = await this.request([{ name, args: { accountId: this.accountId, ...args }, id: "h" }], [...MAILROOM_USING, CAP_ASSIST]);
+      return !r || r.error || !r.value ? null : (r.value as unknown as AIHelp);
     } catch {
       return null;
     }

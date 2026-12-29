@@ -94,11 +94,27 @@ The numbers #347–#351 are held to. The reference mailbox is 100,000 messages w
 
 | Budget | Limit | What the prototype suggests |
 |---|---|---|
-| A search with `about:`, p95, all stages | under 100 ms (spec §15) | not measured end to end |
+| A search with `about:`, p95, all stages | under 100 ms (spec §15) | not measured end to end; see below |
 | Vector scan, two workers | at most 70 ms | about 59 ms, scaled up from 44 ms for 300,000 pieces |
 | Disk, per message | at most 1,200 bytes | 1,120 bytes (4 × (256 + 24 for ids)) |
 | Embedding time added to a rebuild, one thread | at most 120 s per 100,000 messages | about 60 s, from the 100 kB timing |
 | Memory for the model | at most 50 MB | about 8 MB of vectors plus the word list |
+
+**Measured end to end (2026-12-26).** 100,001 synthetic messages with 400,004 pieces, on a busy server from 2013. **The 100 ms budget is not met there, and ordinary search does not meet it there either.**
+
+| Search | p50 | p95 |
+|---|---|---|
+| Ordinary, no filter | 73 ms | 122 ms |
+| `about:` alone | 95 ms | 155 ms |
+| `about:` with `is:unread` | 112 ms | 143 ms |
+| `about:` with a sender who wrote much of the mail | 217 ms | 346 ms |
+| `about:` leaving that sender out | 139 ms | 240 ms |
+| `about:` with a sender of 10 messages | 78 ms | 90 ms |
+| `about:` with a date and `is:pinned` | 112 ms | 335 ms |
+| `about:` with `is:important` | 232 ms | 655 ms |
+| The vector scan alone | 59 ms | 153 ms |
+
+What section 6 costs is why the filters differ. The closest messages are checked in batches: dates and states such as `is:unread` by the database, everything else by the index, at about 0.05 ms for each message. When few of the first batch pass, the index lists its matches instead, at about 0.25 ms for each. The first version checked everything in the index and took up to 4 s with `is:unread`. The search is accepted as it is: it runs only when somebody asks for it, and the scan is the first thing to speed up.
 
 A mailbox several times larger will miss the 100 ms budget with a full scan: 500,000 messages at four pieces each comes to about 160 ms with four workers. The scan time is therefore recorded as a metric. Faster comparison code comes first if it is needed; an approximate index would need its own ADR.
 

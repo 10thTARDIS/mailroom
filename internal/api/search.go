@@ -83,6 +83,16 @@ func (a *API) SetSearch(svc *search.Service) {
 	}
 }
 
+// liveSearchCapability is searchCapability for this server: `about` is one of the
+// operators when search by meaning is on (ADR-067 §6), which is how a client knows.
+func (a *API) liveSearchCapability() map[string]any {
+	c := searchCapability()
+	if a.search.FindsByMeaning() {
+		c["operators"] = append(search.Operators(), search.AboutOperator)
+	}
+	return c
+}
+
 // searchCapability advertises the extension's shape to clients (Session resource).
 func searchCapability() map[string]any {
 	return map[string]any{
@@ -236,6 +246,9 @@ type searchPlan struct {
 	// excludeJunk: the search box's default — junk is excluded unless the
 	// query names it or says in:anywhere.
 	excludeJunk bool
+	// about is the text of an `about:` (ADR-067), taken out of index and store;
+	// "" when there is none.
+	about string
 }
 
 // plan splits the filter for Email/query.
@@ -252,8 +265,9 @@ type searchPlan struct {
 func (f searchFilter) plan(fuzzy bool) searchPlan {
 	q := f.ast(fuzzy)
 	full := q.Root
-	split := search.SplitStore(q.Root)
-	p := searchPlan{index: q, store: split.Store}
+	about, rest := search.SplitAbout(q.Root)
+	split := search.SplitStore(rest)
+	p := searchPlan{index: q, store: split.Store, about: about}
 	p.index.Root = split.Index
 
 	if search.RequiresFlag(p.index.Root, search.FlagTrashed) {
@@ -278,6 +292,10 @@ func (f searchFilter) plan(fuzzy bool) searchPlan {
 // them would find no text in mail another client trashed or filed as junk.
 func (f searchFilter) snippetQuery(fuzzy bool) search.Query {
 	q := f.ast(fuzzy)
+	if about, rest := search.SplitAbout(q.Root); about != "" {
+		// A message found by its words shows them. One found by meaning has none.
+		q.Root = search.And{Nodes: []search.Node{rest, search.AboutWords(about)}}
+	}
 	q.Root = search.WithoutStore(q.Root)
 	q.Root = search.WithoutRequiredFlag(q.Root, search.FlagTrashed)
 	q.Root = search.WithoutRequiredFlag(q.Root, search.FlagJunk)
@@ -316,6 +334,9 @@ type searchResult struct {
 	// candidates (or an IDSet) may be incomplete — reported to the client as
 	// searchCapped rather than passed off as the total.
 	capped bool
+	// about is set for a search with `about:`; the candidates are then settled in the
+	// query's transaction (aboutSearch.candidates).
+	about *aboutSearch
 }
 
 // searchCandidates runs the index's part of a filter's text half, asking the
@@ -333,6 +354,11 @@ func searchCandidates(ctx context.Context, svc *search.Service, userID ulid.ULID
 		}
 		out.store, out.capped = resolved, capped
 	}
+	if p.about != "" {
+		var mErr *MethodError
+		out.about, mErr = findAbout(ctx, svc, userID, p, limit)
+		return out, mErr
+	}
 	if _, all := p.index.Root.(search.All); all {
 		// Nothing for the index to narrow: `is:trashed`, `area:Work` or
 		// `in:anywhere` alone is answered by Postgres in full. Asking the index
@@ -343,19 +369,23 @@ func searchCandidates(ctx context.Context, svc *search.Service, userID ulid.ULID
 		return out, &MethodError{Type: errUnsupportedFilter,
 			Description: "this server has no search backend; text filters are unavailable"}
 	}
-	p.index.Limit = limit
-	res, err := svc.Run(ctx, userID, p.index)
+	var mErr *MethodError
+	out.candidates, out.capped, mErr = runIndex(ctx, svc, userID, p.index, limit)
+	return out, mErr
+}
+
+// runIndex returns the ids a query finds, best first, and whether it filled its limit.
+func runIndex(ctx context.Context, svc *search.Service, userID ulid.ULID, q search.Query, limit int) (ids []ulid.ULID, capped bool, _ *MethodError) {
+	q.Limit = limit
+	res, err := svc.Run(ctx, userID, q)
 	if err != nil {
-		return out, &MethodError{Type: errServerFail, Description: err.Error()}
+		return nil, false, &MethodError{Type: errServerFail, Description: err.Error()}
 	}
-	out.candidates = make([]ulid.ULID, 0, len(res.Hits))
+	ids = make([]ulid.ULID, 0, len(res.Hits))
 	for _, h := range res.Hits {
-		out.candidates = append(out.candidates, h.ID)
+		ids = append(ids, h.ID)
 	}
-	if len(res.Hits) >= p.index.EffectiveLimit() {
-		out.capped = true
-	}
-	return out, nil
+	return ids, len(res.Hits) >= q.EffectiveLimit(), nil
 }
 
 // resolveIndexSets runs each IndexSet of a store tree against the index and
@@ -440,6 +470,26 @@ func storePredicate(ctx context.Context, tx *store.UserTx, n search.Node) (store
 		return store.SearchPredicate{Op: store.SearchNone}, nil
 	case search.IDSet:
 		return store.SearchPredicate{Op: store.SearchIDs, IDs: v.IDs}, nil
+	case search.DateRange: // this and the next from search.SplitStates
+		days := v.Days()
+		return store.SearchPredicate{Op: store.SearchReceived, From: days.From, To: days.To}, nil
+	case search.Term:
+		if v.Field == search.FieldFlag {
+			switch v.Value {
+			case search.FlagRead:
+				return store.SearchPredicate{Op: store.SearchSeen}, nil
+			case search.FlagUnread:
+				return store.SearchPredicate{Op: store.SearchNot, Kids: []store.SearchPredicate{{Op: store.SearchSeen}}}, nil
+			case search.FlagStarred:
+				return store.SearchPredicate{Op: store.SearchFlagged}, nil
+			case search.FlagAnswered:
+				return store.SearchPredicate{Op: store.SearchAnswered}, nil
+			case search.FlagDraft:
+				return store.SearchPredicate{Op: store.SearchDraft}, nil
+			case search.FlagAttachment:
+				return store.SearchPredicate{Op: store.SearchHasAttachment}, nil
+			}
+		}
 	case search.StoreTerm:
 		switch v.Kind {
 		case search.StoreArea:

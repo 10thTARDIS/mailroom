@@ -68,10 +68,34 @@ type Policy struct {
 	// The account-host setting MAILROOM_ALLOW_PRIVATE_ACCOUNT_HOSTS does NOT use
 	// this field: it lifts the guard through Dialer.AllowPrivate.
 	Exempt func(netip.Addr) bool
+	// PrivateOnly turns the table around: only an address on a private network or
+	// this machine may be connected to, and a public one is refused. It is for a
+	// language model the operator declared local (ADR-068 section 1): if its name
+	// starts to resolve to a public address, mail must not go there. Exempt is not
+	// consulted.
+	PrivateOnly bool
+}
+
+// privatePrefixes is what PrivateOnly admits. Link-local is not in it: that is where
+// cloud metadata services are. 100.64/10 is, because overlay networks use it.
+var privatePrefixes = []netip.Prefix{
+	netip.MustParsePrefix("10.0.0.0/8"), netip.MustParsePrefix("172.16.0.0/12"),
+	netip.MustParsePrefix("192.168.0.0/16"), netip.MustParsePrefix("100.64.0.0/10"),
+	netip.MustParsePrefix("127.0.0.0/8"),
+	netip.MustParsePrefix("::1/128"), netip.MustParsePrefix("fc00::/7"),
 }
 
 // check is CheckAddress with the Policy's optional exemption applied.
 func (p Policy) check(a netip.Addr) error {
+	if p.PrivateOnly {
+		a = a.Unmap().WithZone("")
+		for _, b := range privatePrefixes {
+			if b.Contains(a) {
+				return nil
+			}
+		}
+		return fmt.Errorf("%w: %s is not on a private network", ErrBlockedAddress, a)
+	}
 	err := CheckAddress(a)
 	if err != nil && p.Exempt != nil && p.Exempt(a.Unmap().WithZone("")) {
 		return nil

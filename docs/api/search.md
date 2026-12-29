@@ -1,7 +1,7 @@
 ---
 urn: urn:mailroom:search
 stability: stable
-revision: 1
+revision: 2
 ---
 # Search (`urn:mailroom:search`)
 
@@ -18,12 +18,13 @@ is the standard RFC 8621 method.
 | Revision | Release | Added |
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
+| 2 | 2.4.0 | The operator `about` (search by meaning) and `foundByMeaning` on `Email/query`. |
 
 ## Capability object
 
 | Property | Type | Description |
 |---|---|---|
-| `operators` | String[] | The operator names the parser accepts, without the colon: `from`, `to`, `cc`, `recipient`, `alias`, `deliveredto`, `subject`, `body`, `filename`, `attachment`, `label`, `account`, `area`, `list`, `is`, `has`, `in`, `keyword`, `after`, `since`, `before`, `until`, `on`, `date`, `newer_than`, `older_than`, `larger`, `smaller`. Read from the server's parser, so the session never advertises one it does not know or hides one it does. |
+| `operators` | String[] | The operator names the parser accepts, without the colon: `from`, `to`, `cc`, `recipient`, `alias`, `deliveredto`, `subject`, `body`, `filename`, `attachment`, `label`, `account`, `area`, `list`, `is`, `has`, `in`, `keyword`, `after`, `since`, `before`, `until`, `on`, `date`, `newer_than`, `older_than`, `larger`, `smaller`. Read from the server's parser, so the session never advertises one it does not know or hides one it does. Also `about`, only on a server where search by meaning is on. |
 | `maxSnippetsPerRequest` | UnsignedInt | The most `emailIds` one `SearchSnippet/get` takes (100). |
 | `defaultSearchLimit` | UnsignedInt | How many hits the index may return as candidates for a text filter when `searchLimit` is absent (500). |
 | `maxSearchLimit` | UnsignedInt | The largest `searchLimit` (5000). |
@@ -41,7 +42,7 @@ is the standard RFC 8621 method.
     "newer_than", "older_than", "larger", "smaller"],
   "maxSnippetsPerRequest": 100, "defaultSearchLimit": 500, "maxSearchLimit": 5000,
   "typoTolerance": true, "prefixSearch": true, "phraseSearch": true, "relevanceSort": true,
-  "revision": 1, "stability": "stable"
+  "revision": 2, "stability": "stable"
 }
 ```
 
@@ -77,6 +78,34 @@ Present (as the hit limit used) only when the index answered with as many hits a
 it returns, so the matches it handed on may be incomplete: `total` and `ids` then
 count only those. A client shows "at least" or "first N" rather than presenting
 the number as every match.
+
+### The operator `about`: search by meaning
+
+`about:"money I lent to family"` finds messages by what they mean, also when they
+use none of those words. It is there when `operators` lists it, which it does only
+when the operator of the server has turned it on. Send it inside `query`, as part of the
+person's own search.
+
+- The other operators and conditions apply to everything it finds:
+  `about:holiday from:alice after:2025-01-01`.
+- It is used once in a query, and not with `OR` or a minus sign. Both are
+  `invalidArguments`, with a description.
+- It finds messages with all of its words, then up to 100 more messages by meaning,
+  closest first, then those with nearly its words. The sort `relevance` gives them
+  in that order.
+- **There is always a closest message.** Those found by meaning are the nearest ones in
+  the mailbox, and most of them are often not about the subject. Tell people so.
+- It understands English. In other languages it finds mostly unrelated messages.
+- When search by meaning is off, the query is refused with `unsupportedFilter`. While
+  a mailbox is being prepared for it, the error is `serverUnavailable`, and
+  `Account/getHealth` says how far it is in `searchByMeaning`.
+
+### Email/query: `foundByMeaning` result property
+
+Present when a message on this page was found only by meaning: the ids of those
+messages, a part of `ids`. Such a message has nothing to highlight, so a client
+says "matched by meaning" instead. `searchCapped` is 100 when the search found as many
+messages by meaning as it can.
 
 ### Email/query: sort property `relevance`
 

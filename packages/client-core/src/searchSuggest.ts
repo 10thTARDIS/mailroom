@@ -39,7 +39,7 @@
 // offered only for an EMPTY input — a half-typed query and a whole remembered one are
 // answers to different questions, and mixing them makes the list unpredictable.
 
-import { quoteValue, tokenAtCaret } from "./searchQuery";
+import { ABOUT, quoteValue, tokenAtCaret } from "./searchQuery";
 
 /** What kind of thing a suggestion is, so the UI can label and order it. */
 export type SuggestionKind = "history" | "operator" | "value";
@@ -55,6 +55,9 @@ export interface Suggestion {
   /** Optional second line: what the operator means, or a contact's name. */
   detail?: string;
 }
+
+/** Suggested only where the server has it (JmapClient.findsByMeaning). */
+const ABOUT_OPERATOR = { op: `${ABOUT}:`, detail: "what it is about, in your own words" };
 
 /** The operators the server advertises, with a one-line meaning.
  *
@@ -147,6 +150,8 @@ export interface SuggestSources {
   directory?: ReadonlyArray<{ email: string; name?: string | null }>;
   /** Most-recent-first list of past queries. Offered only for an empty input. */
   history: ReadonlyArray<string>;
+  /** Whether this server searches by meaning, so that `about:` is worth suggesting. */
+  byMeaning?: boolean;
 }
 
 /**
@@ -241,7 +246,8 @@ export function suggestSearch(input: string, src: SuggestSources, caret: number 
   // A bare word: offer the operators it could be the start of. The word itself is a
   // perfectly good full-text search, so it is NOT offered back as a suggestion — the
   // user can just press Enter, and echoing their own input is a wasted row.
-  return SEARCH_OPERATORS.filter((o) => startsWithFold(o.op, token))
+  const operators = src.byMeaning ? [...SEARCH_OPERATORS, ABOUT_OPERATOR] : SEARCH_OPERATORS;
+  return operators.filter((o) => startsWithFold(o.op, token))
     .map((o) => ({
       kind: "operator" as const,
       ...replace(o.op),
