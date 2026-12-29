@@ -352,6 +352,10 @@ type Query struct {
 	// analyzed text fields.
 	HighlightFields []Field
 
+	// Text asks for the subject and body of each hit, as they were indexed. A message's
+	// whole text is read for each, so it is for a few messages only.
+	Text bool
+
 	// Anywhere is `in:anywhere` (#723): the query asked not to have deleted and
 	// junk mail excluded. It is a scope, not a predicate, so it lives here
 	// rather than in the tree; the caller that applies the default exclusions

@@ -84,6 +84,7 @@ func buildDocument(m Message, raw []byte) Document {
 		From:          Address{Name: m.FromName, Address: m.FromAddress},
 		Subject:       m.Subject,
 		Body:          m.Snippet, // fallback when the blob is unavailable
+		About:         m.Snippet,
 		Keywords:      m.Keywords,
 		ReceivedAt:    m.ReceivedAt,
 		SentAt:        m.SentAt,
@@ -128,6 +129,7 @@ func buildDocument(m Message, raw []byte) Document {
 	body := bodyText(parsed)
 	if body != "" {
 		d.Body = clipUTF8(body, MaxBodyBytes)
+		d.About = aboutText(parsed)
 	}
 	return d
 }

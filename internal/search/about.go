@@ -6,11 +6,15 @@ import (
 	"container/heap"
 	"context"
 	"errors"
+	"slices"
+	"sort"
 	"strings"
 	"time"
 	"unicode"
 
 	"github.com/oklog/ulid/v2"
+
+	"mailroom/internal/embed"
 )
 
 // About asks for messages by meaning: `about:"money I lent to family"` (ADR-067).
@@ -175,4 +179,53 @@ func (s *Service) RankByMeaning(ctx context.Context, userID ulid.ULID, text stri
 		s.timing(TimingMeaning, time.Since(start))
 	}
 	return r, err
+}
+
+// How the closest messages are put in order (ADR-067 §5).
+const (
+	// wordShare is what comparing word by word counts for beside the vectors.
+	wordShare = 0.5
+	// wordChars is how much of a message is compared that way: as much as has vectors.
+	wordChars = pieceChars * maxPieces
+)
+
+// OrderByWords puts messages that are close in meaning in a better order, by comparing
+// their words with those of the text as well. It is slower than RankByMeaning and
+// reads the messages' text from the index, so it is for the few that will be shown.
+func (s *Service) OrderByWords(ctx context.Context, userID ulid.ULID, text string, found []Similar) ([]Similar, error) {
+	words, ok := s.ix.embedder.(embed.WordComparer)
+	if !ok || len(found) < 2 {
+		return found, nil
+	}
+	start := time.Now()
+	nodes := make([]Node, len(found))
+	at := make(map[ulid.ULID]int, len(found))
+	for i, f := range found {
+		nodes[i], at[f.ID] = IDTerm(FieldID, f.ID), i
+	}
+	res, err := s.Run(ctx, userID, Query{Root: Or{Nodes: nodes}, Limit: len(found), Text: true})
+	if err != nil {
+		return nil, err
+	}
+	// A message that was deleted since has no text, and keeps the place it had without.
+	texts := make([]string, len(found))
+	for _, h := range res.Hits {
+		if i, ok := at[h.ID]; ok {
+			// Four times as much, because of the links that are taken out.
+			texts[i] = clipRunes(h.Subject+"\n"+cleanAbout(clipUTF8(h.Body, 4*wordChars)), wordChars)
+		}
+	}
+	scores, err := words.Words(ctx, text, texts)
+	if err != nil {
+		return nil, err
+	}
+	out := slices.Clone(found)
+	for i := range out {
+		out[i].Score += wordShare * scores[i]
+	}
+	sort.Stable(closest(out))
+	if s.timing != nil {
+		s.timing(TimingMeaningWords, time.Since(start))
+	}
+	return out, nil
 }

@@ -18,6 +18,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"unicode/utf8"
 
 	"github.com/oklog/ulid/v2"
 
@@ -39,8 +40,11 @@ const (
 	vectorsFile = "vectors.bin"
 
 	// How a message is cut up (ADR-067 §4).
-	pieceChars = 1000
-	maxPieces  = 4
+	pieceChars = 500
+	maxPieces  = 8
+	// cutting names how a message is made into vectors: aboutText and pieces. It is part
+	// of what an index records, and has to change when they give something else.
+	cutting = "cut2"
 
 	slotHead = 24 // id, checksum, scale
 	// maxScanners is how many goroutines compare at the same time for one search.
@@ -321,30 +325,46 @@ func (c *closest) Pop() any {
 	return last
 }
 
-// pieces cuts what is embedded of a document: its subject and body, as the full-text
-// index gets them, in pieces of about pieceChars characters, the first maxPieces. The
-// text of attachments is not embedded (ADR-067 §4).
+// pieces cuts what is embedded of a document: its subject and its text for search by
+// meaning, in pieces of about pieceChars characters, the first maxPieces. Each piece
+// has the subject in front, which often says best what a message is about. The text of
+// attachments is not embedded (ADR-067 §4).
 func pieces(d Document) []string {
-	text := strings.TrimSpace(d.Subject + "\n" + d.Body)
+	subject := clipRunes(strings.TrimSpace(d.Subject), pieceChars/2)
+	text := strings.TrimSpace(d.About)
+	if text == "" {
+		if subject == "" {
+			return nil
+		}
+		return []string{subject}
+	}
+	if subject != "" {
+		subject += "\n"
+	}
+	room := pieceChars - utf8.RuneCountInString(subject)
 	var out []string
 	for text != "" && len(out) < maxPieces {
-		end, n := len(text), 0
-		for i := range text {
-			if n++; n > pieceChars {
-				end = i
-				break
-			}
-		}
+		end := len(clipRunes(text, room))
 		if end < len(text) {
 			// Between words, unless there is no space near the end.
 			if i := strings.LastIndexAny(text[:end], " \n\t"); i > end/2 {
 				end = i
 			}
 		}
-		out = append(out, text[:end])
+		out = append(out, subject+strings.TrimSpace(text[:end]))
 		text = strings.TrimSpace(text[end:])
 	}
 	return out
+}
+
+// clipRunes is the first n characters of s.
+func clipRunes(s string, n int) string {
+	for i := range s {
+		if n--; n < 0 {
+			return s[:i]
+		}
+	}
+	return s
 }
 
 // removeVectors deletes the vectors in dir, if there are any.
@@ -371,8 +391,11 @@ func (ix *Indexer) model() string {
 	if ix.embedder == nil {
 		return ""
 	}
-	return ix.embedder.ModelID()
+	return MeaningModel(ix.embedder)
 }
+
+// MeaningModel names everything the vectors of an index depend on.
+func MeaningModel(e embed.Embedder) string { return e.ModelID() + "/" + cutting }
 
 // messageVectors are the vectors of one message.
 type messageVectors struct {

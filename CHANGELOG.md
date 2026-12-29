@@ -38,11 +38,13 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### Search
 
+- **Search by meaning finds the right message more often.** Mail that was only vaguely related used to come before mail about what you were looking for, above all when messages were long. Mailroom no longer looks at links and repeated text, reads messages in smaller parts, and compares the closest hundred word by word before it shows them. In our tests with invented everyday mail, it now finds about twice as many of the right messages in its first ten results. It can still be wrong, and it still understands English only.
 - **Search works without a connection.** When Mailroom can't reach the server, it searches the mail saved on your device, with the same words and operators. It tells you that there may be more. When the server is back, its results take over.
 - **Folders and labels open without a connection too**, with the mail that is saved on your device. Before, they said only that something went wrong.
 
 ### For the person who runs the server
 
+- **If you use search by meaning, Mailroom makes its search indexes again once after this update**, in the background. Ordinary search works meanwhile, and search by meaning is back when that is done. It can take up to twice the disk space it did, about 230 MB for 100,000 messages at most.
 - **`mailroom-admin filing-report`** shows how much of where someone files their mail is explained by the sender alone, and what is left over. It answers whether a feature that reads mail to sort it would be worth having. It changes nothing, prints counts only, and checks its own measurement each time.
 - **Ready for the phone apps:** with app sign-in on, the server now says so to anyone who asks, and an app can find it from an email address after one redirect on the website of your mail domain. The authentication page of the administrator documentation shows the line to add. The apps themselves are not out yet.
 - **For whoever publishes an iPhone app:** `mailroom-relay` passes notifications from servers to iPhones, because Apple accepts them only from the publisher. It can't read them and keeps no log of them. It has an image of its own, and nobody who runs a Mailroom server needs it.

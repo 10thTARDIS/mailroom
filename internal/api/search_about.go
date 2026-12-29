@@ -21,6 +21,8 @@ type aboutSearch struct {
 	byMean *search.Ranking // every message, closest in meaning first
 	near   []ulid.ULID     // messages with nearly its words
 	capped bool
+	// order puts the closest messages in a better order, once it is known which they are.
+	order func(ctx context.Context, found []search.Similar) ([]search.Similar, error)
 
 	// The clauses beside it that the index answers, when there are any. The lists of
 	// words have them applied already; byMean does not. among says which of some
@@ -51,7 +53,9 @@ func findAbout(ctx context.Context, svc *search.Service, userID ulid.ULID, p sea
 	if !svc.FindsByMeaning() {
 		return nil, &MethodError{Type: errUnsupportedFilter, Description: "about: needs search by meaning, which is off on this server"}
 	}
-	out := &aboutSearch{}
+	out := &aboutSearch{order: func(ctx context.Context, found []search.Similar) ([]search.Similar, error) {
+		return svc.OrderByWords(ctx, userID, p.about, found)
+	}}
 	q := p.index
 	q.Root = search.And{Nodes: []search.Node{p.index.Root, search.AboutWords(p.about)}}
 	strict, loose := q, q
@@ -121,7 +125,7 @@ func inSet(ids []ulid.ULID) map[ulid.ULID]bool {
 // The closest messages are checked against the whole query, a batch at a time, until
 // enough pass. Taking the first hundred and filtering those would find nothing for a
 // filter that matches little mail (ADR-067 §6).
-func (s *aboutSearch) candidates(ctx context.Context, tx *store.UserTx, q store.EmailQuery) (ids []ulid.ULID, byMeaning map[ulid.ULID]bool, filled bool, _ error) {
+func (s *aboutSearch) candidates(ctx context.Context, tx *store.UserTx, q store.EmailQuery) (ids []ulid.ULID, byMeaning map[ulid.ULID]bool, filled bool, err error) {
 	seen := make(map[ulid.ULID]bool, len(s.exact))
 	ids = make([]ulid.ULID, 0, len(s.exact)+search.MaxByMeaning+len(s.near))
 	add := func(id ulid.ULID) bool {
@@ -149,13 +153,15 @@ func (s *aboutSearch) candidates(ctx context.Context, tx *store.UserTx, q store.
 		}
 		check.Search = &p
 	}
-	byMeaning = map[ulid.ULID]bool{}
+	var near []search.Similar // the closest that pass
+	score := map[ulid.ULID]float32{}
 	var asked, inIndex, inStore int // of the closest: all, those that pass the index, and then the database
 	listed, listedStore := s.list == nil, false
 	for size := firstBatch; ; {
 		batch := make([]ulid.ULID, 0, size)
 		closest := s.byMean.Next(size)
 		for _, c := range closest {
+			score[c.ID] = c.Score
 			if !seen[c.ID] {
 				batch = append(batch, c.ID)
 			}
@@ -181,12 +187,12 @@ func (s *aboutSearch) candidates(ctx context.Context, tx *store.UserTx, q store.
 			inStore += len(found)
 			pass := inSet(found)
 			for _, id := range batch {
-				if pass[id] && len(byMeaning) < search.MaxByMeaning && add(id) {
-					byMeaning[id] = true
+				if pass[id] && len(near) < search.MaxByMeaning {
+					near = append(near, search.Similar{ID: id, Score: score[id]})
 				}
 			}
 		}
-		need := search.MaxByMeaning - len(byMeaning)
+		need := search.MaxByMeaning - len(near)
 		if need == 0 {
 			break
 		}
@@ -221,7 +227,15 @@ func (s *aboutSearch) candidates(ctx context.Context, tx *store.UserTx, q store.
 		}
 		size = max(next, firstBatch)
 	}
-	filled = len(byMeaning) >= search.MaxByMeaning
+	filled = len(near) >= search.MaxByMeaning
+	if near, err = s.order(ctx, near); err != nil {
+		return nil, nil, false, err
+	}
+	byMeaning = make(map[ulid.ULID]bool, len(near))
+	for _, c := range near {
+		add(c.ID)
+		byMeaning[c.ID] = true
+	}
 	for _, id := range s.near {
 		add(id)
 		// It has nearly the words: that is why it is here, whatever it means.

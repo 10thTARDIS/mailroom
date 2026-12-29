@@ -194,7 +194,8 @@ type Metrics struct {
 	// client's live-search debounce (SEARCH_DEBOUNCE_MS) has to be weighed
 	// against — and it is the number to read before changing that constant.
 	// kind="meaning" is the comparison of a text with every message, for
-	// `about:` (ADR-067). The label is a closed set of three
+	// `about:` (ADR-067), and kind="meaning-words" putting the closest of them
+	// in order. The label is a closed set of four
 	// (search.TimingKind), never query text.
 	SearchDuration *prometheus.HistogramVec // labels: kind
 

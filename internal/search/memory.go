@@ -104,6 +104,9 @@ func (m *MemoryBackend) Search(_ context.Context, q Query) (Result, error) {
 		if q.Highlight {
 			h.Snippets = memHighlight(root, d, q.HighlightFields)
 		}
+		if q.Text {
+			h.Subject, h.Body = d.Subject, d.Body
+		}
 		hits = append(hits, h)
 	}
 	// Deterministic order: score desc, then newest first, then id — so a test

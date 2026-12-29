@@ -417,7 +417,7 @@ func (b *backend) Search(_ context.Context, q search.Query) (search.Result, erro
 	}
 
 	fields := hitFields
-	if q.Highlight {
+	if q.Highlight || q.Text {
 		fields = storedFields
 	}
 	hits := make([]search.Hit, 0, size)
@@ -435,6 +435,9 @@ func (b *backend) Search(_ context.Context, q search.Query) (search.Result, erro
 		if err != nil {
 			return search.Result{}, err
 		}
+		if !q.Text {
+			hit.Subject, hit.Body = "", ""
+		}
 		hits = append(hits, hit)
 	}
 	return search.Result{Hits: hits, Total: len(hits)}, nil
@@ -445,6 +448,8 @@ type rawHit struct {
 	ID         string  `json:"id"`
 	Received   string  `json:"received"`
 	Score      float64 `json:"score"`
+	Subject    string  `json:"subject"`
+	Body       string  `json:"body"`
 	Highlights []struct {
 		FieldName string `json:"field_name"`
 		Fragment  struct {
@@ -461,13 +466,13 @@ type rawHit struct {
 func decodeHit(js string) (search.Hit, error) {
 	var rh rawHit
 	if err := json.Unmarshal([]byte(js), &rh); err != nil {
-		return search.Hit{}, fmt.Errorf("search/tantivy: decode hit %q: %w", js, err)
+		return search.Hit{}, fmt.Errorf("search/tantivy: decode hit: %w", err) // without it: it can hold a message
 	}
 	id, err := ulid.Parse(rh.ID)
 	if err != nil {
 		return search.Hit{}, fmt.Errorf("search/tantivy: hit id %q: %w", rh.ID, err)
 	}
-	hit := search.Hit{ID: id, Score: rh.Score}
+	hit := search.Hit{ID: id, Score: rh.Score, Subject: rh.Subject, Body: rh.Body}
 	if rh.Received != "" {
 		if t, err := parseTime(rh.Received); err == nil {
 			hit.ReceivedAt = t
