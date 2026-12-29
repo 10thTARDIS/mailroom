@@ -53,6 +53,9 @@ export interface SearchBlock {
   /** Why the search could not be run, or null. */
   error: string | null;
   searchUnavailable: boolean;
+  /** The contact group it names and the user does not have, else null (then `error` is
+   * set as well). */
+  noGroup: string | null;
   /** The store's `moveEpoch` when the search was sent (store.ts settledMoves). */
   epoch: number;
 }

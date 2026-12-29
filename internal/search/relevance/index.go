@@ -97,6 +97,10 @@ func (noNames) AccountIDByName(context.Context, ulid.ULID, string) (ulid.ULID, b
 	return ulid.ULID{}, false, nil
 }
 
+func (noNames) GroupAddresses(context.Context, ulid.ULID, string, int) ([]string, bool, error) {
+	return nil, false, nil
+}
+
 // Index is the corpus in a search backend, behind the real indexer and search
 // service. Close releases it; the directory is the caller's to remove.
 type Index struct {

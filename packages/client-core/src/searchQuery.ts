@@ -178,6 +178,19 @@ export function quoteValue(v: string): string {
   return /[\s()]/.test(clean) || clean === "" ? `"${clean}"` : clean;
 }
 
+/** Before the name of a contact group, as the value of `from:`, `to:` or `cc:` (#523). */
+export const GROUP_PREFIX = "group:";
+
+/** The name in such a value, or null when it is an address. */
+export function groupValue(value: string): string | null {
+  const v = value.trim();
+  return v.slice(0, GROUP_PREFIX.length).toLowerCase() === GROUP_PREFIX ? v.slice(GROUP_PREFIX.length).trim() : null;
+}
+
+/** Mail from or to anyone in a contact group. */
+export const groupMailQuery = (name: string): string =>
+  ["from", "to"].map((field) => operatorTerm(field, GROUP_PREFIX + name)).join(" OR ");
+
 /** `field:value`, written so the parser reads it back as that field and value. */
 export function operatorTerm(field: string, value: string): string {
   return `${field}:${quoteValue(value)}`;
@@ -215,7 +228,7 @@ export function tokenAtCaret(input: string, caret: number = input.length): Caret
  * null when there is nothing complete to run yet.
  *
  *   * nothing typed: no search (clearing the box is the clear button's job);
- *   * an operator with no value yet (`from:`), an open quote, or a lone `-`/`(`:
+ *   * an operator with no value yet (`from:`, `from:group:`), an open quote, or a lone `-`/`(`:
  *     the user is mid-term, and running what is there would show "everything"
  *     or a parse of half a phrase — both a flicker to something unrelated;
  *   * otherwise the trimmed text, with `prefix` set when the final term is a
@@ -229,7 +242,7 @@ export function liveQueryOf(raw: string): { query: string; prefix: boolean } | n
   const segs = segments(query);
   const last = segs[segs.length - 1];
   if (!last) return null;
-  if (last.kind === "word" && last.field !== "" && last.value === "") return null;
+  if (last.kind === "word" && last.field !== "" && (last.value === "" || groupValue(last.value) === "")) return null;
   if (/^[-(]+$/.test(last.raw)) return null;
   const prefix =
     !isSpace(raw[raw.length - 1]) && last.kind === "word" && last.field === "" && !last.quoted && !last.negated;

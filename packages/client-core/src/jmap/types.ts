@@ -1174,6 +1174,8 @@ export interface AddressBookSignIn {
 export interface MethodErrorArgs {
   type: string;
   description?: string;
+  /** The contact group a search names and the user does not have (#523). */
+  unknownGroup?: string;
 }
 
 // ---------------------------------------------------------------------------

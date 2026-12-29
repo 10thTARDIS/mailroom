@@ -140,6 +140,9 @@ export interface ListState {
   error: string | null;
   /** True when the view needed the search index and the server has none. */
   searchUnavailable: boolean;
+  /** The contact group the search names and the user does not have, else null. `error`
+   * is set as well. */
+  noGroup: string | null;
   /** The search index's hit limit when it cut this search short (#722, #724),
    * else null. While set, `total` is a LOWER BOUND — "at least N" — and must
    * never be shown as the number of matches. */
@@ -370,6 +373,7 @@ function emptyList(): ListState {
     loading: false,
     error: null,
     searchUnavailable: false,
+    noGroup: null,
     fromDevice: false,
     onlyServer: [],
     searchCapped: null,

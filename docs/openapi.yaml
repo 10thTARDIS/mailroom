@@ -1373,6 +1373,9 @@ components:
         typoTolerance: { type: boolean }
         prefixSearch: { type: boolean }
         phraseSearch: { type: boolean }
+        groupSearch:
+          type: boolean
+          description: from:, to:, cc: and recipient: take group:NAME, a contact group (ADR-079).
 
     PushCapability:
       type: object
@@ -2090,6 +2093,9 @@ components:
             - unsupportedFilter
           description: The standard method-error types this server emits.
         description: { type: string }
+        unknownGroup:
+          type: string
+          description: With invalidArguments, the contact group a search names and the user does not have (ADR-079).
 
     SetError:
       type: object

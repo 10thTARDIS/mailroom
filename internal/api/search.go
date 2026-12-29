@@ -5,6 +5,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -106,6 +107,8 @@ func searchCapability() map[string]any {
 		"typoTolerance":      true,
 		"prefixSearch":       true,
 		"phraseSearch":       true,
+		// from:, to:, cc: and recipient: take group:NAME (#523).
+		"groupSearch": true,
 		// Email/query accepts {"property": "relevance"} (#724): the index's own
 		// ranking, best match first, paged by position like any other sort.
 		"relevanceSort": true,
@@ -169,6 +172,15 @@ func (f searchFilter) checkLength() *MethodError {
 	if len(f.Query) > search.MaxQueryBytes {
 		return &MethodError{Type: errInvalidArguments, Description: fmt.Sprintf(
 			"the search query is %d bytes; the limit is %d", len(f.Query), search.MaxQueryBytes)}
+	}
+	return nil
+}
+
+// refuseGroups keeps an API key from searching by contact group. Groups are not for
+// keys (ContactGroup/get), and whose mail a search finds says who is in one.
+func (f searchFilter) refuseGroups(ctx context.Context) *MethodError {
+	if principalFrom(ctx) != nil && f.Query != "" && search.NamesGroup(search.Parse(f.Query, search.ParseOptions{}).Root) {
+		return &MethodError{Type: errForbidden, Description: "an API key can't search by contact group"}
 	}
 	return nil
 }
@@ -350,6 +362,9 @@ func searchCandidates(ctx context.Context, svc *search.Service, userID ulid.ULID
 	if f.empty() {
 		return out, nil
 	}
+	if mErr := f.refuseGroups(ctx); mErr != nil {
+		return out, mErr
+	}
 	p := f.plan(true)
 	if svc != nil {
 		// Read before the search, never after it: the index may take in more meanwhile,
@@ -388,12 +403,27 @@ func searchCandidates(ctx context.Context, svc *search.Service, userID ulid.ULID
 	return out, mErr
 }
 
+// searchError is why a search failed. What only looking things up shows to be wrong with
+// the query (a contact group there is none of, #523) is the query's fault, as what the
+// parser refuses is.
+func searchError(err error) *MethodError {
+	var gone *search.NoGroupError
+	if errors.As(err, &gone) {
+		return &MethodError{Type: errInvalidArguments, Description: gone.Error(), UnknownGroup: gone.Name}
+	}
+	var wrong *search.SyntaxError
+	if errors.As(err, &wrong) {
+		return &MethodError{Type: errInvalidArguments, Description: wrong.Error()}
+	}
+	return &MethodError{Type: errServerFail, Description: err.Error()}
+}
+
 // runIndex returns the ids a query finds, best first, and whether it filled its limit.
 func runIndex(ctx context.Context, svc *search.Service, userID ulid.ULID, q search.Query, limit int) (ids []ulid.ULID, capped bool, _ *MethodError) {
 	q.Limit = limit
 	res, err := svc.Run(ctx, userID, q)
 	if err != nil {
-		return nil, false, &MethodError{Type: errServerFail, Description: err.Error()}
+		return nil, false, searchError(err)
 	}
 	ids = make([]ulid.ULID, 0, len(res.Hits))
 	for _, h := range res.Hits {
@@ -417,7 +447,7 @@ func resolveIndexSets(ctx context.Context, svc *search.Service, userID ulid.ULID
 			q := search.Query{Root: v.Node, Fuzzy: fuzzy, Limit: limit}
 			res, err := svc.Run(ctx, userID, q)
 			if err != nil {
-				return nil, &MethodError{Type: errServerFail, Description: err.Error()}
+				return nil, searchError(err)
 			}
 			set := search.IDSet{IDs: make([]ulid.ULID, 0, len(res.Hits))}
 			for _, h := range res.Hits {
@@ -584,6 +614,9 @@ func (a *API) searchSnippetGet(ctx context.Context, svc *search.Service, userID 
 	if mErr := f.checkLength(); mErr != nil {
 		return nil, mErr
 	}
+	if mErr := f.refuseGroups(ctx); mErr != nil {
+		return nil, mErr
+	}
 	valid, notFound, requested := parseIDs(args.EmailIDs)
 
 	byID := map[ulid.ULID][]search.Snippet{}
@@ -591,7 +624,7 @@ func (a *API) searchSnippetGet(ctx context.Context, svc *search.Service, userID 
 		// snippetQuery, not ast: see its comment.
 		snips, err := svc.SnippetsFor(ctx, userID, f.snippetQuery(true), valid)
 		if err != nil {
-			return nil, &MethodError{Type: errServerFail, Description: err.Error()}
+			return nil, searchError(err)
 		}
 		byID = snips
 	}

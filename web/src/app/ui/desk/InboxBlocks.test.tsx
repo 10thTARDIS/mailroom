@@ -41,7 +41,7 @@ function saved(id: string, inboxPosition: number, over: Partial<SavedSearch> = {
 }
 
 function answer(id: string, over: Partial<SearchBlock> = {}): void {
-  store.putSearchBlock(id, { query: `from:${id}`, ids: [], total: 0, searchCapped: null, error: null, searchUnavailable: false, epoch: 0, ...over });
+  store.putSearchBlock(id, { query: `from:${id}`, ids: [], total: 0, searchCapped: null, error: null, searchUnavailable: false, noGroup: null, epoch: 0, ...over });
 }
 
 function mail(id: string, over: Partial<Email> = {}): Email {
@@ -104,6 +104,10 @@ describe("a block", () => {
     expect(block("a").querySelector('[role="alert"]')?.textContent).toContain("a bracket is not closed");
     expect(host.textContent).not.toContain("No messages match");
     expect(block("a").querySelector(".inbox-block-count")).toBeNull();
+    // Its contact group was renamed (#523): in words, not the server's.
+    answer("a", { error: "jmap: invalidArguments", noGroup: "Fam\u202eily" });
+    draw();
+    expect(block("a").querySelector('[role="alert"]')?.textContent).toBe("There is no contact group named “Family”. It may have been renamed or deleted.");
   });
 
   it("does not show the answer to the text it had before it was edited", () => {

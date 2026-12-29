@@ -91,6 +91,7 @@ export function useContactsApi(): ContactsApi {
       missingAddresses: (contact) => client.missingAddresses(contact),
       addCardAddresses: (card, addresses) => client.addCardAddresses(card, addresses),
       detachCard: (card) => client.detachCard(card),
+      searchesGroups: () => client.searchesGroups(),
       contactGroups: (ids) => client.contactGroups(ids),
       createContactGroup: (name, members) => client.createContactGroup(name, members),
       updateContactGroup: (id, change) => client.updateContactGroup(id, change),

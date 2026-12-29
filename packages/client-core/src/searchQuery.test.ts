@@ -72,6 +72,8 @@ describe("liveQueryOf: what a pause in typing runs", () => {
 
   it("never prefixes an operator value, a phrase or an exclusion", () => {
     expect(liveQueryOf("from:alice")?.prefix).toBe(false);
+    expect(liveQueryOf("invoice from:group:")).toBeNull();
+    expect(liveQueryOf("invoice from:group:Fam")?.prefix).toBe(false);
     expect(liveQueryOf('"end of year"')?.prefix).toBe(false);
     expect(liveQueryOf("invoice -spa")?.prefix).toBe(false);
   });
