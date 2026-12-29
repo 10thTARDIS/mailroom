@@ -150,11 +150,11 @@ func (f searchFilter) empty() bool {
 // (search.SyntaxError) as invalidArguments, so the client can show the reason
 // instead of an empty result list (#712).
 func (f searchFilter) validate() *MethodError {
-	if f.Query == "" {
-		return nil
-	}
 	if mErr := f.checkLength(); mErr != nil {
 		return mErr
+	}
+	if f.Query == "" {
+		return nil
 	}
 	if _, err := search.ParseChecked(f.Query, search.ParseOptions{}); err != nil {
 		return &MethodError{Type: errInvalidArguments, Description: err.Error()}
@@ -162,13 +162,14 @@ func (f searchFilter) validate() *MethodError {
 	return nil
 }
 
-// checkLength refuses a `query` longer than search.MaxQueryBytes before anything
+// checkLength refuses text conditions longer than search.MaxQueryBytes before anything
 // parses it: a query is a search box's worth of text, and the parser's work
 // grows with it. (Saved searches are capped lower still, by the store.)
 func (f searchFilter) checkLength() *MethodError {
-	if len(f.Query) > search.MaxQueryBytes {
+	n := len(f.Query) + len(f.Text) + len(f.Subject) + len(f.Body) + len(f.From) + len(f.To) + len(f.Cc)
+	if n > search.MaxQueryBytes {
 		return &MethodError{Type: errInvalidArguments, Description: fmt.Sprintf(
-			"the search query is %d bytes; the limit is %d", len(f.Query), search.MaxQueryBytes)}
+			"the search query is %d bytes; the limit is %d", n, search.MaxQueryBytes)}
 	}
 	return nil
 }

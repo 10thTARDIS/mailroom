@@ -19,12 +19,14 @@ import (
 
 // SettleSpelling marks the free-text words of q that some message has, so that they
 // are searched for as they are. The others keep their typo tolerance. It asks b once
-// for each word, for one hit.
+// for each word, for one hit, and for maxLookedUp words at most. The words after that,
+// and unknown ones after maxForgiven, are searched for as they are too: a pasted page
+// must not turn into thousands of lookups and clauses.
 func SettleSpelling(ctx context.Context, b SearchBackend, q Query) (Query, error) {
 	if !q.Fuzzy {
 		return q, nil
 	}
-	s := speller{ctx: ctx, b: b, known: map[string]bool{}}
+	s := speller{ctx: ctx, b: b, known: map[string]bool{}, forgiven: map[string]bool{}}
 	root, err := s.settle(q.Root)
 	if err != nil {
 		return q, err
@@ -33,10 +35,17 @@ func SettleSpelling(ctx context.Context, b SearchBackend, q Query) (Query, error
 	return q, nil
 }
 
+const (
+	maxLookedUp = 16
+	maxForgiven = 4
+)
+
 type speller struct {
 	ctx   context.Context
 	b     SearchBackend
 	known map[string]bool
+	// forgiven holds the unknown words that keep their typo tolerance.
+	forgiven map[string]bool
 }
 
 func (s speller) settle(n Node) (Node, error) {
@@ -55,13 +64,15 @@ func (s speller) settle(n Node) (Node, error) {
 		if v.Field != FieldAny || v.Match != MatchToken {
 			return n, nil
 		}
+		unknown := false
 		for _, w := range strings.Fields(v.Value) {
 			ok, err := s.exists(w)
-			if err != nil || !ok {
-				return n, err
+			if err != nil {
+				return nil, err
 			}
+			unknown = unknown || !ok
 		}
-		v.AsSpelled = true
+		v.AsSpelled = !unknown || !s.forgive(v.Value)
 		return v, nil
 	default:
 		return n, nil
@@ -85,12 +96,36 @@ func (s speller) exists(word string) (bool, error) {
 	if known, ok := s.known[key]; ok {
 		return known, nil
 	}
+	if len(s.known) >= maxLookedUp {
+		return true, nil // not known, but not to be guessed at either
+	}
+	if err := s.ctx.Err(); err != nil {
+		return false, err
+	}
 	res, err := s.b.Search(s.ctx, Query{Root: TermNode(FieldAny, word, MatchToken), Limit: 1})
 	if err != nil {
 		return false, err
 	}
 	s.known[key] = len(res.Hits) > 0
 	return s.known[key], nil
+}
+
+// forgive reports whether value may keep its typo tolerance.
+func (s speller) forgive(value string) bool {
+	words := strings.Fields(strings.ToLower(value))
+	added := map[string]bool{}
+	for _, w := range words {
+		if !s.forgiven[w] {
+			added[w] = true
+		}
+	}
+	if len(s.forgiven)+len(added) > maxForgiven {
+		return false
+	}
+	for w := range added {
+		s.forgiven[w] = true
+	}
+	return true
 }
 
 // asSpelled turns typo tolerance off for every word under n.
@@ -162,14 +197,19 @@ func typoSwaps(word string) []string {
 	return out
 }
 
-// maxTypoLetters bounds the clauses one word can turn into. Nothing longer is a word.
-const maxTypoLetters = 40
+// maxTypoLetters bounds the clauses one word can turn into, which grow with the square
+// of its length.
+const maxTypoLetters = 24
 
 // typoNode is the typo-tolerant clause for value, or nil when it has none. It reads
 // subjects and names only. Every word of the value has to match.
 func typoNode(value string) Node {
 	var words []Node
-	for _, w := range strings.Fields(value) {
+	fields := strings.Fields(value)
+	if len(fields) > maxForgiven {
+		return nil
+	}
+	for _, w := range fields {
 		if len(w) > maxTypoLetters {
 			return nil
 		}

@@ -129,3 +129,45 @@ func TestAPhraseIsMarkedWhole(t *testing.T) {
 		}
 	}
 }
+
+// countingBackend counts the searches that reach the engine.
+type countingBackend struct {
+	SearchBackend
+	n int
+}
+
+func (c *countingBackend) Search(ctx context.Context, q Query) (Result, error) {
+	c.n++
+	return c.SearchBackend.Search(ctx, q)
+}
+
+// A pasted page must not turn into thousands of lookups and clauses.
+func TestALongSearchStaysBounded(t *testing.T) {
+	words := make([]string, 400)
+	for i := range words {
+		words[i] = "unheardof" + string(rune('a'+i%26)) + string(rune('a'+i/26))
+	}
+	b := &countingBackend{SearchBackend: NewMemoryBackend()}
+	for name, q := range map[string]Query{
+		"typed":         Parse(strings.Join(words, " "), ParseOptions{}),
+		"one condition": {Root: TermNode(FieldAny, strings.Join(words, " "), MatchToken), Fuzzy: true},
+	} {
+		b.n = 0
+		got, err := SettleSpelling(context.Background(), b, q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pieces := 0
+		for _, c := range collectTerms(Expand(got)) {
+			if c.Match == MatchFuzzy {
+				pieces++
+			}
+		}
+		if b.n > maxLookedUp || pieces > maxForgiven*maxTypoLetters*maxTypoLetters {
+			t.Errorf("%s: %d lookups and %d pieces", name, b.n, pieces)
+		}
+		if name == "typed" && pieces == 0 {
+			t.Error("the first unknown words keep their typo tolerance")
+		}
+	}
+}
