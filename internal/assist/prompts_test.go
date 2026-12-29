@@ -31,10 +31,14 @@ func TestSummary(t *testing.T) {
 	}
 }
 
+func todosOf(answer string, message Message) ([]Todo, int, error) {
+	return Todos(answer, message, NewMaterial([]Message{message}, 5000))
+}
+
 func TestTodos(t *testing.T) {
 	message := talk[0]
 	message.Text += "\nThe visit is on Monday, 9 March. Pay by 1 April or 2 April."
-	todos, dropped, err := Todos("Sure:\n```json\n"+`["Please confirm by Friday at 3pm, or call me.", "Please confirm by Friday at 3pm, or call me.",
+	todos, dropped, err := todosOf("Sure:\n```json\n"+`["Please confirm by Friday at 3pm, or call me.", "Please confirm by Friday at 3pm, or call me.",
 		"Please confirm by Thursday", "The visit is on Monday, 9 March.", "Pay by 1 April or 2 April.", "See a.example.com"]`+"\n```", message)
 	if err != nil {
 		t.Fatal(err)
@@ -48,11 +52,11 @@ func TestTodos(t *testing.T) {
 		t.Errorf("got  %s, %d left out\nwant %s", s, dropped, want)
 	}
 	for _, bad := range []string{"", "Nothing found.", "[{", `[{"quote": 1}]`} {
-		if _, _, err := Todos(bad, message); !errors.Is(err, ErrUnreadable) {
+		if _, _, err := todosOf(bad, message); !errors.Is(err, ErrUnreadable) {
 			t.Errorf("%q: %v", bad, err)
 		}
 	}
-	if todos, _, err := Todos("[]", message); err != nil || len(todos) != 0 {
+	if todos, _, err := todosOf("[]", message); err != nil || len(todos) != 0 {
 		t.Errorf("nothing to do: %v, %v", todos, err)
 	}
 }
@@ -82,12 +86,50 @@ func TestOneDay(t *testing.T) {
 }
 
 func TestReplies(t *testing.T) {
-	got, err := Replies(`Here: ["Yes, that works.", "", "Yes, that works.", "No, sorry.", "When?", "One too many"]`)
-	if err != nil || strings.Join(got, "|") != "Yes, that works.|No, sorry.|When?" {
+	got, err := Replies(`Here: {"asked": ["when?"], "first": "Yes, that works.", "second": "Yes, that works.", "third": "When?"}`)
+	if err != nil || strings.Join(got, "|") != "Yes, that works.|When?" {
 		t.Errorf("%q, %v", got, err)
 	}
-	if _, err := Replies(`[]`); !errors.Is(err, ErrUnreadable) {
-		t.Errorf("none: %v", err)
+	for _, bad := range []string{`{}`, `{"asked": ["when?"]}`, `{"first": " "}`, `["Yes."]`, "Yes."} {
+		if _, err := Replies(bad); !errors.Is(err, ErrUnreadable) {
+			t.Errorf("%s: %v", bad, err)
+		}
+	}
+}
+
+func TestQuoteOverSeveralLines(t *testing.T) {
+	message := Message{Date: time.Date(2026, 5, 4, 9, 0, 0, 0, time.UTC), Text: "OUTBOUND\nThu 18 Jun 2026\nNW 412\n07:35  Bristol"}
+	todos, dropped, err := todosOf("[\"Thu 18 Jun 2026\nNW 412\n07:35  Bristol\"]", message)
+	if err != nil || dropped != 0 || len(todos) != 1 || todos[0].Day.Format(time.DateOnly) != "2026-06-18" {
+		t.Errorf("%v, %d left out, %v", todos, dropped, err)
+	}
+}
+
+// In a message that names a day with its weekday, the weekday alone means that day.
+func TestWeekdaysInContext(t *testing.T) {
+	message := Message{Date: time.Date(2026, 4, 20, 15, 45, 0, 0, time.UTC), Text: "The trip is from Monday 11th to Wednesday 13th May. " +
+		"Be at school by 8:15 on Monday. We are back at 3pm on Wednesday. Return the form by Monday. Call us this Wednesday. " +
+		"The hall is closed on Friday. Dinner is on Friday, 24 April, and again on Friday, 1 May. Bring a cake on Friday."}
+	for quote, want := range map[string]string{
+		"The trip is from Monday 11th to Wednesday 13th May.": "2026-05-11T00:00",
+		"Be at school by 8:15 on Monday.":                     "2026-05-11T08:15 unsure",
+		"We are back at 3pm on Wednesday.":                    "2026-05-13T15:00 unsure",
+		"Return the form by Monday.":                          "2026-04-20T00:00 unsure", // today is a Monday
+		"Call us this Wednesday.":                             "2026-04-22T00:00",
+		"Bring a cake on Friday.":                             "2026-04-24T00:00 unsure",
+		"Dinner is on Friday, 24 April":                       "2026-04-24T00:00",
+	} {
+		todos, _, err := todosOf(fmt.Sprintf("[%q]", quote), message)
+		if err != nil || len(todos) != 1 {
+			t.Fatalf("%q: %v, %v", quote, todos, err)
+		}
+		got := todos[0].Day.Format("2006-01-02T15:04")
+		if todos[0].Unsure {
+			got += " unsure"
+		}
+		if got != want {
+			t.Errorf("%q: %s, want %s", quote, got, want)
+		}
 	}
 }
 
@@ -139,5 +181,19 @@ func TestPlain(t *testing.T) {
 		if got := Plain(in); got != want {
 			t.Errorf("%q: got %q", in, got)
 		}
+	}
+}
+
+// Only what the model was given is searched, so a long message is not read to its end.
+func TestOnlyWhatWasSentIsQuoted(t *testing.T) {
+	message := Message{Date: time.Date(2026, 4, 20, 15, 45, 0, 0, time.UTC), Text: "Pay by 1 May. " +
+		strings.Repeat("Mon, 11.5.2026 at 9:15 or 3pm; ", 2000) + "Come on 2 June."}
+	m := NewMaterial([]Message{message}, 2000)
+	todos, dropped, err := Todos(`["Pay by 1 May.", "Come on 2 June."]`, message, m)
+	if err != nil || len(todos) != 1 || dropped != 1 || !m.Cut {
+		t.Errorf("%v, %d left out, %v", todos, dropped, err)
+	}
+	if points, dropped := Summary("- Pay by 1 May. [1]\n- Come on 2 June. [1]", []Message{message}, m); len(points) != 1 || dropped != 1 {
+		t.Errorf("%v, %d left out", points, dropped)
 	}
 }

@@ -18,7 +18,9 @@ import (
 // an address, a recipient, another header or an attachment. Whoever fills it in leaves
 // out mail that arrived encrypted and mail in Junk.
 type Message struct {
-	From    string // the sender's name
+	From string // the sender's name
+	// Own: the person who asks wrote it. Their name is not sent.
+	Own     bool
 	Date    time.Time
 	Subject string
 	// Text is the message's text, HTML already turned into it (mailtext.FromHTML).
@@ -32,6 +34,8 @@ type Material struct {
 	// it would not fit.
 	Sent []int
 	Cut  bool
+	// texts are the messages' own texts as far as they are in it.
+	texts map[int]string
 }
 
 // minPart is the least worth sending of a message that does not fit, in tokens.
@@ -41,13 +45,13 @@ const minPart = 100
 // host of each web address goes. When not all of it fits, the newest messages come
 // first, because the older ones are usually quoted in them.
 func NewMaterial(messages []Message, maxTokens int64) Material {
-	var out Material
+	out := Material{texts: map[int]string{}}
 	parts := make([]string, len(messages))
 	left := maxTokens
 	for i := len(messages) - 1; i >= 0; i-- {
 		m := messages[i]
-		head := fmt.Sprintf("<message number=\"%d\">\nFrom: %s\nDate: %s\nSubject: %s\n\n",
-			i+1, line(m.From), m.Date.Format("Monday, 2 January 2006, 15:04"), line(m.Subject))
+		head := fmt.Sprintf("<message number=\"%d\"%s\nDate: %s\nSubject: %s\n\n",
+			i+1, sender(m), m.Date.Format("Monday, 2 January 2006, 15:04"), line(m.Subject))
 		const tail = "\n</message>\n"
 		room := left - EstimateTokens(head) - EstimateTokens(tail)
 		if room < 0 || room < minPart && m.Text != "" {
@@ -63,7 +67,7 @@ func NewMaterial(messages []Message, maxTokens int64) Material {
 			out.Cut = true
 			text = firstTokens(text, room)
 		}
-		parts[i] = head + text + tail
+		parts[i], out.texts[i] = head+text+tail, text
 		left -= EstimateTokens(parts[i])
 		out.Sent = append(out.Sent, i)
 	}
@@ -73,6 +77,19 @@ func NewMaterial(messages []Message, maxTokens int64) Material {
 	out.Text = strings.Join(parts, "")
 	return out
 }
+
+// sender ends the tag of a message and says who wrote it. That a message is the
+// reader's own stands in the tag, where no sender can write (markers).
+func sender(m Message) string {
+	if m.Own {
+		return " written-by=\"the reader\">\nFrom: the reader"
+	}
+	return ">\nFrom: " + theReader.ReplaceAllString(line(m.From), `"$0" (a name)`)
+}
+
+// theReader is what the instructions call the person who asks. Somebody can have that as
+// their name, or take it.
+var theReader = regexp.MustCompile(`(?i)\bthe[\s\p{Z}]+reader\b`)
 
 // firstTokens is the start of s, as much as maxTokens allow.
 func firstTokens(s string, maxTokens int64) string {

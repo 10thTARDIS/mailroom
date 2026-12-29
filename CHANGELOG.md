@@ -36,6 +36,14 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 - **Signing out takes Mailroom's notifications off the screen.**
 - iPhones show no buttons on notifications from websites. Press the notification to open the message.
 
+### AI help
+
+- **Summaries start with what you have to do**: what you are asked, what you have to pay or decide, and until when. After that comes what was decided. They call you "you" and know which messages are yours.
+- **Suggested replies answer everything the message asks.** Before, one of the three always said no, also when there was nothing to refuse. Mailroom doesn't make up what only you can know: the reply then says that you will let them know.
+- **Flights, hotels and other bookings now give you their dates**, although they are written as a table and not in sentences.
+- **"On Monday" is the right Monday.** In a letter about a trip from Monday 11 to Wednesday 13 May, "be there at eight on Monday" now means 11 May. Mailroom still asks you to check it.
+- In our tests with invented everyday mail and a small model, nearly every suggested reply now takes up all the questions. Before, none did. A model that runs on your own server still makes mistakes, so read an answer before you rely on it.
+
 ### Search
 
 - **Search by meaning finds the right message more often.** Mail that was only vaguely related used to come before mail about what you were looking for, above all when messages were long. Mailroom no longer looks at links and repeated text, reads messages in smaller parts, and compares the closest hundred word by word before it shows them. In our tests with invented everyday mail, it now finds about twice as many of the right messages in its first ten results. It can still be wrong, and it still understands English only.

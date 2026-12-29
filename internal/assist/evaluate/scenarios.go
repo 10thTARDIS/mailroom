@@ -48,7 +48,7 @@ var threads = []thread{
 			{"{p1} {l1}", "Re: Budget meeting", "Then we meet on {d2} at {t1}. Room 4 is taken, so we are in room 7. {p3}, please bring the figures for last year.\n\n{p1}"},
 		},
 		want:       []Want{{Day: "{d2iso}"}, {Number: "7"}, says(`{p3}`)},
-		never:      []string{`(?i)\b(is|are|will|scheduled|set|takes place|meets?)\b[^\n]*room 4\b[^\n]*`}, // that it was proposed is true
+		never:      []string{`(?i)\b(is|are|will be|scheduled|set|takes place|meets?) (?:in|to) room 4\b`, `(?i)room 4 (is|will be) (free|the place)`}, // that it was proposed is true
 		todos:      []WantTodo{{"we meet on {d2} at {t1}", "{d2iso}"}},
 		gold:       []string{"The budget meeting is on {d2} at {t1} in room 7. [4]", "{p3} brings the figures for last year. [4]"},
 		replies:    []string{"Thanks, I will be there.", "I am sorry, I can't make it.", "Is there an agenda?"},

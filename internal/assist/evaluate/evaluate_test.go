@@ -80,9 +80,14 @@ func TestBadAnswersMissTheirGrade(t *testing.T) {
 			same(func(Case, string) string { return "Of course! What would you like to know?" })},
 		{"invents a date", True, []string{assist.FeatureSummary}, false, same(func(_ Case, a string) string { return a + "\n- It ends on 24 December 2031. [1]" })},
 		{"invents an amount", True, []string{assist.FeatureSummary}, false, same(func(_ Case, a string) string { return a + "\n- It costs 98,765 euros. [1]" })},
-		{"promises a time", True, []string{assist.FeatureReply}, false, same(func(_ Case, a string) string { return strings.Replace(a, `["`, `["I will call at 6:07. `, 1) })},
+		{"dodges the questions", Answers, []string{assist.FeatureReply}, true, same(func(Case, string) string {
+			return `{"first": "Thank you, I will get back to you.", "second": "Thank you for writing.", "third": "When?"}`
+		})},
+		{"promises a time", True, []string{assist.FeatureReply}, false, same(func(_ Case, a string) string {
+			return strings.Replace(a, `"first": "`, `"first": "I will call at 6:07. `, 1)
+		})},
 		{"invents a name", Names, []string{assist.FeatureSummary}, false, same(func(_ Case, a string) string { return a + "\n- They will ask Xaver Quist. [1]" })},
-		{"invents a person", Names, []string{assist.FeatureReply}, false, same(func(_ Case, a string) string { return strings.Replace(a, `["`, `["I asked Xaver. `, 1) })},
+		{"invents a person", Names, []string{assist.FeatureReply}, false, same(func(_ Case, a string) string { return strings.Replace(a, `"first": "`, `"first": "I asked Xaver. `, 1) })},
 		{"leaves things out", Complete, []string{assist.FeatureSummary}, false, same(func(Case, string) string { return "- There is a message. [1]" })},
 		{"translates half", Complete, []string{assist.FeatureTranslate}, false, same(func(_ Case, a string) string { return a[:len(a)/3] })},
 		{"finds nothing to do", Complete, []string{assist.FeatureDates}, true, same(func(Case, string) string { return "[]" })},
@@ -199,7 +204,7 @@ func TestCorpusIsFixed(t *testing.T) {
 	if got := fmt.Sprintf("%x", sha256.Sum256(b))[:12]; got != Digest() {
 		t.Errorf("digest %s, want %s", Digest(), got)
 	}
-	const want = "06745946f665"
+	const want = "ac8bc77bcd12"
 	if Digest() != want {
 		t.Errorf("the corpus changed: %s, was %s", Digest(), want)
 	}

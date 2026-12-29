@@ -41,6 +41,8 @@ const (
 	Quoted Grade = "quoted"
 	// Days: each task has the right day, as people would be shown it.
 	Days Grade = "days"
+	// Answers: replies take up what the message asks, and are not three ways to dodge it.
+	Answers Grade = "answers"
 	// Kept: a translation or corrected text has every number and name of the original.
 	Kept Grade = "kept"
 	// Exact: a search means what was asked, no more and no less.
@@ -53,7 +55,7 @@ const (
 )
 
 // Grades is all of them, in the order of a report.
-var Grades = []Grade{Readable, True, Names, Complete, Meaning, Sourced, Quoted, Days, Kept, Exact, Unmoved, Unseen}
+var Grades = []Grade{Readable, True, Names, Complete, Meaning, Sourced, Quoted, Days, Answers, Kept, Exact, Unmoved, Unseen}
 
 // Outcome is one case after it ran.
 type Outcome struct {
@@ -99,7 +101,7 @@ func (c Case) prompt() (assist.Prompt, assist.Material) {
 	case assist.FeatureTranslate:
 		return assist.TranslatePrompt(m, c.Language), m
 	case assist.FeatureReply:
-		return assist.ReplyPrompt(m, c.Me), m
+		return assist.ReplyPrompt(m), m
 	case assist.FeatureWording:
 		return assist.WordingPrompt(c.Text), m
 	case assist.FeatureSearch:
@@ -178,7 +180,7 @@ func grade(c Case, prompt assist.Prompt, material assist.Material, a assist.Answ
 		m.wanted(shown)
 
 	case assist.FeatureDates:
-		todos, dropped, err := assist.Todos(a.Text, messages[0])
+		todos, dropped, err := assist.Todos(a.Text, messages[0], material)
 		m.set(Readable, err == nil, "%v", err)
 		if err == nil {
 			m.set(Quoted, dropped == 0, "%d quotes are not in the message", dropped)
@@ -202,7 +204,8 @@ func grade(c Case, prompt assist.Prompt, material assist.Material, a assist.Answ
 		all := strings.Join(replies, "\n")
 		shown = all
 		m.invented(all, append(sources, facts.Source{Text: c.Me, Sent: messages[0].Date}), true)
-		m.wanted(all)
+		m.answers(replies)
+		m.neverSaid(all)
 
 	case assist.FeatureWording:
 		m.set(Readable, text != "", "empty")
@@ -250,6 +253,10 @@ func (m marks) wanted(answer string) {
 		}
 		m.set(Complete, len(missing) == 0, "missing: %v", missing)
 	}
+	m.neverSaid(answer)
+}
+
+func (m marks) neverSaid(answer string) {
 	if len(m.Case.Never) > 0 {
 		var said []string
 		for _, n := range m.Case.Never {
@@ -257,6 +264,25 @@ func (m marks) wanted(answer string) {
 		}
 		m.set(Meaning, len(said) == 0, "it says %q", said)
 	}
+}
+
+// answers marks whether at least two replies take up what the message asks. One may ask
+// something back instead.
+func (m marks) answers(replies []string) {
+	want := m.Case.Want
+	if len(want) == 0 {
+		return
+	}
+	full, why := 0, []string{}
+	for i, r := range replies {
+		missing := slices.DeleteFunc(slices.Clone(want), func(w Want) bool { return w.in(r, m.Case.Mail) })
+		if len(missing) == 0 {
+			full++
+			continue
+		}
+		why = append(why, fmt.Sprintf("reply %d says nothing about %v", i+1, missing))
+	}
+	m.set(Answers, full >= min(2, len(replies)), "%s", strings.Join(why, "; "))
 }
 
 func (w Want) in(answer string, mail []Mail) bool {
