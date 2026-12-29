@@ -84,15 +84,15 @@ flowchart LR
 
 ## Roadmap
 
-Every release is in the [changelog](CHANGELOG.md). The current release is **2.3**, which adds a real address book, newsletter bundles and one-click unsubscribe.
+Every release is in the [changelog](CHANGELOG.md). The current release is **2.6**, which sorts each kind of mail from a sender on its own, makes sign-in codes easy to find, and searches for exactly what you typed.
 
 | Release | Focus |
 |---|---|
-| [v2.4](https://github.com/10thTARDIS/mailroom/milestone/18) | Semantic search and optional self-hosted AI features |
-| [v2.5](https://github.com/10thTARDIS/mailroom/milestone/19) | Saved searches above the Inbox list, actions on notifications, and webhooks |
-| [v2.6](https://github.com/10thTARDIS/mailroom/milestone/20) | Sorting that learns from what mail says, not only who sent it |
-| [v2.8](https://github.com/10thTARDIS/mailroom/milestone/22), [v2.9](https://github.com/10thTARDIS/mailroom/milestone/23) | [Native phone apps](https://github.com/10thTARDIS/mailroom/issues/5) |
-| [3.x](https://github.com/10thTARDIS/mailroom/milestone/4) | [A desktop app](https://github.com/10thTARDIS/mailroom/issues/13), [shared mailboxes](https://github.com/10thTARDIS/mailroom/issues/14), [CalDAV](https://github.com/10thTARDIS/mailroom/issues/15), [hardware-key PGP](https://github.com/10thTARDIS/mailroom/issues/16) |
+| [v2.7](https://github.com/10thTARDIS/mailroom/milestone/21) | [Bundles that arrive on a schedule](https://github.com/10thTARDIS/mailroom/issues/336) and [disposable addresses](https://github.com/10thTARDIS/mailroom/issues/17) |
+| [v2.8](https://github.com/10thTARDIS/mailroom/milestone/22) | [A calendar](https://github.com/10thTARDIS/mailroom/issues/15) beside your mail |
+| [v2.9](https://github.com/10thTARDIS/mailroom/milestone/23) | [Large attachments as links](https://github.com/10thTARDIS/mailroom/issues/640) and [import helpers](https://github.com/10thTARDIS/mailroom/issues/641) |
+| [Phone apps](https://github.com/10thTARDIS/mailroom/milestone/24), [desktop app](https://github.com/10thTARDIS/mailroom/milestone/25) | [Android and iPhone](https://github.com/10thTARDIS/mailroom/issues/5) first, then [the desktop](https://github.com/10thTARDIS/mailroom/issues/13). They have their own version numbers |
+| [3.x](https://github.com/10thTARDIS/mailroom/milestone/4) | [Shared mailboxes](https://github.com/10thTARDIS/mailroom/issues/14), [S/MIME](https://github.com/10thTARDIS/mailroom/issues/10), [hardware-key PGP](https://github.com/10thTARDIS/mailroom/issues/16) |
 
 The [feature matrix](docs/mailroom-feature-matrix.md) lists every feature and its status.
 

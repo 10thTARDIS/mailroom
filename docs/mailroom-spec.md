@@ -33,7 +33,7 @@ Re-verified against the 2026 market: every capable AI-triage email product (alfr
 
 ### Non-goals (v1)
 - Not a mail server (no MX, no internet spam scanning — Migadu/rspamd handles that; we consume Junk verdicts). **[ADR-064]** Per-account junk learning (on by default, the user can switch it off) may add a junk placement of its own for providers that do not learn, written back like the user's own moves and only after it measures itself right on that user's mail; the provider's verdict is never cleared or overridden.
-- Full groupware is out; calendar is a v3 hook, contacts are in because triage/identity/crypto need them.
+- Full groupware is out; calendar is a v2 hook, contacts are in because triage/identity/crypto need them.
 - **[v0.4]** Not end-to-end encryption. Server-side keys are a deliberate trade for server-side search/ML over encrypted mail (§9).
 
 ---
@@ -279,8 +279,8 @@ Integrated because it's the connective tissue for identity + crypto + triage:
 ### Client topology (enabled by the one documented API)
 - **`mailroom` monorepo:** Go core/server **+** web app **+** shared **TS client-core** (JMAP client, offline cache, sync/action-queue, local search). Atomic protocol+web changes.
 - **PWA** = the web app (v1): installable, offline cache of recent/starred/label subsets, action queue, Web Push (VAPID), triage-aware notifications (only *important* mail pushes by default).
-- **Native iOS/Android** (v2): the real investment, in their **own repo(s)**, consuming the published client-core + documented API. Full offline mail/search/label-sync. Choose later: cross-platform (React Native/Capacitor reusing client-core — one codebase, real offline) vs. fully-native Swift+Kotlin (best feel, most work). Leaning cross-platform unless best-in-class native polish becomes the goal.
-- **Desktop thick client** (v3, cheap): **Tauri** shell wrapping the web app + client-core → offline + consistency for little extra; lighter than Electron.
+- **Native iOS/Android** (own version numbers, ADR-082): the real investment, in their **own repo(s)**, consuming the published client-core + documented API. Full offline mail/search/label-sync. Choose later: cross-platform (React Native/Capacitor reusing client-core — one codebase, real offline) vs. fully-native Swift+Kotlin (best feel, most work). Leaning cross-platform unless best-in-class native polish becomes the goal.
+- **Desktop thick client** (own version numbers, ADR-082; cheap): **Tauri** shell wrapping the web app + client-core → offline + consistency for little extra; lighter than Electron.
 
 ---
 
@@ -362,9 +362,11 @@ Per-account: sync lag seconds, IDLE connection state, action-queue depth, writeb
 
 **1.x — v1-line features:** PGP sign/verify/encrypt (server-side keys) + **WKD key authority** + Autocrypt + key pages (+ S/MIME if its cost is accepted, §9); **ManageSieve filter + vacation-responder editing**; **archive cleanup assistant** (triage-clustered bulk actions to tame large imports); **live Gmail IMAP via OAuth** (operator-owned OAuth client — see §18); snooze/mute/pin polish; attachment-text search; MCP server + scoped API keys (hardened defaults, §13a); per-identity signatures/templates; send-later UI; saved searches/smart folders; per-user data export (format already defined, §10).
 
-**2.x:** optional LLM (Ollama) features (summaries, translation, smart reply, NL search, task/date extraction; ADR-068); **native iOS/Android apps** (cross-platform, offline); **CardDAV contacts sync** (Nextcloud/Apple/Google; ADR-066); one-click + bulk unsubscribe; semantic search; S/MIME if deferred from 1.x.
+**2.x:** optional LLM (Ollama) features (summaries, translation, smart reply, NL search, task/date extraction; ADR-068); **CardDAV contacts sync** (Nextcloud/Apple/Google; ADR-066); one-click + bulk unsubscribe; semantic search; scheduled bundles and disposable addresses (v2.7); the calendar: CalDAV sync and a view beside mail (v2.8); large attachments as links and import helpers (v2.9).
 
-**3.x:** **desktop thick client (Tauri)**; shared mailboxes/delegation; CalDAV/calendar hooks (iTIP accept/decline); optional Python `mailroom-trainer` if a model-quality ceiling is hit; DNS `OPENPGPKEY` publishing.
+**3.x:** shared mailboxes/delegation; S/MIME; hardware-key PGP; DNS `OPENPGPKEY` publishing; SCIM; JMAP as an upstream protocol. The optional Python `mailroom-trainer` is not planned: no quality ceiling has been shown.
+
+**The apps (ADR-082):** the native iOS and Android apps, then the desktop app, have their own version numbers and schedule. Each app release says which server version it needs.
 
 ---
 
