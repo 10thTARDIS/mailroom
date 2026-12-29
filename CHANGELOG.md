@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### Fixes
+
+- **Some slow database work takes a fraction of the time.** PostgreSQL prepared a few large queries in a way that took longer than running them. On a mailbox of 37,000 messages, checking which stored files are still in use went from 4.5 seconds to 0.3, and collecting examples for label suggestions from 4.3 to 1.3. Most of this runs in the background. Now and then it also made a large list wait for several seconds before it opened.
+
 ## [2.5.0-beta.2] — 2026-12-29
 
 **The second test version of 2.5 is about the two things that were weak in 2.4: search by meaning, and the answers of AI help.** Everything from the first test version is in it too.
