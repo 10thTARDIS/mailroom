@@ -10,6 +10,27 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+## [2.5.0-beta.2] — 2026-12-29
+
+**The second test version of 2.5 is about the two things that were weak in 2.4: search by meaning, and the answers of AI help.** Everything from the first test version is in it too.
+
+### Search
+
+- **Search by meaning finds the right message more often.** Mail that was only vaguely related used to come before mail about what you were looking for, above all when messages were long. Mailroom no longer looks at links and repeated text, reads messages in smaller parts, and compares the closest hundred word by word before it shows them. In our tests with invented everyday mail, it now finds about twice as many of the right messages in its first ten results. It can still be wrong, and it still understands English only.
+
+### AI help
+
+- **Summaries start with what you have to do**: what you are asked, what you have to pay or decide, and until when. After that comes what was decided. They call you "you" and know which messages are yours.
+- **Suggested replies answer everything the message asks.** Before, one of the three always said no, also when there was nothing to refuse. Mailroom doesn't make up what only you can know: the reply then says that you will let them know.
+- **Flights, hotels and other bookings now give you their dates**, although they are written as a table and not in sentences.
+- **"On Monday" is the right Monday.** In a letter about a trip from Monday 11 to Wednesday 13 May, "be there at eight on Monday" now means 11 May. Mailroom still asks you to check it.
+- In our tests with invented everyday mail and a small model, nearly every suggested reply now takes up all the questions. Before, none did. A model that runs on your own server still makes mistakes, so read an answer before you rely on it.
+
+### Upgrading
+
+- **If you use search by meaning, Mailroom makes its search indexes again once after this update**, in the background. Ordinary search works meanwhile, and search by meaning is back when that is done. It can take up to twice the disk space it did, about 230 MB for 100,000 messages at most.
+- There are no new database migrations since the first test version, and no settings to change.
+
 ## [2.5.0-beta.1] — 2026-12-29
 
 **Mailroom 2.5 puts your saved searches at the top of your Inbox, lets you archive from a notification, tells other programs about your mail, and searches without a connection.** This first test version is here so that people can try them. Notification buttons and webhooks are off until you turn them on.
@@ -36,23 +57,13 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 - **Signing out takes Mailroom's notifications off the screen.**
 - iPhones show no buttons on notifications from websites. Press the notification to open the message.
 
-### AI help
-
-- **Summaries start with what you have to do**: what you are asked, what you have to pay or decide, and until when. After that comes what was decided. They call you "you" and know which messages are yours.
-- **Suggested replies answer everything the message asks.** Before, one of the three always said no, also when there was nothing to refuse. Mailroom doesn't make up what only you can know: the reply then says that you will let them know.
-- **Flights, hotels and other bookings now give you their dates**, although they are written as a table and not in sentences.
-- **"On Monday" is the right Monday.** In a letter about a trip from Monday 11 to Wednesday 13 May, "be there at eight on Monday" now means 11 May. Mailroom still asks you to check it.
-- In our tests with invented everyday mail and a small model, nearly every suggested reply now takes up all the questions. Before, none did. A model that runs on your own server still makes mistakes, so read an answer before you rely on it.
-
 ### Search
 
-- **Search by meaning finds the right message more often.** Mail that was only vaguely related used to come before mail about what you were looking for, above all when messages were long. Mailroom no longer looks at links and repeated text, reads messages in smaller parts, and compares the closest hundred word by word before it shows them. In our tests with invented everyday mail, it now finds about twice as many of the right messages in its first ten results. It can still be wrong, and it still understands English only.
 - **Search works without a connection.** When Mailroom can't reach the server, it searches the mail saved on your device, with the same words and operators. It tells you that there may be more. When the server is back, its results take over.
 - **Folders and labels open without a connection too**, with the mail that is saved on your device. Before, they said only that something went wrong.
 
 ### For the person who runs the server
 
-- **If you use search by meaning, Mailroom makes its search indexes again once after this update**, in the background. Ordinary search works meanwhile, and search by meaning is back when that is done. It can take up to twice the disk space it did, about 230 MB for 100,000 messages at most.
 - **`mailroom-admin filing-report`** shows how much of where someone files their mail is explained by the sender alone, and what is left over. It answers whether a feature that reads mail to sort it would be worth having. It changes nothing, prints counts only, and checks its own measurement each time.
 - **Ready for the phone apps:** with app sign-in on, the server now says so to anyone who asks, and an app can find it from an email address after one redirect on the website of your mail domain. The authentication page of the administrator documentation shows the line to add. The apps themselves are not out yet.
 - **For whoever publishes an iPhone app:** `mailroom-relay` passes notifications from servers to iPhones, because Apple accepts them only from the publisher. It can't read them and keeps no log of them. It has an image of its own, and nobody who runs a Mailroom server needs it.
