@@ -63,7 +63,7 @@ func runFilingKindReport(ctx context.Context, args []string) error {
 				return e
 			}
 			for _, m := range page {
-				mail[m.ID] = kindMail{sender: strings.ToLower(strings.TrimSpace(m.Facts.FromAddress)), stream: kind.StreamOf(kind.Classify(m.Facts).Kind)}
+				mail[m.ID] = kindMail{sender: strings.ToLower(strings.TrimSpace(m.Facts.FromAddress)), stream: kind.StreamFor(m.Facts)}
 			}
 			after = page[len(page)-1].ID
 		}
@@ -83,12 +83,12 @@ func runFilingKindReport(ctx context.Context, args []string) error {
 
 func printFilingKindReport(w io.Writer, mail map[ulid.ULID]kindMail, raw []filingeval.Filing, names map[ulid.ULID]string, since ulid.ULID) {
 	p := func(format string, a ...any) { _, _ = fmt.Fprintf(w, format, a...) }
-	streams := []kind.Stream{kind.Bulk, kind.Event, kind.Person, kind.NoStream}
-	label := map[kind.Stream]string{kind.Bulk: "bulk", kind.Event: "event", kind.Person: "person", kind.NoStream: "not known"}
+	streams := []kind.Stream{kind.Code, kind.Bulk, kind.Event, kind.Person, kind.NoStream}
+	label := map[kind.Stream]string{kind.Code: "code", kind.Bulk: "bulk", kind.Event: "event", kind.Person: "person", kind.NoStream: "not known"}
 
 	p("=== filing-kind-report (#627): one sender, several kinds of mail ===\n")
 	p("counts and your area names only (no addresses, senders or subjects). Area names are yours: review them before pasting the output anywhere public.\n")
-	p("  bulk: newsletters, lists, advertising · event: codes, receipts, notices · person: written by somebody\n\n")
+	p("  code: sign-in codes and links · bulk: newsletters, lists, advertising · event: receipts, notices · person: written by somebody\n\n")
 
 	senders := map[string]map[kind.Stream]int{}
 	total := map[kind.Stream]int{}

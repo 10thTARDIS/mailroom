@@ -1601,7 +1601,7 @@ components:
         ingest, including the area's correction gate); `reason` says why not
         (`none`, `thin`, `mixed`, `contradicted`, `blocked`, `gated`, `off`,
         `address_decides`, `other_kind`). `kind` is the kind of mail the entry
-        is about: `bulk`, `event`, `person`, or null for all of the sender's
+        is about: `bulk`, `code`, `event`, `person`, or null for all of the sender's
         mail. What the user files teaches its own kind only, so with a
         `messageId` the entry is about that message's kind, and `other_kind`
         means that only other kinds were filed. Without `messageId` it reads no message, so it

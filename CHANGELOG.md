@@ -12,9 +12,16 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### Sorting by kind of mail
 
-- **One sender, several kinds of mail.** Some addresses send both a newsletter and your sign-in codes. Until now, moving the newsletter to News took the codes along. Now each kind learns by itself: newsletters and advertising, notices such as codes and receipts, and mail a person wrote.
+- **One sender, several kinds of mail.** Some addresses send both a newsletter and your sign-in codes. Until now, moving the newsletter to News took the codes along. Now each kind learns by itself: newsletters and advertising, sign-in codes, notices such as receipts, and mail a person wrote.
 - **Moving mail teaches more.** If you gave up on a sender because sorting could only go by the address, move one message of each kind to where it belongs. The next ones follow.
-- **The sender's card says which kind it's about,** for example "Files notices from this sender, such as codes and receipts, to Updates".
+- **The sender's card says which kind it's about,** for example "Files sign-in codes from this sender to Updates".
+
+### Sign-in codes are easy to find
+
+- **Codes go to Updates and are marked Important,** whoever sends them. This covers sign-in codes, sign-in links and password resets, also from an address that sends you a newsletter. If you'd rather have a sender's codes elsewhere, move one there and the next ones follow.
+- **Only when the sender is confirmed.** Faked codes are a common trick, so a code from a sender Mailroom couldn't confirm, or one with a sender warning, isn't marked Important. Neither is a link from an address that never wrote to you before.
+- **You can turn it down.** Mark a sender's code as Not important, and its next codes are ranked like other mail.
+- **Mailroom recognizes codes in English,** and the most common wordings in German, French and Spanish.
 
 ### Search finds what you typed
 
