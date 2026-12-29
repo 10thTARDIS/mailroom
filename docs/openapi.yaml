@@ -2098,6 +2098,9 @@ components:
             - unsupportedFilter
           description: The standard method-error types this server emits.
         description: { type: string }
+        nothingToCompare:
+          type: boolean
+          description: 'True when the message of a `like:` search can''t be compared: there is no such message, it is encrypted or has no text, or it came a moment ago (urn:mailroom:search revision 5).'
         unknownGroup:
           type: string
           description: With invalidArguments, the contact group a search names and the user does not have (ADR-079).

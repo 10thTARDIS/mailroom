@@ -147,7 +147,8 @@ var capabilityRevision = map[string]int{
 	// 2: the operator about, and Email/query's foundByMeaning (2.4.0).
 	// 3: Email/query's searchBehind (2.5.0).
 	// 4: group:NAME in from:, to:, cc: and recipient:, groupSearch, unknownGroup (2.6.0).
-	capSearch: 4,
+	// 5: the operator like, comparedByMeaning, nothingToCompare (2.6.0).
+	capSearch: 5,
 	// 2: SignedInDevice.browser, system and deviceUnnamed, the facts behind
 	// description (2.3.0).
 	// 3: AppDevice/setPush, AppDevice/collect and SignedInDevice.push (2.5.0).

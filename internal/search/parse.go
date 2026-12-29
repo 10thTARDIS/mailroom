@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/oklog/ulid/v2"
 )
 
 // The operator syntax users type, parsed into Mailroom's AST (spec §7, matrix
@@ -351,6 +353,16 @@ func parseToken(t token, opts ParseOptions, last bool, now time.Time) (Node, err
 			return About{Text: v}, nil
 		}
 		return None{}, nil
+	case LikeOperator:
+		v := strings.TrimSpace(t.value)
+		if v == "" {
+			return None{}, nil
+		}
+		id, err := ulid.ParseStrict(strings.ToUpper(v))
+		if err != nil || id == (ulid.ULID{}) {
+			return None{}, errLikeID
+		}
+		return About{Like: id}, nil
 	case "list":
 		return ExactTerm(FieldList, normalizeListID(t.value)), nil
 	case "larger", "smaller":
@@ -762,8 +774,12 @@ var operatorNames = []string{
 // word; only a server that can lists it.
 const AboutOperator = "about"
 
+// LikeOperator asks for the messages closest in meaning to a message, by its id (#629).
+// It is known and listed as AboutOperator is.
+const LikeOperator = "like"
+
 // Operators returns the operator names the parser accepts (without the colon), less
-// "about", which not every server can answer.
+// "about" and "like", which not every server can answer.
 func Operators() []string { return append([]string(nil), operatorNames...) }
 
 // isOperator reports whether a bare word before a ':' is one of Mailroom's
@@ -772,7 +788,7 @@ func Operators() []string { return append([]string(nil), operatorNames...) }
 // than a bogus `https:` field query.
 func isOperator(w string) bool {
 	w = strings.ToLower(w)
-	if w == AboutOperator {
+	if w == AboutOperator || w == LikeOperator {
 		return true
 	}
 	for _, op := range operatorNames {

@@ -67,8 +67,12 @@ const OPERATORS = new Set(OPERATOR_NAMES);
  * the server always reads it as an operator, so this module does too. */
 export const ABOUT = "about";
 
+/** The operator for the messages closest in meaning to one message, by its id (#629).
+ * Offered and read as ABOUT is. */
+export const LIKE = "like";
+
 export function isOperatorName(name: string): boolean {
-  return OPERATORS.has(name.toLowerCase()) || name.toLowerCase() === ABOUT;
+  return OPERATORS.has(name.toLowerCase()) || [ABOUT, LIKE].includes(name.toLowerCase());
 }
 
 /** One top-level piece of a query: a word (possibly `field:value`), a whole
@@ -268,6 +272,18 @@ export function aboutOf(query: string): string | null {
   return seg ? seg.value : null;
 }
 
+/** The message a query compares with (`like:<id>`), or null when it doesn't. */
+export function likeOf(query: string): string | null {
+  const seg = segments(query).find((s) => s.field === LIKE && !s.negated && s.value !== "");
+  return seg ? seg.value : null;
+}
+
+/** The search for the messages closest in meaning to this one. */
+export const likeQuery = (id: string): string => operatorTerm(LIKE, id);
+
+/** Whether the query finds messages by meaning, in either way. */
+export const isByMeaning = (query: string): boolean => aboutOf(query) !== null || likeOf(query) !== null;
+
 /**
  * The same search by meaning: the words and phrases become one `about:`, and every
  * operator stays. Null when that can't be done: there are no words, it is by meaning
@@ -275,7 +291,7 @@ export function aboutOf(query: string): string | null {
  */
 export function searchByMeaning(query: string): string | null {
   const segs = segments(query);
-  if (segs.some((s) => s.kind === "or" || (s.kind === "group" && !s.negated) || s.field === ABOUT)) return null;
+  if (segs.some((s) => s.kind === "or" || (s.kind === "group" && !s.negated) || s.field === ABOUT || s.field === LIKE)) return null;
   const isWord = (s: Segment): boolean => s.field === "" && !s.negated && s.kind === "word";
   const words = segs
     .filter(isWord)

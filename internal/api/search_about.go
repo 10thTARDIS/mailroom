@@ -51,13 +51,16 @@ const (
 // findAbout asks the index. The clauses beside `about:` narrow all three lists.
 func findAbout(ctx context.Context, svc *search.Service, userID ulid.ULID, p searchPlan, limit int) (*aboutSearch, *MethodError) {
 	if !svc.FindsByMeaning() {
-		return nil, &MethodError{Type: errUnsupportedFilter, Description: "about: needs search by meaning, which is off on this server"}
+		return nil, &MethodError{Type: errUnsupportedFilter, Description: "about: and like: need search by meaning, which is off on this server"}
+	}
+	if p.about.Text == "" {
+		return findLike(ctx, svc, userID, p)
 	}
 	out := &aboutSearch{order: func(ctx context.Context, found []search.Similar) ([]search.Similar, error) {
-		return svc.OrderByWords(ctx, userID, p.about, found)
+		return svc.OrderByWords(ctx, userID, p.about.Text, found)
 	}}
 	q := p.index
-	q.Root = search.And{Nodes: []search.Node{p.index.Root, search.AboutWords(p.about)}}
+	q.Root = search.And{Nodes: []search.Node{p.index.Root, search.AboutWords(p.about.Text)}}
 	strict, loose := q, q
 	strict.Fuzzy, loose.Fuzzy = false, true
 	// None of them needs what another finds, so they run at the same time.
@@ -73,10 +76,8 @@ func findAbout(ctx context.Context, svc *search.Service, userID ulid.ULID, p sea
 	})
 	g.Go(func() error {
 		var err error
-		if out.byMean, err = svc.RankByMeaning(ctx, userID, p.about); errors.Is(err, search.ErrNoVectors) {
-			meanErr = &MethodError{Type: errServerUnavailable, Description: "search by meaning is not ready yet: this mailbox is still being prepared for it"}
-		} else if err != nil {
-			meanErr = &MethodError{Type: errServerFail, Description: err.Error()}
+		if out.byMean, err = svc.RankByMeaning(ctx, userID, p.about.Text); err != nil {
+			meanErr = meaningError(err)
 		}
 		return nil
 	})
@@ -87,13 +88,51 @@ func findAbout(ctx context.Context, svc *search.Service, userID ulid.ULID, p sea
 		}
 	}
 
+	out.narrow(svc, userID, p)
+	return out, nil
+}
+
+// findLike asks for the messages closest to one of the user's own (#629). It has no words
+// to look for. The message itself is first, unless another clause leaves it out: it is
+// what the others are compared with, and it is most often to be moved along with them.
+func findLike(ctx context.Context, svc *search.Service, userID ulid.ULID, p searchPlan) (*aboutSearch, *MethodError) {
+	out := &aboutSearch{order: func(_ context.Context, found []search.Similar) ([]search.Similar, error) { return found, nil }}
+	var err error
+	if out.byMean, err = svc.RankLike(ctx, userID, p.about.Like); err != nil {
+		return nil, meaningError(err)
+	}
+	out.narrow(svc, userID, p)
+	// Against every clause of the index: candidates takes this list as checked, and
+	// among leaves out those that the database answers for the others (states).
+	in, err := svc.Among(ctx, userID, p.index, []ulid.ULID{p.about.Like})
+	if err != nil {
+		return nil, searchError(err)
+	}
+	if in[p.about.Like] {
+		out.exact = []ulid.ULID{p.about.Like}
+	}
+	return out, nil
+}
+
+func meaningError(err error) *MethodError {
+	switch {
+	case errors.Is(err, search.ErrNoVectors):
+		return &MethodError{Type: errServerUnavailable, Description: "search by meaning is not ready yet: this mailbox is still being prepared for it"}
+	case errors.Is(err, search.ErrNothingToCompare):
+		return &MethodError{Type: errInvalidArguments, Description: "like: there is no such message, or it has no text to compare", NothingToCompare: true}
+	}
+	return &MethodError{Type: errServerFail, Description: err.Error()}
+}
+
+// narrow sets how the closest messages are held against the clauses beside it.
+func (s *aboutSearch) narrow(svc *search.Service, userID ulid.ULID, p searchPlan) {
 	rest := p.index
-	rest.Root, out.states = search.SplitStates(p.index.Root)
+	rest.Root, s.states = search.SplitStates(p.index.Root)
 	if _, all := rest.Root.(search.All); !all {
-		out.among = func(ctx context.Context, ids []ulid.ULID) (map[ulid.ULID]bool, error) {
+		s.among = func(ctx context.Context, ids []ulid.ULID) (map[ulid.ULID]bool, error) {
 			return svc.Among(ctx, userID, rest, ids)
 		}
-		out.list = func(ctx context.Context) ([]ulid.ULID, bool, error) {
+		s.list = func(ctx context.Context) ([]ulid.ULID, bool, error) {
 			q := rest
 			q.Limit = maxListed + 1
 			res, err := svc.Run(ctx, userID, q)
@@ -107,7 +146,6 @@ func findAbout(ctx context.Context, svc *search.Service, userID ulid.ULID, p sea
 			return ids, true, nil
 		}
 	}
-	return out, nil
 }
 
 func inSet(ids []ulid.ULID) map[ulid.ULID]bool {

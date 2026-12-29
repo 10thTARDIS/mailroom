@@ -159,6 +159,15 @@ The second step took 0.04 seconds for a hundred long messages on a current serve
 
 An index made before this change is made again once, in the background, as after any change of model.
 
+## Amendment: more like this (2.6, #629)
+
+`like:<message id>` is `about:` with a message in place of the words, so that old mail can be sorted in bulk.
+
+- **It compares with the middle of the message's own vectors**, which are stored already. Nothing is embedded for it. Taking each of its pieces apart would find everything that has the same footer.
+- **There is no second step by words.** A whole message has too many words to compare one by one, and most of them say nothing about it.
+- **It is a search, not a new list.** Filters, selection, moving, labels, undo, the keyboard and screen readers work as they do for any search, and the filings are the person's own.
+- **Nothing is moved by it.** There is no cutoff that tells alike from closest (section 5), so a person has to look. The list says so, and how many messages were compared.
+
 ## A conflict in the spec
 
 Spec §7 says decrypted mail is indexed, so the index holds the plaintext of encrypted mail. ADR-037 decided the opposite and is what the code does. The spec text, and two code comments that repeat it, are to be corrected under #483. This ADR follows ADR-037.
