@@ -10,6 +10,15 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+## [2.6.0-beta.2] — 2026-12-29
+
+**This test version is about mail that belongs in different places although it comes from the same sender.** Mailroom learns each kind of mail by itself, puts sign-in codes where you can find them, and helps you sort old mail in one go. Search also finds what you typed again.
+
+### Upgrading
+
+- There is no database migration since the first beta. Coming from 2.5, there is one.
+- Mail that arrived before the upgrade keeps its category. To sort old sign-in codes into Updates as well, run `mailroom-admin classify-tabs --user-id U`, which first only shows what it would change, and then again with `--apply`.
+
 ### Sorting by kind of mail
 
 - **One sender, several kinds of mail.** Some addresses send both a newsletter and your sign-in codes. Until now, moving the newsletter to News took the codes along. Now each kind learns by itself: newsletters and advertising, sign-in codes, notices such as receipts, and mail a person wrote.
