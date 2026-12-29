@@ -3,6 +3,7 @@
 package search
 
 import (
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -14,18 +15,33 @@ import (
 // phraseContext is how much text a snippet shows on each side of the phrase, in bytes.
 const phraseContext = 70
 
+// maxMarkedPhrases bounds the phrases looked for in each message. It counts one phrase
+// once for each field it is searched in.
+const maxMarkedPhrases = 40
+
+type markedPhrase struct {
+	field Field
+	words []memToken
+}
+
 // markPhrases replaces the subject and body snippets of h, for a query with phrases, by
 // ones that show the phrase and mark it whole. h needs its text (Query.Text). A hit that
 // has no phrase word for word keeps its snippets: the engine also accepts other endings
 // of a word.
 func markPhrases(root Node, h *Hit) {
-	var phrases, others []Term
+	var phrases []markedPhrase
+	others := markedWords{whole: map[Field]map[string]bool{}, starts: map[Field][]string{}}
+	seen := map[string]bool{}
 	for _, t := range collectTerms(root) {
 		switch {
 		case t.Match == MatchPhrase:
-			phrases = append(phrases, t)
+			key := string(t.Field) + ":" + t.Value
+			if want := analyze(t.Value); len(want) > 0 && !seen[key] && len(phrases) < maxMarkedPhrases {
+				seen[key] = true
+				phrases = append(phrases, markedPhrase{field: t.Field, words: want})
+			}
 		case t.Match != MatchFuzzy:
-			others = append(others, t)
+			others.add(t)
 		}
 	}
 	if len(phrases) == 0 {
@@ -68,7 +84,7 @@ func markPhrases(root Node, h *Hit) {
 					continue // inside a phrase that is marked already
 				}
 				r = run[0]
-			case !marksAny(others, f, tok.text):
+			case tok.lo < lo || tok.hi > hi || !others.has(f, tok.text):
 				continue
 			}
 			if r[0] >= lo && r[1] <= hi {
@@ -82,27 +98,46 @@ func markPhrases(root Node, h *Hit) {
 	h.Snippets = out
 }
 
-func marksAny(terms []Term, f Field, tok string) bool {
-	for _, t := range terms {
-		if (t.Field == f || t.Field == FieldAny) && matchesToken(t, tok) {
-			return true
-		}
+// markedWords are the words of a query to mark, apart from its phrases: whole ones, and
+// what a word can start with.
+type markedWords struct {
+	whole  map[Field]map[string]bool
+	starts map[Field][]string
+}
+
+func (m *markedWords) add(t Term) {
+	want := analyze(t.Value)
+	if len(want) == 0 {
+		return
 	}
-	return false
+	if t.Match == MatchPrefix {
+		m.starts[t.Field] = append(m.starts[t.Field], want[0].text)
+		return
+	}
+	if m.whole[t.Field] == nil {
+		m.whole[t.Field] = map[string]bool{}
+	}
+	for _, w := range want {
+		m.whole[t.Field][w.text] = true
+	}
+}
+
+func (m *markedWords) has(f Field, tok string) bool {
+	return m.whole[f][tok] || slices.ContainsFunc(m.starts[f], func(p string) bool { return strings.HasPrefix(tok, p) })
 }
 
 // phraseRuns returns where the phrases stand in text, in order and without overlap.
-func phraseRuns(text string, f Field, phrases []Term) [][2]int {
+func phraseRuns(text string, f Field, phrases []markedPhrase) [][2]int {
 	have := analyze(text)
 	var out [][2]int
 	for i := 0; i < len(have); {
 		n := 0
 		for _, p := range phrases {
-			if p.Field != f && p.Field != FieldAny {
+			if p.field != f {
 				continue
 			}
-			if want := analyze(p.Value); len(want) > n && startsWith(have[i:], want) {
-				n = len(want)
+			if len(p.words) > n && startsWith(have[i:], p.words) {
+				n = len(p.words)
 			}
 		}
 		if n == 0 {
