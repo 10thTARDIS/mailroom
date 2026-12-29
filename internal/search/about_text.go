@@ -56,3 +56,10 @@ func cleanAbout(s string) string {
 		return r
 	}, html.UnescapeString(s)))
 }
+
+// Text is what a report may read of a message: the pieces that search by meaning
+// compares, with the subject in front of each. Without raw it is the subject and the
+// preview. The text of attachments is not in it.
+func Text(m Message, raw []byte) []string {
+	return pieces(buildDocument(m, raw))
+}
