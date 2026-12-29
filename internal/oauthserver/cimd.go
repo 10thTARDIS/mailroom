@@ -126,18 +126,22 @@ func (s *Server) fetchCIMD(ctx context.Context, clientID string) (cimdDocument, 
 // client (which verifies TLS certificates; there is no override), 5 s, 16 KiB,
 // JSON only. The caller parses it for its own class of client.
 func (s *Server) fetchCIMDBody(ctx context.Context, clientID string) ([]byte, time.Duration, error) {
+	return fetchClientDocument(ctx, s.cimd, s.cimdTTO, clientID)
+}
+
+func fetchClientDocument(ctx context.Context, client Doer, timeout time.Duration, clientID string) ([]byte, time.Duration, error) {
 	u, err := validCIMDURL(clientID)
 	if err != nil {
 		return nil, 0, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, s.cimdTTO)
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return nil, 0, err
 	}
 	req.Header.Set("Accept", "application/json")
-	resp, err := s.cimd.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, 0, fmt.Errorf("could not fetch the client metadata: %w", err)
 	}
