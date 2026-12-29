@@ -6,6 +6,8 @@
 // Each rewrite is checked against the regex it replaced on many inputs (same
 // answers), and against the worst case that regex was slow on (now fast).
 import { describe, expect, it } from "vitest";
+import { parseChip, parseChips } from "./chips";
+import type { Chip } from "./chips";
 import { searchableAddress } from "./contacts";
 import { phoneHref } from "./contactDetails";
 import { normalizeOrigin } from "./host";
@@ -142,5 +144,46 @@ describe("the preferences ledger never writes a prototype key", () => {
     } finally {
       delete (Object.prototype as Record<string, unknown>)["polluted"];
     }
+  });
+});
+
+describe("recipients are read as before, in linear time", () => {
+  const OLD_CHIP = (raw: string): Chip | null => {
+    const s = raw.trim().replace(/,\s*$/, "").trim();
+    if (s === "") return null;
+    const m = /^(.*?)\s*<([^>]+)>$/.exec(s);
+    if (m && m[2]) {
+      const name = (m[1] ?? "").trim().replace(/^"(.*)"$/, "$1").trim();
+      return { address: m[2].trim(), name: name === "" ? null : name };
+    }
+    return { address: s.replace(/^<|>$/g, ""), name: null };
+  };
+  it("parseChip answers as before on every short string", () => {
+    const wrong: string[] = [];
+    let named = 0;
+    for (const s of strings('<> \na",', 6)) {
+      const now = parseChip(s);
+      if (now?.name) named++;
+      if (JSON.stringify(now) !== JSON.stringify(OLD_CHIP(s))) wrong.push(s);
+    }
+    expect(wrong).toEqual([]);
+    expect(named).toBeGreaterThan(100); // the strings do reach the part with a name
+  });
+  it("parseChips sees the same end of the input", () => {
+    const wrong: string[] = [];
+    for (const s of strings(",;\n a", 6)) {
+      const old = /[,;\n]\s*$/.test(s);
+      const tail = old ? "" : s.slice(Math.max(s.lastIndexOf(","), s.lastIndexOf(";"), s.lastIndexOf("\n")) + 1);
+      if (parseChips(s).rest !== tail.trimStart()) wrong.push(s);
+    }
+    expect(wrong).toEqual([]);
+  });
+  it("long runs are fast, and were slow", () => {
+    const spaces = (n: number): string => "a" + " ".repeat(n) + "x>";
+    const opened = (n: number): string => "<=".repeat(n) + "x";
+    const lines = (n: number): string => "\n".repeat(n) + "x";
+    for (const s of [spaces(200_000), opened(200_000), opened(200_000) + ">y>"]) expect(timed(parseChip, s)).toBeLessThan(200);
+    expect(timed(parseChips, lines(100_000))).toBeLessThan(400);
+    expect(timed(OLD_CHIP, spaces(20_000))).toBeGreaterThan(timed(parseChip, spaces(20_000)) * 10);
   });
 });
