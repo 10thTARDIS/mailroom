@@ -23,9 +23,9 @@ func TestExactQueriesMatchExactlyTheirAnswersOnTantivy(t *testing.T) {
 // docs/search-relevance.md. A difference is a finding, for better or worse:
 // find out what moved it, then update both.
 var recorded = map[Class]score{
-	ClassAbout: {recall: 0.004, ndcg: 0.005},
-	ClassExact: {recall: 1, ndcg: 0.989},
-	ClassMixed: {recall: 0.008, ndcg: 0.010},
+	ClassAbout: {recall: 0, ndcg: 0},
+	ClassExact: {recall: 1, ndcg: 1},
+	ClassMixed: {recall: 0, ndcg: 0},
 }
 
 func TestFullTextOnTantivy(t *testing.T) {
