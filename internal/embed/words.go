@@ -93,9 +93,7 @@ func (c *comparison) covers(text string) float32 {
 			if x, length := c.m.word(w); length > 0 {
 				row = make([]float32, len(c.asked))
 				for j, a := range c.asked {
-					for k, n := range x {
-						row[j] += float32(n * a[k])
-					}
+					row[j] = dot(x, a)
 				}
 			}
 			c.known[strings.Clone(w)] = row
@@ -109,6 +107,24 @@ func (c *comparison) covers(text string) float32 {
 		sum += float64(float64(n) * c.weights[j])
 	}
 	return float32(sum / c.total)
+}
+
+// dot multiplies number by number and adds up. Four sums at a time are three times as
+// fast as one: a processor need not wait for one addition to begin the next.
+func dot(a, b []float32) float32 {
+	b = b[:len(a)]
+	var s0, s1, s2, s3 float32
+	for len(a) >= 4 && len(b) >= 4 {
+		s0 += float32(a[0] * b[0])
+		s1 += float32(a[1] * b[1])
+		s2 += float32(a[2] * b[2])
+		s3 += float32(a[3] * b[3])
+		a, b = a[4:], b[4:]
+	}
+	for i, n := range a {
+		s0 += float32(n * b[i])
+	}
+	return s0 + s1 + s2 + s3
 }
 
 // word is the vector of one word with length 1, and the length it had.

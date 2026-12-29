@@ -155,6 +155,8 @@ Recall@10 in everyday mail is now about 0.40 and 0.65, and unchanged within the 
 
 **Cost.** At most eight vectors for each message instead of four, so up to 2,240 bytes on disk and a longer scan where mail is long. The budget of 1,200 bytes for each message no longer holds; the limit is now 2,300. Taking out links and second copies means that most messages have fewer pieces than their length suggests.
 
+The second step took 0.04 seconds for a hundred long messages on a current server, and 0.2 seconds on the one from 2013 while it was very busy. It is left as it is, for the reason given under Budgets: it runs only when somebody asks for it. The number of query words compared is limited to 32.
+
 An index made before this change is made again once, in the background, as after any change of model.
 
 ## A conflict in the spec

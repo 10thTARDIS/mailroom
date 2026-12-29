@@ -42,7 +42,7 @@ As a rule of thumb, for 100,000 messages:
 
 - up to 230 MB in the `search` volume, and for a while the size of the search index again;
 - about 40 MB of memory for the server;
-- a search takes about a tenth to a third of a second, and up to about two thirds with a few
+- a search takes about a quarter to half a second, and up to a second with a few
   filters such as `is:important`, on an old and busy server.
 
 **The `search` volume must be on an encrypted disk**, as it already must for ordinary search.
