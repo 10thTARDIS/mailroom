@@ -787,10 +787,9 @@ difference.
    and the sender card can't disagree. Forget marks stay per sender.
 5. **Rule suggestions** ask for each stream the user filed into the area.
 
-Measured first, on a long-used mailbox: of the mail that learned sorting had placed by
-sender, only about one in a hundred was of a stream the user had never filed from that
-sender, and most of that was codes, receipts and the like. So mail that is sorted right
-today stays where it is. `filing-kind-report` gives the same counts for any mailbox.
+What it changes for mail that is sorted right today is only mail of a stream the user
+never filed from that sender, which then goes where the desk puts it. `filing-kind-report`
+counts that for any mailbox, before and after.
 
 ## Amendment: sign-in codes (2.6, #628)
 

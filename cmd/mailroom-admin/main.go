@@ -276,6 +276,7 @@
 //	                   area, what is left over and why, with the measurement's own controls.
 //	                   Counts and your area names only; read-only.)
 //	filing-kind-report --user-id [--days N]
+//	filing-meaning-report --user-id [--days N] [--samples N]
 //	signin-report --user-id [--days N] [--samples N]
 //	                   (#627: how many senders send several kinds of mail, and what
 //	                   sorting by sender AND kind would change for mail that is sorted
@@ -566,6 +567,7 @@ var subcommands = map[string]func(context.Context, []string) error{
 	"filing-report":                runFilingReport,
 	"filing-kind-report":           runFilingKindReport,
 	"signin-report":                runSignInReport,
+	"filing-meaning-report":        runFilingMeaningReport,
 	"app-client-check":             runAppClientCheck,
 	"filing-content-report":        runFilingContentReport,
 	"plan-check":                   runPlanCheck,
