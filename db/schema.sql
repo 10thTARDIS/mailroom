@@ -740,6 +740,10 @@ CREATE TABLE app.identities (
   -- pg_dump emits columns in physical order — a tidier position here would
   -- read as drift to scripts/migrate-check.sh.
   wkd_hash      text,
+  -- The right to send ended for good (#17, ADR-084). Set only for an identity made for a
+  -- disposable address, or one that followed from it.
+  revoked_at    timestamptz,
+  CONSTRAINT identities_revoked_is_off CHECK (revoked_at IS NULL OR NOT enabled),
   CHECK ( (kind = 'fixed'           AND address IS NOT NULL AND domain IS NULL)
        OR (kind = 'domain_wildcard' AND address IS NULL     AND domain IS NOT NULL) )
 );

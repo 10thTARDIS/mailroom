@@ -4,9 +4,15 @@
 -- addresses Mailroom made. Not JMAP-synced objects, like webhooks: no change_log row. An
 -- identity made for one is, and has its own.
 --
--- EXPAND-ONLY (ADR-008): two new tables.
+-- An identity made for one that mail was sent from can't be deleted. revoked_at says that the
+-- right to send ended for good, and the CHECK keeps anything from turning it on again.
+--
+-- EXPAND-ONLY (ADR-008): two new tables and a nullable column.
 
 -- +goose Up
+ALTER TABLE app.identities ADD COLUMN revoked_at timestamptz;
+ALTER TABLE app.identities ADD CONSTRAINT identities_revoked_is_off CHECK (revoked_at IS NULL OR NOT enabled);
+
 CREATE TABLE app.disposable_services (
   id            app.ulid PRIMARY KEY,
   user_id       app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
@@ -63,3 +69,4 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON app.disposable_addresses TO mailroom_app
 -- +goose Down
 DROP TABLE app.disposable_addresses;
 DROP TABLE app.disposable_services;
+ALTER TABLE app.identities DROP COLUMN revoked_at;

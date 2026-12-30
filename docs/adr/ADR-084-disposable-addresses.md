@@ -37,6 +37,8 @@ Addresses that were there before aren't listed. Migadu's aliases can be somebody
 
 An address becomes one a person can send as only if an identity they already have covers it (ADR-019), or a service with a **fixed host** (Fastmail, Migadu) says so after signing in, and then only for the mail account it was connected to, and only when that account sends through the same provider's SMTP server. The one who says yes is then also the one who refuses mail that isn't allowed, so a domain that somebody added at the provider without owning it gains nothing. When the account changes to another SMTP server, the addresses stay and only receive. A service at an address the person typed is never believed: on a shared server, anybody could run one that claims somebody else's address.
 
+A right that ends this way, or because the address or the service is deleted, ends for good. An identity that mail was sent from can't be deleted, so it is marked as revoked, and the database refuses to turn it on again. Addresses that followed from it (`x+shop@` from `x@`) are revoked with it. A message still waiting to be sent is checked again when its time comes, and fails if its address is no longer one to send from. That check holds for every address, not only disposable ones.
+
 ### 5. Signing in
 
 The API key is sealed like an address book's password, is never shown again, logged or exported, and goes only to the host it was given for. Redirects are not followed. What a service answers is never repeated to the person word for word.

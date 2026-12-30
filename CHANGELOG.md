@@ -23,6 +23,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 - **It works with your own domain,** if your mail provider takes in mail for every name there. You need no other service. Without a domain, you can use your address with a + in it.
 - **Or connect a service:** SimpleLogin (which belongs to Proton), addy.io, Fastmail's Masked Email or Migadu. SimpleLogin and addy.io work with any mail provider, and you can use your own server.
 - **You can write from them too.** Replies come from the address the mail was sent to.
+- **A message that waits is checked again before it goes.** If you can no longer send from its address by then, Mailroom doesn't send it and tells you in the Outbox. This holds for every address, not only disposable ones.
 - **What to know first.** We tested the four services against stand-ins made from their documentation, not with real accounts. If yours doesn't work, tell us and we'll fix it.
 
 ### For people who run a server

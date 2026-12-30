@@ -293,7 +293,7 @@ func (tx *UserTx) retireAccountDisposables(ctx context.Context, account ulid.ULI
 		return err
 	}
 	for _, a := range all {
-		if a.AccountID != account || a.IdentityID == nil {
+		if a.AccountID != account || a.ServiceID == nil {
 			continue
 		}
 		if err := tx.retireDisposableIdentity(ctx, a); err != nil {
@@ -307,18 +307,25 @@ func (tx *UserTx) retireAccountDisposables(ctx context.Context, account ulid.ULI
 	return nil
 }
 
-// retireDisposableIdentity takes back the identity Mailroom made for a. One that mail was
-// sent from can't be deleted (DeleteIdentity), so it is turned off.
+// retireDisposableIdentity takes back the right to send that came with a, for good: the
+// identity Mailroom made for it, and those that followed from it.
 func (tx *UserTx) retireDisposableIdentity(ctx context.Context, a DisposableAddress) error {
-	if a.IdentityID == nil {
-		return nil
+	if a.ServiceID == nil {
+		return nil // an address of the person's own domain came with no right
 	}
-	if _, err := tx.DeleteIdentity(ctx, *a.IdentityID); err == nil {
-		return nil
+	if a.IdentityID != nil {
+		if err := tx.revokeIdentity(ctx, *a.IdentityID); err != nil {
+			return err
+		}
 	}
-	off := false
-	_, err := tx.UpdateIdentity(ctx, *a.IdentityID, IdentityPatch{Enabled: &off})
-	return err
+	// Also without an identity: the person can have deleted it and kept x+shop@d.
+	switch _, err := tx.ResolveSendIdentity(ctx, a.Address); {
+	case err == nil:
+		return nil // something else covers it, like their whole domain
+	case !errors.Is(err, ErrFromNotVerified):
+		return err
+	}
+	return tx.revokeSubaddresses(ctx, a.Address)
 }
 
 // SentToDisposableOff reports whether a new message came in through an address that is

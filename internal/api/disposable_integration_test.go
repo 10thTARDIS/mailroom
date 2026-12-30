@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/oklog/ulid/v2"
 
@@ -255,6 +256,23 @@ func TestOnlyAFixedHostGrantsSending(t *testing.T) {
 	}
 }
 
+// move is Account/set with a new connection.
+func (h *dispHarness) move(t *testing.T, host string) {
+	t.Helper()
+	if err := h.store.UserTx(context.Background(), h.user, func(tx *store.UserTx) error {
+		acct, err := tx.GetAccount(context.Background(), h.account)
+		if err != nil {
+			return err
+		}
+		_, err = tx.UpdateAccount(context.Background(), h.account, store.AccountPatch{Connection: &store.AccountConnection{
+			IMAPHost: acct.IMAPHost, IMAPPort: acct.IMAPPort, SMTPHost: host, SMTPPort: acct.SMTPPort,
+			CredentialsCT: []byte(host + store.NewULID().String()), CredentialsDEK: acct.CredentialsDEK}})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // The right ends with its reason: an account that moves to another SMTP server can't go on
 // sending as addresses the old provider allowed.
 func TestSendingEndsWhenTheAccountChangesItsServer(t *testing.T) {
@@ -264,26 +282,11 @@ func TestSendingEndsWhenTheAccountChangesItsServer(t *testing.T) {
 	a := h.make(t, map[string]any{"serviceId": h.connect(t, "fastmail", nil)})
 	own := h.make(t, map[string]any{"identityId": h.domain})
 	email := a["email"].(string)
-	move := func(host string) {
-		t.Helper()
-		if err := h.store.UserTx(context.Background(), h.user, func(tx *store.UserTx) error {
-			acct, err := tx.GetAccount(context.Background(), h.account)
-			if err != nil {
-				return err
-			}
-			_, err = tx.UpdateAccount(context.Background(), h.account, store.AccountPatch{Connection: &store.AccountConnection{
-				IMAPHost: acct.IMAPHost, IMAPPort: acct.IMAPPort, SMTPHost: host, SMTPPort: acct.SMTPPort,
-				CredentialsCT: []byte(host + store.NewULID().String()), CredentialsDEK: acct.CredentialsDEK}})
-			return err
-		}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	move("smtp.fastmail.com") // a new password only
+	h.move(t, "smtp.fastmail.com") // a new password only
 	if !h.sendable(t, email) {
 		t.Fatal("a new password took the right away")
 	}
-	move("smtp.elsewhere.example")
+	h.move(t, "smtp.elsewhere.example")
 	if h.sendable(t, email) || !h.sendable(t, own["email"].(string)) {
 		t.Errorf("sendable %v; at the own domain %v", h.sendable(t, email), h.sendable(t, own["email"].(string)))
 	}
@@ -343,6 +346,124 @@ func TestDisposableAddressLife(t *testing.T) {
 }
 
 // An address nobody would know about is not left behind at the service.
+// A right that ended can't be taken back by whoever had it: not by turning the identity on
+// again, and not through an address that followed from it.
+func TestARightThatEndedStaysEnded(t *testing.T) {
+	h := newDispHarness(t)
+	h.svc.canSend = true
+	h.sendsThrough(t, "smtp.fastmail.com")
+	service := h.connect(t, "fastmail", nil)
+	identity := func(args map[string]any) map[string]any {
+		t.Helper()
+		return call(t, h.api.methods["Identity/set"], h.user, args)
+	}
+	create := func(address string) string {
+		t.Helper()
+		id, _ := mapOf(mapOf(identity(map[string]any{"create": map[string]any{"i": map[string]any{"email": address}}})["created"])["i"])["id"].(string)
+		if id == "" {
+			t.Fatalf("no identity for %s", address)
+		}
+		return id
+	}
+	idOf := func(address string) (id string) {
+		t.Helper()
+		if err := h.super.QueryRow(context.Background(), `SELECT id FROM app.identities WHERE user_id = $1 AND address = $2`, h.user.String(), address).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	sentFrom := func(address string) { // so that the identity can't be deleted
+		t.Helper()
+		if _, err := h.super.Exec(context.Background(), `INSERT INTO app.submissions
+			(id, user_id, account_id, identity_id, message_id, from_address, envelope_to, state)
+			SELECT $1::text, $2::text, $3::text, $4::text, id, $5::text, ARRAY['friend@example.net']::citext[], 'sent' FROM app.messages WHERE user_id = $2::text LIMIT 1`,
+			store.NewULID().String(), h.user.String(), h.account.String(), idOf(address), address); err != nil {
+			t.Fatal(err)
+		}
+	}
+	plus := func(address, tag string) string { return strings.Replace(address, "@", "+"+tag+"@", 1) }
+
+	used := h.make(t, map[string]any{"serviceId": service})["email"].(string)
+	create(plus(used, "shop"))
+	create(plus(used, "sent"))
+	sentFrom(used)
+	sentFrom(plus(used, "sent"))
+	// Here the person deleted the identity, and kept the one that followed from it.
+	gone := h.make(t, map[string]any{"serviceId": service})["email"].(string)
+	create(plus(gone, "shop"))
+	identity(map[string]any{"destroy": []string{idOf(gone)}})
+	// These have nothing to do with it.
+	mine := plus(h.fixedAt, "shop")
+	create(mine)
+	// Ended by deleting the address.
+	dropped := h.make(t, map[string]any{"serviceId": service})
+	create(plus(dropped["email"].(string), "shop"))
+	sentFrom(dropped["email"].(string))
+	h.set(t, "DisposableAddress", map[string]any{"destroy": []string{dropped["id"].(string)}})
+
+	h.move(t, "smtp.elsewhere.example")
+	for _, address := range []string{used, plus(used, "shop"), plus(used, "sent"), plus(used, "new"), plus(gone, "shop"),
+		dropped["email"].(string), plus(dropped["email"].(string), "shop")} {
+		if h.sendable(t, address) {
+			t.Errorf("%s can still be sent from", address)
+		}
+	}
+	if !h.sendable(t, h.fixedAt) || !h.sendable(t, mine) {
+		t.Error("the person's own addresses were taken away")
+	}
+	for _, address := range []string{used, plus(used, "sent"), dropped["email"].(string)} {
+		id := idOf(address)
+		res := identity(map[string]any{"update": map[string]any{id: map[string]any{"enabled": true}}})
+		if problem(res, "notUpdated", id)["type"] != setForbidden || h.sendable(t, address) {
+			t.Errorf("%s was turned on again: %v", address, res)
+		}
+		if res := identity(map[string]any{"update": map[string]any{id: map[string]any{"name": "Old"}}}); problem(res, "notUpdated", id) != nil {
+			t.Errorf("no new name: %v", res)
+		}
+	}
+	// The database holds it too.
+	if _, err := h.super.Exec(context.Background(), `UPDATE app.identities SET enabled = true WHERE id = $1`, idOf(used)); err == nil {
+		t.Error("the database let a revoked identity be turned on")
+	}
+	// One that the person turned off themselves can be turned on again.
+	for _, on := range []bool{false, true} {
+		identity(map[string]any{"update": map[string]any{h.fixed: map[string]any{"enabled": on}}})
+		if h.sendable(t, h.fixedAt) != on {
+			t.Errorf("enabled %v did nothing", on)
+		}
+	}
+}
+
+// An address that follows from another is made only while that one stands.
+func TestAnAddressWaitsForTheOneItFollowsFrom(t *testing.T) {
+	h := newDispHarness(t)
+	ctx := context.Background()
+	other, err := h.super.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = other.Rollback(ctx) }()
+	if _, err := other.Exec(ctx, `UPDATE app.identities SET enabled = false WHERE id = $1`, h.fixed); err != nil {
+		t.Fatal(err)
+	}
+	got := make(chan map[string]any, 1)
+	go func() {
+		got <- call(t, h.api.methods["Identity/set"], h.user, map[string]any{"create": map[string]any{
+			"i": map[string]any{"email": strings.Replace(h.fixedAt, "@", "+late@", 1)}}})
+	}()
+	select {
+	case res := <-got:
+		t.Fatalf("made without waiting: %v", res)
+	case <-time.After(500 * time.Millisecond):
+	}
+	if err := other.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if res := <-got; problem(res, "notCreated", "i")["type"] != setForbidden {
+		t.Errorf("made from an address that is off: %v", res)
+	}
+}
+
 func TestAddressThatCannotBeSavedIsDeletedAgain(t *testing.T) {
 	h := newDispHarness(t)
 	svc := h.connect(t, "addy", nil)

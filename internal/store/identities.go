@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/oklog/ulid/v2"
 
 	"mailroom/internal/pgpkeys"
@@ -59,6 +60,10 @@ var ErrIdentityNotFound = errors.New("store: identity not found")
 // ErrIdentityExists is returned when a create would collide with the caller's
 // UNIQUE (user_id, address) / UNIQUE (user_id, domain) index.
 var ErrIdentityExists = errors.New("store: identity already exists")
+
+// ErrIdentityRevoked is returned when an update would turn on an identity whose right to send
+// ended for good (revokeIdentity).
+var ErrIdentityRevoked = errors.New("store: mail can no longer be sent from this address")
 
 // ErrFromNotVerified is the SECURITY answer: the requested From address does
 // not match any enabled, verified identity of this user. Callers MUST refuse
@@ -281,13 +286,14 @@ func (tx *UserTx) UpdateIdentity(ctx context.Context, id ulid.ULID, patch Identi
 		name    string
 		sig     string
 		enabled bool
+		revoked bool
 	)
 	err = tx.tx.QueryRow(ctx, `
-		SELECT display_name, signature_html, enabled
+		SELECT display_name, signature_html, enabled, revoked_at IS NOT NULL
 		  FROM app.identities
 		 WHERE user_id = $1 AND id = $2
 		 FOR UPDATE`,
-		tx.userID.String(), id.String()).Scan(&name, &sig, &enabled)
+		tx.userID.String(), id.String()).Scan(&name, &sig, &enabled, &revoked)
 	if err != nil {
 		if isNoRows(err) {
 			return false, nil
@@ -304,6 +310,9 @@ func (tx *UserTx) UpdateIdentity(ctx context.Context, id ulid.ULID, patch Identi
 	}
 	if patch.Enabled != nil {
 		nEnabled = *patch.Enabled
+	}
+	if revoked && nEnabled {
+		return true, ErrIdentityRevoked
 	}
 	if nName == name && nSig == sig && nEnabled == enabled {
 		return true, nil // true no-op: no change_log row
@@ -351,6 +360,70 @@ func (tx *UserTx) DeleteIdentity(ctx context.Context, id ulid.ULID) (found bool,
 	}
 	if _, err := tx.AppendChange(ctx, ObjectIdentity, id, OpDestroyed); err != nil {
 		return false, err
+	}
+	return true, nil
+}
+
+// revokeIdentity ends a right to send for good. An identity that mail was sent from can't be
+// deleted (DeleteIdentity), so it is turned off and marked: the owner can't turn it on again,
+// as they can one they turned off themselves.
+func (tx *UserTx) revokeIdentity(ctx context.Context, id ulid.ULID) error {
+	if _, err := tx.DeleteIdentity(ctx, id); err == nil {
+		return nil
+	}
+	tag, err := tx.tx.Exec(ctx, `
+		UPDATE app.identities SET enabled = false, revoked_at = now()
+		 WHERE user_id = $1 AND id = $2 AND revoked_at IS NULL`,
+		tx.userID.String(), id.String())
+	if err != nil {
+		return fmt.Errorf("store: revoke identity: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return nil
+	}
+	_, err = tx.AppendChange(ctx, ObjectIdentity, id, OpUpdated)
+	return err
+}
+
+// revokeSubaddresses revokes the identities that were made because base was one, like
+// "x+shop@d" for "x@d" (resolveSubaddress).
+func (tx *UserTx) revokeSubaddresses(ctx context.Context, base string) error {
+	rows, err := tx.tx.Query(ctx, `
+		SELECT id FROM app.identities
+		 WHERE user_id = $1 AND kind = 'fixed' AND strpos(address::text, '+') > 0
+		   AND split_part(address::text, '+', 1) || '@' || split_part(address::text, '@', 2) = $2`,
+		tx.userID.String(), NormalizeAddress(base))
+	if err != nil {
+		return fmt.Errorf("store: list subaddress identities: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return fmt.Errorf("store: list subaddress identities: %w", err)
+	}
+	for _, s := range ids {
+		id, err := ulid.Parse(s)
+		if err != nil {
+			return fmt.Errorf("store: parse identity id %q: %w", s, err)
+		}
+		if err := tx.revokeIdentity(ctx, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// HoldIdentity keeps an identity as it is until the transaction ends, and reports whether
+// mail may still be sent from it. A right that follows from it is given only then, so that
+// revokeSubaddresses can't miss one that is being made.
+func (tx *UserTx) HoldIdentity(ctx context.Context, id ulid.ULID) (bool, error) {
+	var got string
+	err := tx.tx.QueryRow(ctx, `SELECT id FROM app.identities
+		 WHERE user_id = $1 AND id = $2 AND enabled FOR SHARE`, tx.userID.String(), id.String()).Scan(&got)
+	if isNoRows(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("store: hold identity: %w", err)
 	}
 	return true, nil
 }
