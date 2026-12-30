@@ -663,7 +663,7 @@ export function Shell({
         data-pane={
           // Contacts (#816) draws its own list and page; the mail list's open
           // message underneath must not split the content area.
-          listRoute.m && !composeDocked && !viewerDocked && route.page !== "contacts" && route.page !== "settings"
+          listRoute.m && !composeDocked && !viewerDocked && route.page !== "contacts" && route.page !== "calendar" && route.page !== "settings"
             ? "thread"
             : navOpen
               ? "nav"

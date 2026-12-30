@@ -131,6 +131,9 @@
     "calendarId": {
      "type": "string"
     },
+    "uid": {
+     "type": "string"
+    },
     "title": {
      "type": "string"
     },
@@ -157,6 +160,7 @@
    "required": [
     "id",
     "calendarId",
+    "uid",
     "title",
     "location",
     "start",

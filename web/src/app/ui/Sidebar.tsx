@@ -61,6 +61,7 @@ import { viewKey, withAccount } from "@mailroom/client-core/sync";
 import type { View } from "@mailroom/client-core/sync";
 import type { Area, Id, Mailbox, MailboxRole } from "@mailroom/client-core/jmap";
 import { useListRoute, useRoute } from "../routing";
+import { CAP_CALENDARS } from "@mailroom/client-core/jmap";
 import { useApp, useMailState } from "../state";
 import { t } from "../i18n";
 import type { MessageKey } from "../i18n";
@@ -375,7 +376,7 @@ export function Sidebar({
   // keeps its view in the store, so without this the rail would mark Settings AND
   // the folder you came from as the page you are on.
   const active: string | null =
-    route.page === "contacts" || route.page === "settings" ? null : viewKey(view);
+    route.page === "contacts" || route.page === "calendar" || route.page === "settings" ? null : viewKey(view);
   const onInbox = route.page === "inbox" && !route.sort;
   const onAllMail = route.page === "all" && !route.area && !route.label;
 
@@ -649,6 +650,15 @@ export function Sidebar({
           current: route.page === "contacts",
           icon: "@",
         })}
+        {state.session?.capabilities[CAP_CALENDARS] !== undefined
+          ? entry({
+              key: "calendar",
+              label: t("rail.calendar"),
+              to: { page: "calendar" },
+              current: route.page === "calendar",
+              icon: "▦",
+            })
+          : null}
         {entry({
           key: "settings",
           label: t("rail.settings"),

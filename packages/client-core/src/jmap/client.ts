@@ -120,6 +120,11 @@ import type {
   DevicePushInput,
   WebPushSubscription,
   WebPushSubscriptionGetResult,
+  Calendar,
+  CalendarAccount,
+  CalendarSignIn,
+  CalendarWindow,
+  CalendarsCapability,
   DisposableAddress,
   DisposableCapability,
   DisposableService,
@@ -129,7 +134,7 @@ import type {
   WebhookSettings,
   WebhooksCapability,
 } from "./types";
-import { CAP_ACCOUNTS, CAP_ACTIVITY, CAP_APIKEYS, CAP_ASSIST, CAP_CATEGORY_TABS, CAP_COMPOSE_SNIPPETS, CAP_CONTACTS, CAP_DEVICES, CAP_DISPOSABLE, CAP_LABELS, CAP_OUT_OF_OFFICE, CAP_PGP, CAP_PUSH, CAP_REMOTE_CONTENT, CAP_RULES, CAP_SAVED_SEARCHES, CAP_SEARCH, CAP_SERVER_FILTERS, CAP_TRIAGE, CAP_UNSUBSCRIBE, CAP_WEBHOOKS, MAILROOM_USING } from "./types";
+import { CAP_ACCOUNTS, CAP_ACTIVITY, CAP_APIKEYS, CAP_ASSIST, CAP_CALENDARS, CAP_CATEGORY_TABS, CAP_COMPOSE_SNIPPETS, CAP_CONTACTS, CAP_DEVICES, CAP_DISPOSABLE, CAP_LABELS, CAP_OUT_OF_OFFICE, CAP_PGP, CAP_PUSH, CAP_REMOTE_CONTENT, CAP_RULES, CAP_SAVED_SEARCHES, CAP_SEARCH, CAP_SERVER_FILTERS, CAP_TRIAGE, CAP_UNSUBSCRIBE, CAP_WEBHOOKS, MAILROOM_USING } from "./types";
 import { ABOUT } from "../searchQuery";
 import type { OutOfOffice, OutOfOfficeUpdate, ServerFilter, ServerFilters, ServerFiltersCapability } from "./types";
 import type {
@@ -296,6 +301,9 @@ const METHOD_PREFIX_CAPABILITY: ReadonlyMap<string, string> = new Map([
   ["OAuthClient", CAP_APIKEYS],
   ["OAuthFamily", CAP_APIKEYS],
   ["Webhook", CAP_WEBHOOKS],
+  ["CalendarAccount", CAP_CALENDARS],
+  ["Calendar", CAP_CALENDARS],
+  ["CalendarEvent", CAP_CALENDARS],
   ["DisposableService", CAP_DISPOSABLE],
   ["DisposableAddress", CAP_DISPOSABLE],
   ["SignedInDevice", CAP_DEVICES],
@@ -2083,23 +2091,67 @@ export class JmapClient {
     return r ?? null;
   }
 
+  /** The `urn:mailroom:calendars` capability object, or null when this server has none. */
+  calendarsCapability(): CalendarsCapability | null {
+    if (!this.hasCapability(CAP_CALENDARS)) return null;
+    return (this.session?.capabilities[CAP_CALENDARS] as CalendarsCapability | undefined) ?? {};
+  }
+
+  /** The connected servers and links and their calendars, or null when they cannot be asked for. */
+  async calendars(): Promise<{ accounts: CalendarAccount[]; calendars: Calendar[] } | null> {
+    const [a, c] = await Promise.all([
+      this.callUnder<GetResult<CalendarAccount>>(CAP_CALENDARS, "CalendarAccount/get", { ids: null }),
+      this.callUnder<GetResult<Calendar>>(CAP_CALENDARS, "Calendar/get", { ids: null }),
+    ]);
+    return a.ok && c.ok ? { accounts: a.value.list, calendars: c.value.list } : null;
+  }
+
+  /** The server signs in, or reads the link, before it saves it. */
+  connectCalendars(signIn: CalendarSignIn): Promise<SetError | null> {
+    return this.changeUnder(CAP_CALENDARS, "CalendarAccount/set", { create: { n: signIn } }, "created", "n");
+  }
+
+  updateCalendarAccount(id: Id, patch: { name?: string; password?: string; link?: string; allowedHosts?: string[] }): Promise<SetError | null> {
+    return this.changeUnder(CAP_CALENDARS, "CalendarAccount/set", { update: { [id]: patch } }, "updated", id);
+  }
+
+  disconnectCalendars(id: Id): Promise<SetError | null> {
+    return this.changeUnder(CAP_CALENDARS, "CalendarAccount/set", { destroy: [id] }, "destroyed", id);
+  }
+
+  updateCalendar(id: Id, patch: { syncEnabled?: boolean; isShown?: boolean }): Promise<SetError | null> {
+    return this.changeUnder(CAP_CALENDARS, "Calendar/set", { update: { [id]: patch } }, "updated", id);
+  }
+
+  /** What happens from `after` to `before` in every calendar Mailroom has a copy of, shown
+   * or not. `timeZone` is for events that name none. Null when it can't be asked for. */
+  async calendarEvents(after: string, before: string, timeZone: string): Promise<CalendarWindow | null> {
+    const r = await this.callUnder<CalendarWindow>(CAP_CALENDARS, "CalendarEvent/between", { after, before, timeZone });
+    return r.ok ? r.value : null;
+  }
+
   /** The `urn:mailroom:disposableaddresses` capability object, or null when this server has none. */
   disposableCapability(): DisposableCapability | null {
     if (!this.hasCapability(CAP_DISPOSABLE)) return null;
     return (this.session?.capabilities[CAP_DISPOSABLE] as DisposableCapability | undefined) ?? {};
   }
 
-  /** One call about disposable addresses: its answer, or why there is none. Never throws. */
-  private async disposableCall<T>(name: string, args: Record<string, unknown>): Promise<{ ok: true; value: T } | { ok: false; error: SetError }> {
-    if (!this.hasCapability(CAP_DISPOSABLE)) return { ok: false, error: { type: "unavailable" } };
+  /** One call under a capability that not every server has: its answer, or why there is
+   * none. Never throws. */
+  private async callUnder<T>(capability: string, name: string, args: Record<string, unknown>): Promise<{ ok: true; value: T } | { ok: false; error: SetError }> {
+    if (!this.hasCapability(capability)) return { ok: false, error: { type: "unavailable" } };
     try {
-      const [r] = await this.request([{ name, args: { accountId: this.accountId, ...args }, id: "d" }], [...MAILROOM_USING, CAP_DISPOSABLE]);
+      const [r] = await this.request([{ name, args: { accountId: this.accountId, ...args }, id: "d" }], [...MAILROOM_USING, capability]);
       if (!r) return { ok: false, error: { type: "serverFail" } };
       if (r.error) return { ok: false, error: { type: r.error.type, description: r.error.description ?? "" } };
       return { ok: true, value: r.value as unknown as T };
     } catch (err) {
       return { ok: false, error: { type: "transport", description: String(err) } };
     }
+  }
+
+  private disposableCall<T>(name: string, args: Record<string, unknown>): Promise<{ ok: true; value: T } | { ok: false; error: SetError }> {
+    return this.callUnder<T>(CAP_DISPOSABLE, name, args);
   }
 
   /** The connected services and the addresses, or null when they cannot be asked for. */
@@ -2111,9 +2163,13 @@ export class JmapClient {
     return s.ok && a.ok ? { services: s.value.list, addresses: a.value.list } : null;
   }
 
+  private disposableChange(name: string, args: Record<string, unknown>, done: "created" | "updated" | "destroyed", id: Id): Promise<SetError | null> {
+    return this.changeUnder(CAP_DISPOSABLE, name, args, done, id);
+  }
+
   /** One change of one object; null when it worked. */
-  private async disposableChange(name: string, args: Record<string, unknown>, done: "created" | "updated" | "destroyed", id: Id): Promise<SetError | null> {
-    const r = await this.disposableCall<Record<string, unknown>>(name, args);
+  private async changeUnder(capability: string, name: string, args: Record<string, unknown>, done: "created" | "updated" | "destroyed", id: Id): Promise<SetError | null> {
+    const r = await this.callUnder<Record<string, unknown>>(capability, name, args);
     if (!r.ok) return r.error;
     const got = r.value[done];
     if (Array.isArray(got) ? got.includes(id) : got !== null && typeof got === "object" && id in got) return null;

@@ -162,6 +162,12 @@ func TestWebClientDeclaresCapabilitiesForEveryMethodItCalls(t *testing.T) {
 		disposables[urn] = true
 	}
 
+	// Calendar* (ADR-085) rides a wider set the same way (MAILROOM_USING + CAP_CALENDARS).
+	calendars := map[string]bool{capCalendars: true}
+	for urn := range using {
+		calendars[urn] = true
+	}
+
 	client := readWebSource(t, webClientTS)
 	seen := map[string]bool{}
 	for _, m := range reMethod.FindAllStringSubmatch(client, -1) {
@@ -203,6 +209,9 @@ func TestWebClientDeclaresCapabilitiesForEveryMethodItCalls(t *testing.T) {
 		}
 		if strings.HasPrefix(name, "Disposable") {
 			declared = disposables
+		}
+		if strings.HasPrefix(name, "Calendar") {
+			declared = calendars
 		}
 
 		urn, known := methodCapabilities[name]

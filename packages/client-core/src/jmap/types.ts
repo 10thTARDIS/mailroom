@@ -308,6 +308,78 @@ export interface Webhook {
 }
 
 /**
+ * The person's calendars (ADR-085): session-only. Absent from `MAILROOM_USING` for
+ * CAP_APIKEYS's reason; the helpers in jmap/client.ts add it.
+ */
+export const CAP_CALENDARS = "urn:mailroom:calendars";
+
+export interface CalendarsCapability {
+  maxAccounts?: number;
+  maxSyncedCalendars?: number;
+  /** The longest stretch of time of one CalendarEvent/between. */
+  maxDays?: number;
+}
+
+/** A calendar server the person signs in to, or a subscription link. Neither the
+ * password nor the link ever comes back. */
+export interface CalendarAccount {
+  id: Id;
+  kind: "server" | "link";
+  name: string;
+  /** Of a link, only its host. */
+  serverUrl: string;
+  username: string;
+  allowedHosts: string[];
+  /** "ok", "needsPassword", "needsHost" (stateDetail is the host) or "error". */
+  state: string;
+  stateDetail: string;
+  checkedAt: string | null;
+}
+
+export interface Calendar {
+  id: Id;
+  calendarAccountId: Id;
+  name: string;
+  /** `#rrggbb`, as set at the server. */
+  color: string | null;
+  syncEnabled: boolean;
+  isShown: boolean;
+  isReadOnly: boolean;
+  /** "idle", "ok" or "error". */
+  state: string;
+  stateDetail: string;
+  /** Events in it that can't be shown. */
+  unreadableEvents: number;
+  lastSyncedAt: string | null;
+}
+
+/** What `CalendarAccount/set` create takes: a sign-in, or a link. */
+export type CalendarSignIn = { serverUrl: string; username: string; password: string; allowedHosts?: string[] } | { link: string };
+
+/** One day of an event. `start` and `end` are instants, or dates when it lasts all
+ * day. `end` is the first moment after it. */
+export interface CalendarEvent {
+  id: string;
+  calendarId: Id;
+  /** The event's identifier in its calendar. An invitation to it has the same one. */
+  uid: string;
+  title: string;
+  location: string;
+  start: string;
+  end: string;
+  isAllDay: boolean;
+  isRecurring: boolean;
+  isFree: boolean;
+}
+
+/** What happens in a stretch of time. The named calendars are not whole. */
+export interface CalendarWindow {
+  calendarState: string;
+  list: CalendarEvent[];
+  incompleteCalendarIds: Id[];
+}
+
+/**
  * Disposable addresses (ADR-084): session-only. Absent from `MAILROOM_USING` for
  * CAP_APIKEYS's reason; the helpers in jmap/client.ts add it.
  */

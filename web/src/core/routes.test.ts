@@ -146,6 +146,18 @@ describe("a route survives being written down and read back", () => {
     ] as Route[]) expect(parseRoute(formatRoute(r))).toEqual(r);
   });
 
+  it("keeps the calendar's view and day, and takes only real ones", () => {
+    for (const r of [
+      { page: "calendar" },
+      { page: "calendar", view: "month" },
+      { page: "calendar", view: "week", day: "2026-03-29", acct: "A1" },
+    ] as Route[]) expect(parseRoute(formatRoute(r))).toEqual(r);
+    expect(parseRoute("#/calendar/year/2026-03-29")).toEqual({ page: "calendar" });
+    expect(parseRoute("#/calendar/week/2026-02-30")).toEqual({ page: "calendar", view: "week" });
+    // Leaving it goes back to the list that was there.
+    expect(listRouteOf({ page: "calendar" }, { page: "tray" })).toEqual({ page: "tray" });
+  });
+
   it("routes #/outbox to the Outbox view, and back", () => {
     expect(parseRoute("#/outbox")).toEqual({ page: "view", view: { kind: "outbox" } });
     expect(viewForRoute(parseRoute("#/outbox"))).toEqual(viewFromHash("#/outbox"));

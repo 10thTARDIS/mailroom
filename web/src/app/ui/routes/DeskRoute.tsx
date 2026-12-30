@@ -53,6 +53,7 @@ import { navigate, useListRoute } from "../../routing";
 import { useApp, useMailState } from "../../state";
 import { t } from "../../i18n";
 import { ThreadPane } from "../ThreadPane";
+import { BesideInbox } from "../calendar/BesideInbox";
 import { CommandPalette } from "../CommandPalette";
 import { LabelMenu } from "../LabelMenu";
 import { RefilePicker } from "../RefilePicker";
@@ -1671,6 +1672,7 @@ export function DeskRoute(): JSX.Element {
             />
           </>
         ) : null}
+        <BesideInbox covered={open !== null || listRoute.compose !== undefined} />
       </main>
 
       {labelMenuOpen ? (

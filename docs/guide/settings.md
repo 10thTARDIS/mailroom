@@ -37,6 +37,7 @@ Every section of Settings on one page, with where to read more.
 |---|---|---|
 | **Accounts** | Add, pause, reconnect or remove a mail account; account health and color; which folders sync; **Junk learning folders**; **Ingest only** | [Getting started](getting-started.md#add-a-mail-account) |
 | **Address books** | Connect the address book your phone uses, choose what to sync, see changes that could not be sent, change its password or disconnect it | [Contacts](contacts-and-calendar.md#connect-an-address-book) |
+| **Calendars** | Connect a calendar server or subscribe with a link, choose what to sync, change a password or link, disconnect | [Calendar](contacts-and-calendar.md#connect-a-calendar) |
 | **Addresses and signatures** | The addresses you send from, signatures and templates | [Writing](writing.md#signatures-and-templates) |
 | **Disposable addresses** | Make an address for one shop or site, turn it off, and connect the services that make them | [Disposable addresses](disposable-addresses.md) |
 | **Out of office** | An automatic reply, per account | [Contacts and calendar](contacts-and-calendar.md#out-of-office) |

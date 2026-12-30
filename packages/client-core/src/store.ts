@@ -290,6 +290,9 @@ export interface MailState {
     state: string;
     allMail: number | null;
   } | null;
+  /** Goes up when the server says that a calendar changed. Whoever shows calendars reads
+   * them again then. */
+  calendarsMoved: number;
   /** Named lists the desk renders side by side — the tray, one per area on the
    * surface, one per open drawer — keyed by desk.sectionKey(). Independent of
    * `list`, which stays the single list every other view uses. */
@@ -415,6 +418,7 @@ export function initialState(): MailState {
     deskPreferences: null,
     clientPreferences: {},
     deskSummary: null,
+    calendarsMoved: 0,
     sections: {},
     lastSyncAt: null,
     overlay: {},
@@ -512,6 +516,11 @@ export class MailStore {
       lastSyncAt: this.state.lastSyncAt ?? r.savedAt,
       servedFromCache: true,
     });
+  }
+
+  /** The server said that a calendar changed. */
+  calendarsChanged(): void {
+    this.set({ calendarsMoved: this.state.calendarsMoved + 1 });
   }
 
   /** Forgets everything restored from the cache (a different person signed in). */

@@ -28,8 +28,8 @@
 import type { Id } from "@mailroom/client-core/jmap";
 import type { View } from "@mailroom/client-core/sync";
 import { accountOf, viewFromHash, viewToHash, withAccount } from "@mailroom/client-core/sync";
-import { isContactsFilter } from "@mailroom/client-core/mail";
-import type { ContactsFilter, ContactsSort } from "@mailroom/client-core/mail";
+import { CALENDAR_VIEWS, asDay, isContactsFilter } from "@mailroom/client-core/mail";
+import type { CalendarView, ContactsFilter, ContactsSort } from "@mailroom/client-core/mail";
 
 /**
  * The settings sections: THE TWELVE ROWS OF THE SETTINGS PAGE, plus
@@ -57,6 +57,7 @@ export type SettingsSection =
   | "tray"
   | "rules"
   | "address-books"
+  | "calendars"
   | "identities"
   | "disposable-addresses"
   | "notifications"
@@ -97,6 +98,7 @@ export const SETTINGS_ROWS: readonly SettingsRowId[] = [
   "tray",
   "rules",
   "address-books",
+  "calendars",
   "identities",
   "disposable-addresses",
   "notifications",
@@ -266,6 +268,10 @@ export type Route =
   // returns to exactly the list it was opened from (and a pasted link means
   // what it says). Absent = the default: saved contacts, by name, no text.
   | ({ page: "contacts"; id?: Id; filter?: ContactsFilter; sort?: ContactsSort; q?: string; group?: Id } & Shared)
+
+  // THE CALENDAR (#15): `#/calendar/week/2026-03-02`. Without a view it is the one this
+  // device had last, and without a day it is today.
+  | ({ page: "calendar"; view?: CalendarView; day?: string } & Shared)
 
   // THE LINK WARNING PAGE (ADR-063, #319): `#/go/<emailId>/<partId>/<n>` names link
   // n of one body part of one message. It carries NO address: the page reads the
@@ -479,6 +485,13 @@ export function parseRoute(hash: string): Route {
       return { page: "go", emailId, partId, n };
     }
 
+    case "calendar": {
+      const view = CALENDAR_VIEWS.find((v) => v === segs[1]);
+      const day = asDay(segs[2]);
+      const { m: _m, ...rest } = shared;
+      return { page: "calendar", ...(view ? { view } : {}), ...(view && day ? { day } : {}), ...rest };
+    }
+
     case "contacts": {
       const id = segs[1] === undefined ? undefined : asId(decode(segs[1]));
       const filter = isContactsFilter(query["filter"]) && query["filter"] !== "saved" ? query["filter"] : undefined;
@@ -597,6 +610,10 @@ function render(r: Route, transient: boolean): string {
           ? `#/go/${encodeURIComponent(r.emailId)}/${encodeURIComponent(r.partId)}/${r.n}`
           : "#/go";
       break;
+    case "calendar":
+      path = "#/calendar";
+      if (r.view) path += `/${r.view}${r.day ? `/${r.day}` : ""}`;
+      break;
     case "contacts":
       path = "#/contacts";
       if (r.id) path += `/${encodeURIComponent(r.id)}`;
@@ -645,7 +662,7 @@ export interface RouteContext {
 export function isListRoute(r: Route): boolean {
   // Contacts (#816) is not a MESSAGE list: the mail list underneath stays the
   // one the user was on, so leaving Contacts returns to it unchanged.
-  return r.page !== "settings" && r.page !== "setup" && r.page !== "contacts" && r.page !== "go";
+  return r.page !== "settings" && r.page !== "setup" && r.page !== "contacts" && r.page !== "calendar" && r.page !== "go";
 }
 
 /** The list a route is showing: itself, or — for settings, which overlays the
@@ -710,6 +727,7 @@ export function viewForRoute(r: Route, ctx: RouteContext = {}): View {
     case "setup":
     case "go":
     case "contacts":
+    case "calendar":
       // Neither of these changes the list beneath it (today's sheets sit on top
       // of it, and the route keeps that): the view stays whatever the previous
       // list route was, so closing settings does not refetch anything.

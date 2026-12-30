@@ -198,6 +198,7 @@ in it takes nothing from them.
 |---|---|---|
 | `id` | String | Names this day of this event, for as long as it isn't changed. |
 | `calendarId` | Id | |
+| `uid` | String | The event's identifier in its calendar. An invitation to it has the same one. |
 | `title`, `location` | String | Plain text from whoever made the event. |
 | `start`, `end` | UTCDate or Date | `end` is the first moment after the event. |
 | `isAllDay` | Boolean | `start` and `end` are dates, `2026-03-02`, the same in every time zone. |

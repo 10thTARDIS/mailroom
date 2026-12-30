@@ -110,6 +110,7 @@ import { useApiKeysApi } from "../settings/apikeys/api";
 import { DevicesBody, devicesFacts, useDevices } from "../settings/rows/DevicesRow";
 import { useDevicesApi } from "../settings/devices/api";
 import { AddressBooksBody, addressBooksFacts, useAddressBooks, useGoogleContactsReturn } from "../settings/rows/AddressBooksRow";
+import { CalendarsBody, calendarsFacts, useCalendars } from "../settings/rows/CalendarsRow";
 import { DisposableBody, disposableFacts, useDisposables } from "../settings/rows/DisposableRow";
 import { ActivityBody, NO_FILTERS, activityFacts, useActivity } from "../settings/rows/ActivityRow";
 import type { ActivityFilters } from "../settings/rows/ActivityRow";
@@ -465,6 +466,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
   const devices = useDevices(devicesApi, Boolean(accountId));
   const aiHelp = useAIHelp(client, Boolean(accountId));
   const addressBooks = useAddressBooks(client, Boolean(accountId));
+  const calendars = useCalendars(client, Boolean(accountId), state.calendarsMoved);
   const disposables = useDisposables(client, Boolean(accountId));
   useGoogleContactsReturn(client, Boolean(accountId), addressBooks.reload, pushToast);
   // Read only while its row is open: the list is a page of five tables' worth of
@@ -623,6 +625,20 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
         t("addressBooks.searchWords"),
       ],
       body: <AddressBooksBody reading={addressBooks.reading} reload={addressBooks.reload} api={client} notify={pushToast} mailAccounts={accounts.accounts.flatMap((a) => a.record ?? [])} />,
+    }),
+    // Calendars on other servers, and subscriptions (#15, ADR-085).
+    calendars: row({
+      id: "calendars",
+      title: t("settings.panel.calendars"),
+      wide: true,
+      name: t("settings.calendars"),
+      scopes: ["login"],
+      facts: calendarsFacts(calendars.reading),
+      values: [
+        ...(calendars.reading.kind === "loaded" ? [...calendars.reading.accounts.map((a) => a.name), ...calendars.reading.calendars.map((c) => c.name)] : []),
+        t("calendars.searchWords"),
+      ],
+      body: <CalendarsBody reading={calendars.reading} reload={calendars.reload} api={client} notify={pushToast} />,
     }),
     // Disposable addresses (#17, ADR-084).
     "disposable-addresses": row({

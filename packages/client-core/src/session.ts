@@ -5,7 +5,7 @@
 // internal/api/session.go actually serves it.
 
 import type { AccountId, StateString } from "./jmap/types";
-import { CAP_CORE, CAP_DESK, CAP_SAVED_SEARCHES } from "./jmap/types";
+import { CAP_CALENDARS, CAP_CORE, CAP_DESK, CAP_SAVED_SEARCHES } from "./jmap/types";
 import { trimTrailingSlashes } from "./trimEnd";
 
 /** A JMAP account entry within the Session object (RFC 8620 §2). */
@@ -227,12 +227,18 @@ export const CHANGE_TYPES: readonly ChangeType[] = [
  */
 export const PUSH_TYPES: readonly ChangeType[] = CHANGE_TYPES;
 
-/** PUSH_TYPES, less what THIS server does not push. Saved searches are pushed since
+/** Types that only say "ask again" to whoever shows them: calendars have no cursor here,
+ * and their pages read what they need (store.ts `calendarsMoved`). */
+export type SignalType = "Calendar" | "CalendarAccount";
+export const CALENDAR_SIGNALS: readonly SignalType[] = ["Calendar", "CalendarAccount"];
+
+/** PUSH_TYPES, less what THIS server does not push, and with the signals it has. Saved searches are pushed since
  * the release that can show them in the Inbox (ADR-069), and naming them to an older
  * server would cost the whole stream (above). */
-export function pushTypesFor(session: JmapSession | null): readonly ChangeType[] {
+export function pushTypesFor(session: JmapSession | null): readonly (ChangeType | SignalType)[] {
   const cap = session?.capabilities?.[CAP_SAVED_SEARCHES] as { maxInInbox?: unknown } | undefined;
-  return typeof cap?.maxInInbox === "number" ? PUSH_TYPES : PUSH_TYPES.filter((t) => t !== "SavedSearch");
+  const types = typeof cap?.maxInInbox === "number" ? PUSH_TYPES : PUSH_TYPES.filter((t) => t !== "SavedSearch");
+  return session?.capabilities?.[CAP_CALENDARS] === undefined ? types : [...types, ...CALENDAR_SIGNALS];
 }
 
 /**

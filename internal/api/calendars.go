@@ -506,6 +506,6 @@ func calendarEventObject(e calendar.Event) map[string]any {
 	if e.Recurring {
 		id += "." + format(e.Original)
 	}
-	return map[string]any{"id": id, "calendarId": e.Calendar.String(), "title": e.Summary, "location": e.Location,
+	return map[string]any{"id": id, "calendarId": e.Calendar.String(), "uid": e.UID, "title": e.Summary, "location": e.Location,
 		"start": format(e.Start), "end": format(e.End), "isAllDay": e.AllDay, "isRecurring": e.Recurring, "isFree": e.Free}
 }

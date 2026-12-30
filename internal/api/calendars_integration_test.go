@@ -375,6 +375,9 @@ func TestWhatHappensBetween(t *testing.T) {
 	if first["isAllDay"] != true || first["isFree"] != true || first["isRecurring"] != false || first["calendarId"] != work.String() {
 		t.Errorf("the holiday: %v", first)
 	}
+	if uid, _ := first["uid"].(string); len(uid) != 26 || uid == second["uid"] {
+		t.Errorf("the identifiers in the calendar: %v, %v", first["uid"], second["uid"])
+	}
 	if second["id"] != standup.String()+".2026-03-28T08:00:00Z" || second["location"] != "Room 1" || second["isRecurring"] != true || second["isAllDay"] != false {
 		t.Errorf("the standup: %v", second)
 	}
