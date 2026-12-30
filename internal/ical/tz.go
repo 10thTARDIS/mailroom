@@ -103,6 +103,7 @@ type observance struct {
 	offsetFrom time.Duration
 	offsetTo   time.Duration
 	rule       *yearlyRule
+	dates      []time.Time // other onsets, listed one by one
 }
 
 // yearlyRule is the only RRULE shape a VTIMEZONE observance uses in practice:
@@ -169,6 +170,11 @@ func (o observance) lastOnset(t time.Time) (time.Time, bool) {
 		return time.Time{}, false
 	}
 	last := o.start
+	for _, on := range o.dates {
+		if !on.After(t) && on.After(last) {
+			last = on
+		}
+	}
 	if o.rule != nil {
 		y := t.Year()
 		if u := o.rule.until; !u.IsZero() {
@@ -202,6 +208,15 @@ func readObservance(c *Component) (observance, bool) {
 	if from != nil {
 		if f, err := parseUTCOffset(from.Value); err == nil {
 			o.offsetFrom = f
+		}
+	}
+	for _, p := range c.Props("RDATE") {
+		for v := range strings.SplitSeq(p.Value, ",") {
+			on, isDate, isUTC, err := parseDateOrDateTime(v, "")
+			if err != nil || isDate || isUTC {
+				return o, false // as for a rule: half of the onsets give a wrong time
+			}
+			o.dates = append(o.dates, on)
 		}
 	}
 	if rr := c.Prop("RRULE"); rr != nil {
