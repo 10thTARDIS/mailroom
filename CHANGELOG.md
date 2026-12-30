@@ -10,6 +10,12 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### Your calendar beside your mail
+
+- **See the calendar you already have.** Connect it in Settings → **Accounts** → **Calendars**, with the server your phone uses or with a subscription link. **Calendar** in the sidebar then shows an agenda, a week or a month.
+- **It stays where it is.** Mailroom keeps an encrypted copy and checks for changes, every 15 minutes for a server and every hour for a link. Disconnecting removes the copy and nothing else.
+- **What to know first.** There are no reminders. We tested with a calendar server of our own, and not yet with iCloud, Fastmail or Nextcloud accounts.
+
 ### Fixes
 
 - **Invitations show the right time in more zones.** An invitation from a place that never changes its clocks, such as India or Japan, could show the time over there and not yours. The same went for places that have given up summer time.

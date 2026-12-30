@@ -33,6 +33,7 @@ import { OutboxRoute } from "./routes/OutboxRoute";
 import { TrayRoute } from "./routes/TrayRoute";
 import { SettingsRoute, SettingsSheets } from "./routes/SettingsRoute";
 import { ComposeRoute } from "./routes/ComposeRoute";
+import { CalendarRoute } from "./routes/CalendarRoute";
 import { ContactsRoute } from "./routes/ContactsRoute";
 import { GoRoute } from "./routes/GoRoute";
 import { SetupRoute } from "./setup/SetupRoute";
@@ -132,6 +133,8 @@ export function App(): JSX.Element {
         // CONTACTS (#816): a main-area route with no Email/query behind it,
         // branched here for the reason the outbox is.
         <ContactsRoute />
+      ) : route.page === "calendar" ? (
+        <CalendarRoute />
       ) : desk ? (
         <DeskRoute />
       ) : route.page === "tray" ? (

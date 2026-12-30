@@ -52,3 +52,4 @@ export * from "../inlineImages";
 export * from "../messageMarkers";
 export * from "../messageParts";
 export * from "../remoteImages";
+export * from "../calendar";

@@ -94,6 +94,29 @@ If someone writes from two addresses:
 
 Keys stay tied to each address. Both contacts' details are kept, so remove any you now have twice. **Separate…** splits them apart again and gives each contact its own details back. A contact that had no email address is listed there by name.
 
+## Connect a calendar
+
+See the calendar you already have beside your mail. It stays where it is: Mailroom keeps an encrypted copy and checks for changes. A server is checked every 15 minutes and a link every hour.
+
+**With a calendar server.** In **Settings**, **Accounts**, **Calendars**, enter the server's address, your user name and your password. Many providers want an app password here. Then choose which calendars to sync. This works with servers that speak CalDAV, such as iCloud, Fastmail and Nextcloud. We tested it with a server of our own (Radicale) and not yet with accounts at those three. If yours doesn't work, tell us.
+
+**With a link.** For a calendar you can read and not change, such as holidays or a team's schedule, paste its link under **Subscribe with a link**. It starts with `https://` or `webcal://` and often ends in `.ics`. Whoever has the link can read the calendar, so Mailroom never shows it again.
+
+For a Google calendar, open its settings at Google and copy the **secret address in iCal format**.
+
+If the server has an address on your own network, the person who runs Mailroom has to allow it first (`MAILROOM_PRIVATE_ADDRESS_BOOK_HOSTS`).
+
+## See your calendar
+
+**Calendar** in the sidebar shows your events as an **Agenda**, a **Week** or a **Month**. Choose an event to see when and where it is. On a phone, the week shows one day at a time; choose the day at the top.
+
+- Times are in the time zone of the device you use.
+- Under **Calendars**, choose which ones to show. Their colors come from the calendar's own server.
+- A dashed outline means that the event doesn't make you busy.
+- If Mailroom can't show everything in a calendar, it says which one.
+
+Mailroom shows repeating events. It has no reminders, so keep those in your calendar app.
+
 ## Meeting invitations
 
 An email with a calendar invitation shows a card above the message with **When**, **Where**, **Organizer** and **Guests**.
@@ -104,7 +127,7 @@ Choose **Accept**, **Maybe** or **Decline**. Mailroom sends your answer to the o
 - If the invitation was not sent to an address you can send from, it says it cannot be answered here.
 - An update that cannot be verified as from the organizer changes nothing else.
 
-Mailroom does not have a calendar view or sync with calendar apps. Add events to your calendar yourself.
+Mailroom does not add the meeting to your calendar yet. Add it there yourself.
 
 ## Out of office
 

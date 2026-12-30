@@ -54,3 +54,18 @@ export function formatDate(d: Date, options?: Intl.DateTimeFormatOptions, englis
 export function formatDateTime(d: Date): string {
   return dateFormat({ year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" }).format(d);
 }
+
+/** "23 – 29 March 2026": from one day to another, without saying anything twice. */
+export function formatDateRange(from: Date, to: Date, options: Intl.DateTimeFormatOptions): string {
+  return dateFormat(options).formatRange(from, to);
+}
+
+/** The day weeks start on, 1 for Monday to 7 for Sunday, where the reader is. */
+export function firstWeekday(tag: string | undefined = typeof navigator === "undefined" ? undefined : navigator.language): number {
+  try {
+    const locale = new Intl.Locale(tag ?? "en-GB") as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } };
+    return (locale.getWeekInfo?.() ?? locale.weekInfo)?.firstDay ?? 1;
+  } catch {
+    return 1;
+  }
+}

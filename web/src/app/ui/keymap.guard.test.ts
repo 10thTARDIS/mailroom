@@ -82,6 +82,7 @@ const WIDGET_KEYS: Record<string, string[]> = {
   "ToolbarMenu.tsx": ["ArrowDown", "ArrowUp", "End", "Escape", "Home", "Tab"],
   "ViewSourceDialog.tsx": ["Escape"],
   "blobGuard.tsx": ["Escape"],
+  "calendar/parts.tsx": ["Escape"],
   "compose/ChipContact.tsx": ["Escape"],
   "compose/FromLine.tsx": ["Enter", "Escape"],
   "compose/RecipientChips.tsx": [",", ";", "ArrowDown", "ArrowUp", "Backspace", "Enter", "Escape"],
