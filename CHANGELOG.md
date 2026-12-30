@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+## [2.7.0-beta.1] — 2026-12-30
+
+**The first look at Mailroom 2.7.** A bundle's mail can come in together at a time you choose, and you can give each shop or site an address of its own.
+
 ### Bundles at a set time
 
 - **Have a bundle's mail come in together.** In Settings → **Sorting** → **Areas and drawers** → **Bundles**, choose **At a set time**, for example every evening at 18:00 or only on Saturday. New newsletters then stay out of your Inbox until that time.
