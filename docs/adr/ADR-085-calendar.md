@@ -56,11 +56,30 @@ CalDAV is CardDAV with other names in it. So the client of ADR-066 does both, an
 
 *Rejected:* asking the server each time a calendar is opened. It is slow, it fails when the server does, and an invitation could not say whether it conflicts with something.
 
-### 7. Not in this version
+### 7. A change replaces the lines it is about
+
+- **At once, and not in a queue.** The person is looking at the form and hears whether it worked. The copy is then what the server has.
+- **The version the person saw.** A change names it, and is written only over that one. When the event changed meanwhile, nothing is written. The form then keeps what the person typed, and shows the new version for the rest.
+- **Line by line.** The event is read from the server, the lines for the title, time, place and notes are replaced where they are different, and all other bytes stay. An alarm or something a phone added is not lost.
+- **Not where more would happen than was asked for.** An event that repeats is left alone (section 3). So is one with guests, because the calendar's server writes to them about each change. Each says so where the button would be.
+- **A form has a key**, and the event's identifier comes from it. When an answer is lost, sending the form again finds the event it made.
+
+*Rejected:* writing the whole event anew from what Mailroom understands. It would drop everything Mailroom doesn't know.
+
+### 8. One answer to an invitation, and one event
+
+- **The answer goes by mail, as before**, and then the event goes into the calendar the person chose. The event says `SCHEDULE-AGENT=CLIENT` (RFC 6638), so the calendar's server doesn't answer as well, and doesn't decline when the event is deleted later.
+- **Only what describes the meeting is taken over**, from a list of allowed properties. An invitation comes from anybody and ends up on the person's phone, so an alarm, an attachment, a link or anything unknown stays behind.
+- **An event that is there already is replaced only by its organizer:** by a later version or with another answer, from a message that is verified, and with the same organizer. Otherwise it stays.
+- **Nothing is removed by itself.** After a decline or a cancellation from a verified sender, the card offers to remove the event.
+- **A single day of a repeating meeting can't be added**, because the rest of the series may not be there.
+
+### 9. Not in this version
 
 Google Calendar, event reminders, tasks, inviting guests, booking pages, shared calendars with permissions, and finding a time that suits everybody.
 
 ## Consequences
 
 - What each service does is tested against servers in containers. Until somebody has used a real account, the guide says so.
-- Reading, writing and the one answer to an invitation get their own sections here as they are built.
+- A server that ignores `SCHEDULE-AGENT` would send a second answer. Nextcloud is tested for it.
+- Times that Mailroom writes are in UTC. An event that doesn't repeat is at the same moment, and a program shows it in its own zone.

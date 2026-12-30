@@ -20,7 +20,7 @@
 // server's, after a reload, not a local guess. The answer is announced by the
 // toast (the app's one live region for outcomes), so the card adds none.
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { JSX } from "react";
 
 import type { Email } from "@mailroom/client-core/jmap";
@@ -28,7 +28,9 @@ import { stripBidiControls } from "@mailroom/client-core/mail";
 import { useApp, useMailState } from "../../state";
 import { t } from "../../i18n";
 import type { MessageKey } from "../../i18n";
-import { InviteClash } from "./InviteClash";
+import { calendarForNew, eventRefusal, rememberCalendar, writable } from "../calendar/EventForm";
+import { calendarName } from "../settings/rows/CalendarsRow";
+import { InviteClash, StillInCalendar, useInviteCalendar } from "./InviteClash";
 import {
   formatWhen,
   inviteState,
@@ -49,11 +51,15 @@ const ANSWERS: { answer: Answer; partstat: "ACCEPTED" | "TENTATIVE" | "DECLINED"
 ];
 
 export function InviteCard({ email }: { email: Email }): JSX.Element | null {
-  const { actions, offerUndo, pushToast } = useApp();
+  const { actions, client, offerUndo, pushToast } = useApp();
   const state = useMailState();
   const [busy, setBusy] = useState<Answer | null>(null);
 
   const inv = email.calendarInvite;
+  const calendar = useInviteCalendar(inv && !inv.problem ? inv : null);
+  // The calendar the reader chose on this card; until then the usual one.
+  const [chosen, setChosen] = useState<string | null>(null);
+  const chooser = useId();
   if (!inv) return null;
   if (inv.problem) {
     // Present but unreadable is said, never shown as "no invitation" (a
@@ -83,18 +89,47 @@ export function InviteCard({ email }: { email: Email }): JSX.Element | null {
     const res = await actions.replyToInvite(email.threadId, email.id, a.answer);
     setBusy(null);
     if (!res) return;
-    const message = t(`invite.sent.${a.partstat}` as MessageKey, { organizer });
+    // The answer is the promise to somebody else, so it goes first. The calendar follows it.
+    let added: string | null = null;
+    let inCalendar = false;
+    if (into !== undefined && a.answer !== "declined") {
+      setBusy(a.answer);
+      const r = await client.addInviteToCalendar(email.id, into.id, a.answer);
+      setBusy(null);
+      if (r.ok) {
+        inCalendar = true;
+        if (r.value.outcome === "added") {
+          added = r.value.eventId;
+        }
+        calendar.retry();
+      } else {
+        const why = r.error.type === "cannotAdd" && r.error.description ? r.error.description : eventRefusal(r.error);
+        pushToast({ kind: "error", message: t("invite.add.failed", { why }) });
+      }
+    }
+    const message = t(`${inCalendar ? "invite.sentAdded" : "invite.sent"}.${a.partstat}` as MessageKey, { organizer });
     const holdUntil = res.sendAt ? Date.parse(res.sendAt) : Number.NaN;
     const submissionId = res.submissionId;
     if (submissionId && Number.isFinite(holdUntil) && holdUntil > Date.now()) {
       // The same undo as a sent message (Compose.tsx): the toast counts down
       // the server's own hold window, and Ctrl/⌘+Z reaches it too.
-      offerUndo(message, () => actions.withdrawInviteReply(email.threadId, email.id, submissionId), holdUntil - Date.now());
+      const undo = async (): Promise<boolean> => {
+        const undone = await actions.withdrawInviteReply(email.threadId, email.id, submissionId);
+        if (undone && added !== null) {
+          await client.removeCalendarEvent(added);
+          calendar.retry();
+        }
+        return undone;
+      };
+      offerUndo(message, undo, holdUntil - Date.now());
     } else {
       pushToast({ kind: "info", message });
     }
   };
 
+  // One day of a repeating event can't be added without the rest of it.
+  const places = inv.recurrenceId ? [] : writable(calendar.calendars);
+  const into = chosen === "" ? undefined : (places.find((c) => c.id === chosen) ?? calendarForNew(places, "invitations"));
   const attendees = inv.attendees ?? [];
   const omitted = inv.attendeesOmitted ?? 0;
 
@@ -160,10 +195,27 @@ export function InviteCard({ email }: { email: Email }): JSX.Element | null {
       {variant === "request" ? (
         <>
           {responseText(inv) ? <p className="invite-response">{responseText(inv)}</p> : null}
-          <InviteClash invite={inv} />
+          <InviteClash invite={inv} calendar={calendar} />
+          {current === "DECLINED" ? <StillInCalendar calendar={calendar} /> : null}
           {notSent ? <p className="invite-response invite-not-sent">{t("invite.replyNotSent")}</p> : null}
           {inv.canReply ? (
             <>
+              {places.length > 0 && !calendar.found?.itself ? (
+                <p className="invite-add">
+                  <label htmlFor={chooser}>{t("invite.add")}</label>{" "}
+                  <select id={chooser} className="select" value={into?.id ?? ""} disabled={busy !== null} onChange={(e) => {
+                      setChosen(e.target.value);
+                      rememberCalendar(e.target.value, "invitations");
+                    }}>
+                    {places.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {calendarName(c)}
+                      </option>
+                    ))}
+                    <option value="">{t("invite.add.none")}</option>
+                  </select>
+                </p>
+              ) : null}
               <div className="invite-actions" role="group" aria-label={t("invite.respond")}>
                 {ANSWERS.map((a) => (
                   <button
@@ -189,6 +241,7 @@ export function InviteCard({ email }: { email: Email }): JSX.Element | null {
           ) : null}
         </>
       ) : null}
+      {variant === "cancelled" ? <StillInCalendar calendar={calendar} /> : null}
     </section>
   );
 }

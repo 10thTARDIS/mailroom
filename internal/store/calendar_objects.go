@@ -73,7 +73,9 @@ func (tx *UserTx) ReadCalendarSync(ctx context.Context, calendar ulid.ULID) (out
 
 // ChangeCalendarObjects stores the given versions of objects and removes those at the addresses
 // in gone, with one change row for the calendar if that changed anything. An object is stored
-// under the ID it has already, since RawCT is sealed to it; a new one brings its own. generation is
+// under the ID it has already, since RawCT is sealed to it; a new one brings its own. When
+// another writer stored the same address meanwhile, theirs stays, and the next sync reads the
+// event again if it is another version. generation is
 // the one the sync began with: ErrCalendarNotSyncing when that copy is gone.
 func (tx *UserTx) ChangeCalendarObjects(ctx context.Context, calendar ulid.ULID, generation int, save []CalendarObject, gone []string) error {
 	if err := tx.lockCalendars(ctx); err != nil {
@@ -107,11 +109,12 @@ func (tx *UserTx) ChangeCalendarObjects(ctx context.Context, calendar ulid.ULID,
 			}
 			tag, err := tx.tx.Exec(ctx, `
 				INSERT INTO app.calendar_objects AS o (id, user_id, calendar_id, href, uid, etag, raw_ct, first_at, last_at, is_event)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+				SELECT $1::text, $2::text, $3::text, $4::text, $5::text, $6::text, $7::bytea, $8::timestamptz, $9::timestamptz, $10::boolean
+				 WHERE NOT EXISTS (SELECT FROM app.calendar_objects x WHERE x.user_id = $2::text AND x.calendar_id = $3::text AND x.href = $4::text AND x.id <> $1::text)
 				ON CONFLICT (id) DO UPDATE
 				   SET href = EXCLUDED.href, uid = EXCLUDED.uid, etag = EXCLUDED.etag, raw_ct = EXCLUDED.raw_ct,
 				       first_at = EXCLUDED.first_at, last_at = EXCLUDED.last_at, is_event = EXCLUDED.is_event, updated_at = now()
-				 WHERE o.user_id = $2 AND o.calendar_id = $3`,
+				 WHERE o.user_id = $2::text AND o.calendar_id = $3::text`,
 				o.ID.String(), tx.userID.String(), calendar.String(), o.Href, storable(o.UID), storable(o.ETag), o.RawCT, o.First, o.Last, !o.NotEvent)
 			if err != nil {
 				return fmt.Errorf("store: save a calendar object: %w", err)

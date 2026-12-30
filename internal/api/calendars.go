@@ -32,6 +32,11 @@ type CalendarConnector interface {
 	SealSecret(ctx context.Context, user, account ulid.ULID, secret string) ([]byte, error)
 	OpenSecret(ctx context.Context, user ulid.ULID, a store.CalendarAccount) (string, error)
 	Window(ctx context.Context, tx *store.UserTx, user ulid.ULID, calendars []ulid.ULID, from, to time.Time, reader *time.Location) (calendar.Window, error)
+	ReadEvent(ctx context.Context, tx *store.UserTx, user, object ulid.ULID, original *time.Time, reader *time.Location) (calendar.Details, error)
+	AddEvent(ctx context.Context, st *store.Store, user, calendar ulid.ULID, key string, d calendar.Draft) (ulid.ULID, error)
+	ChangeEvent(ctx context.Context, st *store.Store, user, object ulid.ULID, version string, p calendar.Patch, reader *time.Location) error
+	RemoveEvent(ctx context.Context, st *store.Store, user, object ulid.ULID) error
+	AddInvite(ctx context.Context, st *store.Store, user, calendar ulid.ULID, in calendar.Invited) (id ulid.ULID, outcome string, err error)
 }
 
 // WithCalendars enables calendars. Without it the server does not have the capability.
@@ -457,9 +462,9 @@ func (a *API) calendarEventBetween(ctx context.Context, userID ulid.ULID, rawArg
 	if args.After.IsZero() || !args.After.Before(args.Before) || args.Before.Sub(args.After) > calendar.MaxWindow {
 		return nil, &MethodError{Type: errInvalidArguments, Description: "after and before are needed, at most 100 days apart"}
 	}
-	reader, err := time.LoadLocation(args.TimeZone)
-	if err != nil || args.TimeZone == "Local" || len(args.TimeZone) > 100 {
-		return nil, &MethodError{Type: errInvalidArguments, Description: "timeZone is a name such as Europe/Berlin"}
+	reader, mErr := eventZone(args.TimeZone)
+	if mErr != nil {
+		return nil, mErr
 	}
 	var calendars []ulid.ULID
 	if args.CalendarIDs != nil {

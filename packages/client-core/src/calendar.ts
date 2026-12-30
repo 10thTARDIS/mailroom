@@ -8,7 +8,7 @@
 // hours, so the two days a year that don't can't shift anything. An hour of the day is what
 // the clock on the wall shows in the reader's time zone.
 
-import type { Calendar, CalendarEvent, CalendarInvite, CalendarTime, Id } from "./jmap/types";
+import type { Calendar, CalendarEvent, CalendarEventDetails, CalendarEventDraft, CalendarInvite, CalendarTime, Id } from "./jmap/types";
 
 export type Day = string;
 export type CalendarView = "agenda" | "week" | "month";
@@ -188,8 +188,8 @@ function momentOf(time: CalendarTime | null | undefined): Date | null {
 }
 
 /** From when to when an invitation is, or null when it can't be told or is over. */
-export function inviteSpan(inv: CalendarInvite, now: Date): { from: Date; to: Date } | null {
-  if (inv.problem || inv.method !== "REQUEST" || inv.cancelled) return null;
+export function inviteSpan(inv: CalendarInvite, now: Date, canceled = false): { from: Date; to: Date } | null {
+  if (inv.problem || (!canceled && (inv.method !== "REQUEST" || inv.cancelled))) return null;
   const from = momentOf(inv.start);
   if (from === null) return null;
   const end = momentOf(inv.end);
@@ -214,4 +214,97 @@ export function atThatTime(span: { from: Date; to: Date }, inv: Pick<CalendarInv
   const startOfEvent = (e: CalendarEvent): number => (e.isAllDay ? startOf(e.start) : new Date(e.start)).getTime();
   const itself = inv.uid && inv.verified === true ? (there.find((e) => e.uid === inv.uid && startOfEvent(e) === span.from.getTime()) ?? null) : null;
   return { itself, busy: there.filter((e) => !e.isFree && e !== itself) };
+}
+
+/** An event as a form has it: days and hours where the reader is. The last day is one of the
+ * event's own, and not the one after it. */
+export interface EventForm {
+  title: string;
+  location: string;
+  notes: string;
+  isAllDay: boolean;
+  fromDay: Day;
+  fromTime: string;
+  toDay: Day;
+  toTime: string;
+}
+
+const HOUR_MS = 3_600_000;
+const timeOf = (d: Date): string => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+function at(day: Day, time: string): Date | null {
+  if (asDay(day) === undefined || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
+  const d = startOf(day);
+  d.setHours(Number(time.slice(0, 2)), Number(time.slice(3)));
+  return d;
+}
+
+/** A new event on `day`: at the next full hour if that is today, or at nine, for an hour. */
+export function newForm(day: Day, now: Date): EventForm {
+  const from = day === dayOf(now) ? new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1) : at(day, "09:00")!;
+  const to = new Date(from.getTime() + HOUR_MS);
+  return { title: "", location: "", notes: "", isAllDay: false, fromDay: dayOf(from), fromTime: timeOf(from), toDay: dayOf(to), toTime: timeOf(to) };
+}
+
+export function formOf(e: CalendarEventDetails): EventForm {
+  const words = { title: e.title, location: e.location, notes: e.notes, isAllDay: e.isAllDay };
+  if (e.isAllDay) return { ...words, fromDay: e.start, fromTime: "09:00", toDay: e.end > e.start ? addDays(e.end, -1) : e.start, toTime: "10:00" };
+  const from = new Date(e.start);
+  const to = new Date(e.end);
+  return { ...words, fromDay: dayOf(from), fromTime: timeOf(from), toDay: dayOf(to), toTime: timeOf(to) };
+}
+
+/** Another start takes the end with it, so the event stays as long as it was. */
+export function moveStart(f: EventForm, fromDay: string, fromTime: string): EventForm {
+  const next = { ...f, fromDay, fromTime };
+  if (f.isAllDay) {
+    if (asDay(f.fromDay) === undefined || asDay(fromDay) === undefined || asDay(f.toDay) === undefined) return next;
+    return { ...next, toDay: addDays(f.toDay, Math.round((Date.parse(fromDay) - Date.parse(f.fromDay)) / DAY_MS)) };
+  }
+  const was = at(f.fromDay, f.fromTime);
+  const now = at(fromDay, fromTime);
+  const to = at(f.toDay, f.toTime);
+  if (was === null || now === null || to === null || to < was) return next;
+  const end = new Date(now.getTime() + to.getTime() - was.getTime());
+  return { ...next, toDay: dayOf(end), toTime: timeOf(end) };
+}
+
+const iso = (d: Date): string => d.toISOString().replace(/\.\d+Z$/, "Z");
+
+/** What to send for a form, or what is wrong with it. */
+export function draftOf(f: EventForm): { draft: CalendarEventDraft } | { wrong: "title" | "start" | "end" } {
+  if (f.title.trim() === "") return { wrong: "title" };
+  const words = { title: f.title.trim(), location: f.location.trim(), notes: f.notes.trimEnd() };
+  if (f.isAllDay) {
+    if (asDay(f.fromDay) === undefined) return { wrong: "start" };
+    if (asDay(f.toDay) === undefined || f.toDay < f.fromDay) return { wrong: "end" };
+    return { draft: { ...words, isAllDay: true, start: f.fromDay, end: addDays(f.toDay, 1) } };
+  }
+  const from = at(f.fromDay, f.fromTime);
+  const to = at(f.toDay, f.toTime);
+  if (from === null) return { wrong: "start" };
+  if (to === null || to < from) return { wrong: "end" };
+  return { draft: { ...words, isAllDay: false, start: iso(from), end: iso(to) } };
+}
+
+const TIMES = ["isAllDay", "fromDay", "fromTime", "toDay", "toTime"] as const;
+
+/** Only what is different in `f` from `was`: a form shows less than an event has, so what
+ * nobody touched is not sent. Null when nothing is. */
+export function changesOf(was: EventForm, f: EventForm, draft: CalendarEventDraft): Partial<CalendarEventDraft> | null {
+  const out: Partial<CalendarEventDraft> = {};
+  if (f.title !== was.title) out.title = draft.title;
+  if (f.location !== was.location) out.location = draft.location;
+  if (f.notes !== was.notes) out.notes = draft.notes;
+  if (TIMES.some((k) => f[k] !== was[k])) Object.assign(out, { start: draft.start, end: draft.end, isAllDay: draft.isAllDay });
+  return Object.keys(out).length === 0 ? null : out;
+}
+
+/** The form after the event changed somewhere else: what the reader touched stays, and the
+ * rest is what it is now. */
+export function rebase(was: EventForm, f: EventForm, now: EventForm): EventForm {
+  const out = { ...now };
+  for (const k of ["title", "location", "notes"] as const) if (f[k] !== was[k]) out[k] = f[k];
+  if (TIMES.some((k) => f[k] !== was[k])) for (const k of TIMES) Object.assign(out, { [k]: f[k] });
+  return out;
 }

@@ -15,8 +15,11 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 - **See the calendar you already have.** Connect it in Settings → **Accounts** → **Calendars**, with the server your phone uses or with a subscription link. **Calendar** in the sidebar then shows an agenda, a week or a month.
 - **The next 7 days are beside your Inbox** on a wide screen, while no message is open. You can hide them.
 - **See clashes before you answer an invitation.** Its card says what you already have at that time.
+- **Accept, and it is in your calendar.** Choose the calendar on the invitation's card. The organizer gets one answer. If the meeting is canceled later, or you decline it, the card offers to remove it.
+- **Add, change and delete events.** Choose **New event**, or open one and choose **Change** or **Delete**. It is on your phone as soon as your phone syncs. If somebody changed the event meanwhile, nothing is overwritten and you see the new version.
+- **Some events are only shown.** Change events that repeat, and events with guests, in your calendar app. Mailroom says so on the event.
 - **It stays where it is.** Mailroom keeps an encrypted copy and checks for changes, every 15 minutes for a server and every hour for a link. Disconnecting removes the copy and nothing else.
-- **What to know first.** There are no reminders. We tested with a calendar server of our own, and not yet with iCloud, Fastmail or Nextcloud accounts.
+- **What to know first.** There are no reminders. We tested with calendar servers of our own, Radicale and Nextcloud, and not yet with iCloud or Fastmail accounts.
 
 ### Fixes
 

@@ -11,7 +11,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { Calendar, CalendarEvent, CalendarInvite, Email } from "@mailroom/client-core/jmap";
+import type { Calendar, CalendarEvent, CalendarInvite, Email, InviteOutcome, SetError } from "@mailroom/client-core/jmap";
 
 const replyToInvite = vi.fn(async () => ({ submissionId: "S1", sendAt: new Date(Date.now() + 10_000).toISOString() }));
 const withdrawInviteReply = vi.fn(async () => true);
@@ -26,6 +26,8 @@ const client = {
   calendarsCapability: () => (calendars === null ? null : {}),
   calendars: vi.fn(async () => ({ accounts: [], calendars })),
   calendarEvents: vi.fn(async (_after: string, _before: string, _zone: string) => ({ calendarState: "1", list: events, incompleteCalendarIds: incomplete })),
+  addInviteToCalendar: vi.fn(async (_m: string, _c: string, _a: string): Promise<{ ok: true; value: { eventId: string | null; outcome: InviteOutcome } } | { ok: false; error: SetError }> => ({ ok: true, value: { eventId: "E9", outcome: "added" } })),
+  removeCalendarEvent: vi.fn(async (_id: string): Promise<SetError | null> => null),
 };
 const app = { actions: { replyToInvite, withdrawInviteReply }, offerUndo, pushToast, client };
 vi.mock("../../state", () => ({
@@ -82,6 +84,7 @@ beforeEach(() => {
   calendars = null;
   events = [];
   incomplete = [];
+  localStorage.clear();
   vi.clearAllMocks();
 });
 afterEach(() => {
@@ -317,18 +320,114 @@ describe("the reader's own calendar on the card (#15)", () => {
     expect(text).toContain("Only the first of the repeating dates");
   });
 
-  it("asks nothing without a calendar, and for what is over or called off", async () => {
+  it("says nothing without a calendar, and for what is over or called off", async () => {
     expect(await said(upcoming())).toBe("");
     calendars = [{ ...home, isShown: false }];
     flushSync(() => root.unmount());
     root = createRoot(host);
     expect(await said(upcoming())).toBe("");
+    expect(client.calendarEvents).not.toHaveBeenCalled();
     calendars = [home];
     for (const inv of [invite({ start: t("2020-01-01T10:00:00Z"), end: t("2020-01-01T11:00:00Z") }), upcoming({ cancelled: true })]) {
       flushSync(() => root.unmount());
       root = createRoot(host);
       expect(await said(inv)).toBe("");
     }
-    expect(client.calendarEvents).not.toHaveBeenCalled();
+  });
+
+  const answer = async (name: string): Promise<void> => {
+    flushSync(() => buttons().find((b) => b.textContent === name)!.click());
+    for (let i = 0; i < 4; i++) await settle();
+  };
+  const chooser = () => host.querySelector<HTMLSelectElement>(".invite-add select");
+  const choose = (value: string): void => {
+    chooser()!.value = value;
+    flushSync(() => chooser()!.dispatchEvent(new Event("change", { bubbles: true })));
+  };
+
+  it("puts an accepted invitation into the calendar, and Undo takes it out again", async () => {
+    calendars = [{ ...home, isReadOnly: true, id: "C0" }, home, { ...home, id: "C2", name: "Work" }];
+    await said(upcoming());
+    expect([...chooser()!.options].map((o) => o.textContent)).toEqual(["Home", "Work", "No calendar"]);
+    expect(host.querySelector(".invite-add label")?.textContent).toBe("When you accept or say maybe, add it to");
+    choose("C2");
+    await answer("Accept");
+    expect(replyToInvite).toHaveBeenCalledTimes(1);
+    expect(client.addInviteToCalendar.mock.calls).toEqual([["M1", "C2", "accepted"]]);
+    const [message, undo] = offerUndo.mock.calls[0] as [string, () => Promise<boolean>];
+    expect(message).toContain("it is in your calendar");
+    withdrawInviteReply.mockResolvedValueOnce(false);
+    expect(await undo()).toBe(false);
+    expect(client.removeCalendarEvent).not.toHaveBeenCalled();
+    expect(await undo()).toBe(true);
+    expect(client.removeCalendarEvent).toHaveBeenCalledWith("E9");
+  });
+
+  it("takes nothing out that was there before", async () => {
+    calendars = [home];
+    await said(upcoming());
+    for (const outcome of ["updated", "kept"] as const) {
+      client.addInviteToCalendar.mockResolvedValueOnce({ ok: true, value: { eventId: "E9", outcome } });
+      await answer("Maybe");
+      await (offerUndo.mock.lastCall as [string, () => Promise<boolean>])[1]();
+    }
+    expect(client.removeCalendarEvent).not.toHaveBeenCalled();
+  });
+
+  it("adds nothing after a no, without an answer, or when it isn't wanted", async () => {
+    calendars = [home];
+    await said(upcoming());
+    await answer("Decline");
+    replyToInvite.mockResolvedValueOnce(null as never);
+    await answer("Accept");
+    expect(client.addInviteToCalendar).not.toHaveBeenCalled();
+    choose("");
+    await answer("Accept");
+    expect(client.addInviteToCalendar).not.toHaveBeenCalled();
+    // It stays that way for the next invitation.
+    flushSync(() => root.unmount());
+    root = createRoot(host);
+    await said(upcoming());
+    expect(chooser()!.value).toBe("");
+    flushSync(() => root.unmount());
+    root = createRoot(host);
+    await said(upcoming({ recurrenceId: t(soon(0)) }));
+    expect(chooser()).toBeNull();
+  });
+
+  it("says when the answer went and the event didn't", async () => {
+    calendars = [home];
+    await said(upcoming());
+    client.addInviteToCalendar.mockResolvedValueOnce({ ok: false, error: { type: "transport" } });
+    await answer("Accept");
+    expect(pushToast.mock.calls[0]![0]).toMatchObject({ kind: "error", message: expect.stringContaining("Your answer is sent, but the event is not in your calendar. There was no answer") });
+    expect(offerUndo.mock.calls[0]![0]).not.toContain("in your calendar");
+  });
+
+  it("offers to remove what was canceled or declined, from a verified sender only", async () => {
+    calendars = [home];
+    events = [busy("u1@example.com", "Weekly sync", 0, 1)];
+    const declined = { partstat: "DECLINED" as const, sequence: 0, respondedAt: "2026-01-01T00:00:00Z", submissionId: null, emailId: null };
+    for (const inv of [upcoming({ verified: true, cancelled: true, method: "CANCEL" }), upcoming({ verified: true, response: declined })]) {
+      flushSync(() => root.unmount());
+      root = createRoot(host);
+      await said(inv);
+      expect(host.textContent).toContain("It is still in your calendar Home.");
+      const remove = [...host.querySelectorAll("button")].find((b) => b.textContent === "Remove it")!;
+      client.removeCalendarEvent.mockResolvedValueOnce({ type: "forbidden", reason: "guests" });
+      flushSync(() => remove.click());
+      await settle();
+      expect(host.querySelector("[role=alert]")?.textContent).toContain("has guests");
+      flushSync(() => remove.click());
+      await settle();
+      expect(client.removeCalendarEvent).toHaveBeenLastCalledWith("u1@example.com");
+      expect(pushToast).toHaveBeenLastCalledWith({ kind: "info", message: "The event is no longer in your calendar." });
+    }
+    for (const inv of [upcoming({ verified: false, cancelled: true, method: "CANCEL" }), upcoming({ verified: true })]) {
+      flushSync(() => root.unmount());
+      root = createRoot(host);
+      await said(inv);
+      expect(host.textContent).not.toContain("still in your calendar");
+    }
   });
 });

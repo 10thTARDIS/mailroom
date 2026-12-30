@@ -169,6 +169,132 @@
     "isRecurring",
     "isFree"
    ]
+  },
+  "CalendarEventDetails": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "calendarId": {
+     "type": "string"
+    },
+    "uid": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "location": {
+     "type": "string"
+    },
+    "start": {
+     "type": "string"
+    },
+    "end": {
+     "type": "string"
+    },
+    "isAllDay": {
+     "type": "boolean"
+    },
+    "isRecurring": {
+     "type": "boolean"
+    },
+    "isFree": {
+     "type": "boolean"
+    },
+    "notes": {
+     "type": "string"
+    },
+    "organizer": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "properties": {
+      "name": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "email": {
+       "type": "string"
+      }
+     }
+    },
+    "guests": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "email": {
+        "type": "string"
+       },
+       "partstat": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      },
+      "additionalProperties": true,
+      "required": [
+       "name",
+       "email",
+       "partstat"
+      ]
+     }
+    },
+    "guestsOmitted": {
+     "type": "integer"
+    },
+    "version": {
+     "type": "string"
+    },
+    "cannotChangeReason": {
+     "enum": [
+      null,
+      "readOnly",
+      "repeats",
+      "guests"
+     ]
+    },
+    "cannotDeleteReason": {
+     "enum": [
+      null,
+      "readOnly",
+      "repeats",
+      "guests"
+     ]
+    }
+   },
+   "additionalProperties": true,
+   "required": [
+    "id",
+    "calendarId",
+    "uid",
+    "title",
+    "location",
+    "start",
+    "end",
+    "isAllDay",
+    "isRecurring",
+    "isFree",
+    "notes",
+    "organizer",
+    "guests",
+    "guestsOmitted",
+    "version",
+    "cannotChangeReason",
+    "cannotDeleteReason"
+   ]
   }
  },
  "methods": {
@@ -598,6 +724,176 @@
      "calendarState",
      "list",
      "incompleteCalendarIds"
+    ]
+   }
+  },
+  "CalendarEvent/get": {
+   "arguments": {
+    "type": "object",
+    "properties": {
+     "accountId": {
+      "type": "string"
+     },
+     "ids": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "timeZone": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ids"
+    ]
+   },
+   "response": {
+    "type": "object",
+    "properties": {
+     "accountId": {
+      "type": "string"
+     },
+     "calendarState": {
+      "type": "string"
+     },
+     "list": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/CalendarEventDetails"
+      }
+     },
+     "notFound": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "additionalProperties": true,
+    "required": [
+     "accountId",
+     "calendarState",
+     "list",
+     "notFound"
+    ]
+   }
+  },
+  "CalendarEvent/set": {
+   "arguments": {
+    "type": "object",
+    "properties": {
+     "accountId": {
+      "type": "string"
+     },
+     "timeZone": {
+      "type": "string"
+     },
+     "create": {
+      "type": "object"
+     },
+     "update": {
+      "type": "object"
+     },
+     "destroy": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "response": {
+    "type": "object",
+    "properties": {
+     "accountId": {
+      "type": "string"
+     },
+     "created": {
+      "type": "object"
+     },
+     "updated": {
+      "type": "object"
+     },
+     "destroyed": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "notCreated": {
+      "type": "object"
+     },
+     "notUpdated": {
+      "type": "object"
+     },
+     "notDestroyed": {
+      "type": "object"
+     }
+    },
+    "additionalProperties": true,
+    "required": [
+     "accountId",
+     "created",
+     "updated",
+     "destroyed",
+     "notCreated",
+     "notUpdated",
+     "notDestroyed"
+    ]
+   }
+  },
+  "CalendarEvent/addInvite": {
+   "arguments": {
+    "type": "object",
+    "properties": {
+     "accountId": {
+      "type": "string"
+     },
+     "emailId": {
+      "type": "string"
+     },
+     "calendarId": {
+      "type": "string"
+     },
+     "partstat": {
+      "enum": [
+       "accepted",
+       "tentative"
+      ]
+     }
+    },
+    "required": [
+     "emailId",
+     "calendarId",
+     "partstat"
+    ]
+   },
+   "response": {
+    "type": "object",
+    "properties": {
+     "accountId": {
+      "type": "string"
+     },
+     "eventId": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "outcome": {
+      "enum": [
+       "added",
+       "updated",
+       "kept"
+      ]
+     }
+    },
+    "additionalProperties": true,
+    "required": [
+     "accountId",
+     "eventId",
+     "outcome"
     ]
    }
   }

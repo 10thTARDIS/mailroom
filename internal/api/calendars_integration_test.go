@@ -448,7 +448,9 @@ func probeCalendar(t *testing.T, h *rlsHarness, a, b rlsUser, method string) {
 	defer hb.call(h.api.calendarAccountSet, map[string]any{"destroy": []string{account}}) // the next probe has the same B
 	cal := hb.list(h.api.calendarGet)[0]["id"].(string)
 	hb.update(h.api.calendarSet, cal, map[string]any{"syncEnabled": true})
-	hb.event(mustID(t, cal), "DTSTART:20260328T080000Z\nSUMMARY:B-secret-event")
+	event := hb.event(mustID(t, cal), "DTSTART:20260328T080000Z\nSUMMARY:B-secret-event").String()
+	srv := newEventServer()
+	f.Events = srv
 	window := map[string]any{"after": "2026-03-28T00:00:00Z", "before": "2026-03-30T00:00:00Z"}
 	look := func() string {
 		return string(mustJSON(t, []any{hb.list(h.api.calendarAccountGet), hb.list(h.api.calendarGet), hb.call(h.api.calendarEventBetween, window)}))
@@ -500,8 +502,30 @@ func probeCalendar(t *testing.T, h *rlsHarness, a, b rlsUser, method string) {
 				t.Errorf("A sees %v", res)
 			}
 		}
+	case "CalendarEvent/get":
+		if hb.get(event) == nil {
+			t.Fatal("B can't read it")
+		}
+		if res := run(map[string]any{"ids": []string{event}}); len(res["list"].([]any)) != 0 || !strInArr(res["notFound"], event) {
+			t.Errorf("A sees %v", res)
+		}
+	case "CalendarEvent/set":
+		version := hb.get(event)["version"]
+		res := run(map[string]any{"create": map[string]any{"n": timed("calendarId", cal)}, "destroy": []string{event},
+			"update": map[string]any{event: map[string]any{"version": version, "title": rlsSentinel}}})
+		assertSetRefused(t, method, res, event)
+		if res["notCreated"].(map[string]any)["n"] == nil {
+			t.Errorf("A wrote to B's calendar: %v", res)
+		}
+	case "CalendarEvent/addInvite":
+		if _, mErr := invokeAs(t, h, method, a.UserID, map[string]any{"emailId": b.MessageID.String(), "calendarId": cal, "partstat": "accepted"}); mErr == nil || mErr.Type != errInvalidArguments {
+			t.Errorf("B's message: %+v", mErr)
+		}
 	default:
 		t.Fatalf("no probe for %s", method)
+	}
+	if srv.n != 0 {
+		t.Errorf("A wrote to B's server %d times", srv.n)
 	}
 	if now := look(); now != before {
 		t.Errorf("B's calendars changed\nfrom %s\nto   %s", before, now)

@@ -160,6 +160,9 @@ var crossUserProbedMethods = map[string]bool{
 	"Calendar/changes":             true,
 	"Calendar/set":                 true,
 	"CalendarEvent/between":        true,
+	"CalendarEvent/get":            true,
+	"CalendarEvent/set":            true,
+	"CalendarEvent/addInvite":      true,
 
 	"Identity/get":     true,
 	"Identity/changes": true,

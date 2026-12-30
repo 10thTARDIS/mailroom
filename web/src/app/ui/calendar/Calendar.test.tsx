@@ -10,7 +10,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { Calendar, CalendarAccount, CalendarEvent, CalendarWindow, SetError } from "@mailroom/client-core/jmap";
+import type { Calendar, CalendarAccount, CalendarEvent, CalendarEventDetails, CalendarEventDraft, CalendarWindow, SetError } from "@mailroom/client-core/jmap";
 import { MailStore } from "@mailroom/client-core/sync";
 import { settle } from "../../../testing/settle";
 import { axeViolations } from "../settings/apikeys/axe.testdata";
@@ -24,6 +24,16 @@ const pushToast = vi.fn();
 let calendars: Calendar[] = [];
 let accounts: CalendarAccount[] = [];
 let answer: CalendarWindow | null = null;
+let more: Partial<CalendarEventDetails> | null = {};
+const writes = {
+  calendarEvent: vi.fn(async (id: string, _zone: string): Promise<CalendarEventDetails | null> => {
+    const e = answer?.list.find((x) => x.id === id);
+    return e && more ? { ...e, notes: "", organizer: null, guests: [], guestsOmitted: 0, version: "v1", cannotChangeReason: null, cannotDeleteReason: null, ...more } : null;
+  }),
+  addCalendarEvent: vi.fn(async (_c: string, _key: string, _d: CalendarEventDraft): Promise<SetError | null> => null),
+  changeCalendarEvent: vi.fn(async (_id: string, _v: string, _p: Partial<CalendarEventDraft>, _z: string): Promise<SetError | null> => null),
+  removeCalendarEvent: vi.fn(async (_id: string): Promise<SetError | null> => null),
+};
 const client = {
   calendarsCapability: vi.fn((): object | null => ({})),
   calendars: vi.fn(async () => ({ accounts, calendars })),
@@ -33,7 +43,7 @@ const client = {
     return null;
   }),
 };
-const app = { client, pushToast };
+const app = { client: { ...client, ...writes }, pushToast };
 vi.mock("../../state", () => ({ useApp: () => app, useMailState: () => useSyncExternalStore(store.subscribe, store.getState) }));
 
 import { CalendarRoute } from "../routes/CalendarRoute";
@@ -64,6 +74,7 @@ beforeEach(() => {
   store.setSession({ capabilities: {} } as never, "acct");
   accounts = [{ id: "A1" } as CalendarAccount];
   calendars = [calendar({}), calendar({ id: "C2", name: "Work", color: null }), calendar({ id: "C3", name: "Off", syncEnabled: false })];
+  more = {};
   answer = { calendarState: "1", list: EVENTS, incompleteCalendarIds: [] };
   host = document.createElement("div");
   document.body.appendChild(host);
@@ -217,6 +228,148 @@ describe("the calendar page", () => {
     calendars = [calendar({ color: "url(https://example.com/x)" })];
     await show("#/calendar/week");
     expect(host.innerHTML).not.toContain("example.com/x");
+  });
+});
+
+describe("writing events", () => {
+  const button = (name: string, within: ParentNode = host): HTMLButtonElement => {
+    const b = [...within.querySelectorAll("button")].find((x) => x.textContent === name);
+    if (!b) throw new Error(`no button ${name} in ${text()}`);
+    return b;
+  };
+  const click = async (name: string): Promise<void> => {
+    flushSync(() => button(name).click());
+    await settle();
+    await settle();
+  };
+  const field = (label: string): HTMLInputElement => {
+    const labeled = host.querySelector<HTMLInputElement>(`.cal-form [aria-label="${label}"]`) ?? [...host.querySelectorAll(".cal-form label")].find((l) => l.querySelector("span")?.textContent === label)?.querySelector<HTMLInputElement>("input, textarea, select");
+    if (!labeled) throw new Error(`no field ${label}`);
+    return labeled;
+  };
+  const type = (label: string, value: string): void => {
+    const el = field(label);
+    const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, value);
+    flushSync(() => el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? "change" : "input", { bubbles: true })));
+  };
+
+  it("adds an event on the chosen day, and remembers the calendar", async () => {
+    await show("#/calendar/week/2026-03-26");
+    await click("New event");
+    expect(document.activeElement).toBe(field("Title"));
+    expect([field("First day").value, field("Start time").value, field("End time").value]).toEqual(["2026-03-26", "09:00", "10:00"]);
+    expect(await axeViolations(host)).toEqual([]);
+    await click("Save");
+    expect(host.querySelector("[role=alert]")?.textContent).toBe("Give the event a title.");
+    expect(writes.addCalendarEvent).not.toHaveBeenCalled();
+    type("Title", "Lunch");
+    type("Start time", "12:00");
+    type("Notes", "Bring cake");
+    type("Calendar", "C2");
+    await click("Save");
+    expect(writes.addCalendarEvent.mock.calls[0]).toEqual(["C2", expect.any(String), { title: "Lunch", location: "", notes: "Bring cake", start: "2026-03-26T11:00:00Z", end: "2026-03-26T12:00:00Z", isAllDay: false }]);
+    expect(host.querySelector(".cal-form")).toBeNull();
+    expect(document.activeElement).toBe(button("New event"));
+    expect(client.calendarEvents).toHaveBeenCalledTimes(2);
+    await click("New event");
+    expect(field("Calendar").value).toBe("C2");
+  });
+
+  it("keeps what was typed when there was no answer, and sends it again as the same one", async () => {
+    await show("#/calendar/week");
+    await click("New event");
+    type("Title", "Lunch");
+    writes.addCalendarEvent.mockResolvedValueOnce({ type: "transport", description: "x" });
+    await click("Save");
+    expect(host.querySelector("[role=alert]")?.textContent).toContain("no answer");
+    expect(field("Title").value).toBe("Lunch");
+    // One key doesn't throw it away.
+    flushSync(() => field("Title").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    await click("Save");
+    const [a, b] = writes.addCalendarEvent.mock.calls;
+    expect(a![1]).toBe(b![1]);
+    expect(host.querySelector(".cal-form")).toBeNull();
+  });
+
+  it("goes to the day of an event that is not on the page", async () => {
+    await show("#/calendar/week");
+    await click("New event");
+    type("Title", "Later");
+    type("First day", "2026-05-04");
+    await click("Save");
+    expect(window.location.hash).toBe("#/calendar/week/2026-05-04");
+  });
+
+  it("offers nothing where no calendar can be changed", async () => {
+    calendars = [calendar({ isReadOnly: true })];
+    await show("#/calendar/week");
+    expect(text()).not.toContain("New event");
+  });
+
+  it("changes only what was touched", async () => {
+    more = { notes: "Two\nlines", version: "v7" };
+    await show("#/calendar/week");
+    open("Dentist");
+    await settle();
+    expect(host.querySelector(".cal-notes")?.textContent).toBe("Two\nlines");
+    await click("Change");
+    type("Title", "Doctor");
+    await click("Save");
+    expect(writes.changeCalendarEvent).toHaveBeenCalledWith("E1", "v7", { title: "Doctor" }, "Europe/Berlin");
+    expect(host.querySelector(".cal-form")).toBeNull();
+    await click("Change");
+    await click("Save");
+    expect(writes.changeCalendarEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it("says when the event changed elsewhere, and keeps what was typed", async () => {
+    await show("#/calendar/week");
+    open("Dentist");
+    await settle();
+    await click("Change");
+    type("Notes", "Mine");
+    writes.changeCalendarEvent.mockResolvedValueOnce({ type: "validationFailed", reason: "changed" });
+    more = { version: "v2", location: "New street", notes: "Theirs" };
+    await click("Save");
+    expect(host.querySelector("[role=alert]")?.textContent).toContain("changed somewhere else");
+    expect([field("Notes").value, field("Where").value]).toEqual(["Mine", "New street"]);
+    await click("Save");
+    expect(writes.changeCalendarEvent).toHaveBeenLastCalledWith("E1", "v2", { notes: "Mine" }, "Europe/Berlin");
+  });
+
+  it("asks before it deletes", async () => {
+    await show("#/calendar/week");
+    const from = open("Dentist");
+    await settle();
+    await click("Delete");
+    expect(writes.removeCalendarEvent).not.toHaveBeenCalled();
+    expect(text()).toContain("It is deleted from Home");
+    expect(await axeViolations(host)).toEqual([]);
+    await click("Cancel");
+    await click("Delete");
+    writes.removeCalendarEvent.mockResolvedValueOnce({ type: "validationFailed", reason: "changed" });
+    await click("Delete");
+    expect(host.querySelector("[role=alert]")?.textContent).toContain("was not deleted");
+    await click("Delete");
+    await click("Delete");
+    expect(writes.removeCalendarEvent).toHaveBeenCalledTimes(2);
+    expect(host.querySelector(".cal-details")).toBeNull();
+    expect(document.activeElement).toBe(from);
+  });
+
+  it("says why an event can't be changed, and shows its guests as text", async () => {
+    more = { cannotChangeReason: "guests", cannotDeleteReason: "guests", guests: [{ name: "<i>Bob</i>", email: "bob@example.com", partstat: "ACCEPTED" }, { name: null, email: "x@example.com", partstat: "ODD" }], guestsOmitted: 2 };
+    await show("#/calendar/week");
+    open("Dentist");
+    await settle();
+    expect(words(host.querySelector(".cal-guests"))).toBe("<i>Bob</i> <bob@example.com> — acceptedx@example.com — no answer yetand 2 more");
+    expect(text()).toContain("This event has guests");
+    expect([...host.querySelectorAll(".cal-details button")].map(words)).toEqual(["Close"]);
+    more = null;
+    open("Review");
+    await settle();
+    expect(host.querySelector("[role=alert]")?.textContent).toContain("couldn't read the rest");
   });
 });
 

@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log/slog"
 	"strings"
 	"time"
 
@@ -14,8 +13,6 @@ import (
 
 	"mailroom/internal/compose"
 	"mailroom/internal/ical"
-	"mailroom/internal/mime"
-	"mailroom/internal/ml"
 	"mailroom/internal/store"
 )
 
@@ -352,69 +349,26 @@ func (a *API) emailReplyToInvite(ctx context.Context, userID ulid.ULID, rawArgs 
 			Description: `partstat must be "accepted", "tentative" or "declined"`}
 	}
 
-	// 1. The invitation as stored. RLS makes another user's id indistinguishable
-	//    from no id at all.
-	var (
-		ev    store.EmailView
-		dated bool
-	)
-	if mErr := a.withUserTx(ctx, userID, func(tx *store.UserTx) *MethodError {
-		views, err := tx.GetEmails(ctx, []ulid.ULID{emailID})
-		if err != nil {
-			return &MethodError{Type: errServerFail, Description: err.Error()}
-		}
-		if len(views) == 0 {
-			return &MethodError{Type: errInvalidArguments, Description: "no such email"}
-		}
-		ev = views[0]
-		pd, err := tx.ProviderDated(ctx, []ulid.ULID{emailID})
-		if err != nil {
-			return &MethodError{Type: errServerFail, Description: err.Error()}
-		}
-		dated = pd[emailID]
-		return nil
-	}); mErr != nil {
+	// 1. The invitation as stored, read and parsed OUTSIDE any transaction (loadBodies' rule).
+	msg, mErr := a.readInvitation(ctx, userID, emailID)
+	if mErr != nil {
 		return nil, mErr
 	}
-
-	// 2. Its bytes, read and parsed OUTSIDE any transaction (loadBodies' rule).
-	raw, err := a.raw.ReadRaw(ctx, userID, ev.ContentHash)
-	if err != nil {
-		slog.ErrorContext(ctx, "cannot read an invitation's bytes", "message_id", emailID.String(), "err", err)
-		return nil, &MethodError{Type: errServerFail, Description: "this message's contents could not be read"}
-	}
-	parsed, _ := mime.ParseBytes(raw)
-	var found ical.Found
-	if parsed != nil {
-		found = ical.FindInMessage(parsed.Structure)
-	}
-	inv := found.Invite
+	ev := msg.view
+	inv := msg.found.Invite
 	if inv == nil {
 		return nil, &MethodError{Type: errCannotReply,
 			Description: "This message carries no invitation that can be answered."}
 	}
 
-	// 3. Who answers: the address the invitation was DELIVERED to, which ingest
+	// 2. Who answers: the address the invitation was DELIVERED to, which ingest
 	//    resolved to one of the user's verified identities (spec §5). The
 	//    server re-validates the From of the bytes it builds in SaveDraft and
 	//    again in PlanSubmit; this check only turns an unsendable answer into a
 	//    clear sentence before anything is written.
-	cancelled := inv.Method == ical.MethodCancel || inv.Status == "CANCELLED"
-	if key, ok := calendarKeyOf(inv); ok && inv.Method == ical.MethodRequest {
-		if mErr := a.withUserTx(ctx, userID, func(tx *store.UserTx) *MethodError {
-			vs, err := tx.CalendarVersions(ctx, []store.CalendarKey{key})
-			if err != nil {
-				return &MethodError{Type: errServerFail, Description: err.Error()}
-			}
-			for _, v := range vs[key] {
-				if v.Verified && v.Method == store.CalendarCancel && v.Sequence >= inv.Sequence {
-					cancelled = true
-				}
-			}
-			return nil
-		}); mErr != nil {
-			return nil, mErr
-		}
+	cancelled, mErr := a.invitationCancelled(ctx, userID, inv)
+	if mErr != nil {
+		return nil, mErr
 	}
 	if ok, reason := replyability(ev, inv, cancelled); !ok {
 		return nil, &MethodError{Type: errCannotReply, Description: cannotReplyText(reason)}
@@ -450,7 +404,7 @@ func (a *API) emailReplyToInvite(ctx context.Context, userID ulid.ULID, rawArgs 
 		Calendar:   &compose.CalendarPart{Method: ical.MethodReply, Data: ics},
 	}
 
-	// 4. Draft, submit, record — ONE transaction, so an answer is never
+	// 3. Draft, submit, record — ONE transaction, so an answer is never
 	//    recorded for a send that was refused, and a send is never scheduled
 	//    without the answer it carries.
 	key, _ := calendarKeyOf(inv)
@@ -459,7 +413,7 @@ func (a *API) emailReplyToInvite(ctx context.Context, userID ulid.ULID, rawArgs 
 		draftID  ulid.ULID
 		newState int64
 	)
-	mErr := a.withUserTx(ctx, userID, func(tx *store.UserTx) *MethodError {
+	mErr = a.withUserTx(ctx, userID, func(tx *store.UserTx) *MethodError {
 		res, err := a.composer.SaveDraft(ctx, tx, userID, draft)
 		if err != nil {
 			se := draftSetError(err)
@@ -478,7 +432,7 @@ func (a *API) emailReplyToInvite(ctx context.Context, userID ulid.ULID, rawArgs 
 		if err := tx.RecordCalendarResponse(ctx, store.CalendarResponseRow{
 			MessageID: emailID, Key: key, Sequence: inv.Sequence,
 			PartStat: partstat, SubmissionID: subID,
-			Verified: ical.Verified(inv, parsed, ml.TrustedAt(a.trustedAuthservIDs, store.TrustTime(ev.ReceivedAt, dated))),
+			Verified: msg.verified,
 		}); err != nil {
 			return &MethodError{Type: errServerFail, Description: err.Error()}
 		}

@@ -17,7 +17,8 @@ import { t } from "../../i18n";
 import { useApp, useMailState } from "../../state";
 import { useCalendars } from "../settings/rows/CalendarsRow";
 import { useMediaQuery } from "../useMediaQuery";
-import { EventDetails, calendarColors } from "./parts";
+import { EventDetails } from "./EventDetails";
+import { calendarColors } from "./parts";
 import { useCalendarEvents, useMinute } from "./useCalendarEvents";
 import { AgendaView } from "./views";
 
@@ -61,7 +62,7 @@ function Panel({ onHide }: { onHide: () => void }): JSX.Element | null {
   const { reading } = useCalendars(client, Boolean(state.accountId), state.calendarsMoved);
   const synced = useMemo(() => (reading.kind === "loaded" ? reading.calendars.filter((c) => c.syncEnabled) : []), [reading]);
   const days = useMemo(() => Array.from({ length: DAYS }, (_, i) => addDays(today, i)), [today]);
-  const { window: got, failed } = useCalendarEvents(client, synced.length > 0, days, state.calendarsMoved);
+  const { window: got, failed, retry } = useCalendarEvents(client, synced.length > 0, days, state.calendarsMoved);
   const placed = useMemo(() => place(shownEvents(got?.list ?? [], synced), days), [got, synced, days]);
   const colors = useMemo(() => calendarColors(synced), [synced]);
   const [open, setOpen] = useState<{ id: string; day: string } | null>(null);
@@ -85,6 +86,10 @@ function Panel({ onHide }: { onHide: () => void }): JSX.Element | null {
         <EventDetails
           placed={details}
           calendars={synced}
+          onChanged={(on) => {
+            retry();
+            if (on !== undefined) setOpen({ id: details.event.id, day: on });
+          }}
           onClose={() => {
             setOpen(null);
             opener.current?.focus();

@@ -4,8 +4,8 @@
 
 import { describe, expect, it } from "vitest";
 
-import { addDays, addMonths, asDay, askFor, atThatTime, dayOf, daysOf, inviteSpan, lanes, place, shownEvents, turn, weekStart } from "./calendar";
-import type { Calendar, CalendarEvent, CalendarInvite, CalendarTime } from "./jmap/types";
+import { addDays, addMonths, asDay, askFor, atThatTime, changesOf, dayOf, daysOf, draftOf, formOf, inviteSpan, lanes, moveStart, newForm, place, rebase, shownEvents, turn, weekStart } from "./calendar";
+import type { Calendar, CalendarEvent, CalendarEventDetails, CalendarInvite, CalendarTime } from "./jmap/types";
 
 // Through globalThis, because this package carries no Node types. dayOf's own test proves
 // that the zone took.
@@ -145,6 +145,8 @@ describe("an invitation and the calendar", () => {
     const at = time({ utc: "2026-03-24T09:00:00Z" });
     expect(iso(invite(time({ utc: "2026-02-01T09:00:00Z" }), null))).toBeNull();
     expect(iso(invite(at, null, { cancelled: true }))).toBeNull();
+    // Where one that was called off is asked for, it has a time.
+    expect(inviteSpan(invite(at, null, { cancelled: true, method: "CANCEL" }), now, true)?.from.toISOString()).toBe("2026-03-24T09:00:00.000Z");
     expect(iso(invite(at, null, { method: "REPLY" }))).toBeNull();
     expect(iso(invite(at, time({ utc: "2099-01-01T00:00:00Z" })))).toBeNull();
     expect(iso(invite(null, null))).toBeNull();
@@ -175,5 +177,58 @@ describe("an invitation and the calendar", () => {
     }
     // A meeting without an end still falls into what is going on.
     expect(atThatTime({ from: span.from, to: span.from }, { uid: "u1", verified: true }, [event("2026-03-24T08:30:00Z", "2026-03-24T09:30:00Z", { title: "on" }), all[0]!]).busy.map((e) => e.title)).toEqual(["on"]);
+  });
+});
+
+describe("the form of an event", () => {
+  const details = (over: Partial<CalendarEventDetails> = {}): CalendarEventDetails => ({
+    id: "E", calendarId: "C", uid: "u", title: "Lunch", location: "", notes: "", start: "2026-03-28T11:00:00Z", end: "2026-03-28T12:30:00Z", isAllDay: false,
+    isRecurring: false, isFree: false, organizer: null, guests: [], guestsOmitted: 0, version: "v", cannotChangeReason: null, cannotDeleteReason: null, ...over,
+  });
+
+  it("starts at the next hour today, and at nine on another day", () => {
+    expect(newForm("2026-03-24", new Date("2026-03-24T10:20:00Z"))).toMatchObject({ fromDay: "2026-03-24", fromTime: "12:00", toDay: "2026-03-24", toTime: "13:00" });
+    expect(newForm("2026-03-24", new Date("2026-03-24T22:20:00Z"))).toMatchObject({ fromDay: "2026-03-25", fromTime: "00:00", toTime: "01:00" });
+    expect(newForm("2026-03-25", new Date("2026-03-24T10:20:00Z"))).toMatchObject({ fromDay: "2026-03-25", fromTime: "09:00", toTime: "10:00" });
+  });
+
+  it("sends back what it was given", () => {
+    for (const e of [details(), details({ start: "2026-03-29T00:30:00Z", end: "2026-03-29T01:30:00Z" }), details({ isAllDay: true, start: "2026-03-28", end: "2026-03-30" }), details({ isAllDay: true, start: "2026-03-28", end: "2026-03-28" })]) {
+      const f = formOf(e);
+      const made = draftOf(f);
+      if (!("draft" in made)) throw new Error(made.wrong);
+      expect(made.draft).toMatchObject({ start: e.start, end: e.isAllDay && e.end === e.start ? "2026-03-29" : e.end, isAllDay: e.isAllDay });
+      expect(changesOf(f, f, made.draft)).toBeNull();
+    }
+    expect(formOf(details({ isAllDay: true, start: "2026-03-28", end: "2026-03-30" }))).toMatchObject({ fromDay: "2026-03-28", toDay: "2026-03-29" });
+  });
+
+  it("keeps the length when the start moves, also over the night the clocks change", () => {
+    const f = formOf(details());
+    expect(moveStart(f, "2026-03-28", "14:00")).toMatchObject({ fromTime: "14:00", toDay: "2026-03-28", toTime: "15:30" });
+    expect(moveStart(f, "2026-03-28", "23:30")).toMatchObject({ toDay: "2026-03-29", toTime: "01:00" });
+    expect(moveStart(f, "2026-03-29", "01:30")).toMatchObject({ toDay: "2026-03-29", toTime: "04:00" });
+    expect(moveStart(formOf(details({ isAllDay: true, start: "2026-03-28", end: "2026-03-30" })), "2026-04-01", "")).toMatchObject({ fromDay: "2026-04-01", toDay: "2026-04-02" });
+    // While a field is being typed the rest stays.
+    expect(moveStart(f, "", "12:00")).toMatchObject({ fromDay: "", toDay: "2026-03-28", toTime: "13:30" });
+  });
+
+  it("says what is wrong", () => {
+    const f = { ...newForm("2026-03-25", new Date("2026-03-24T10:20:00Z")), title: "x" };
+    for (const [over, wrong] of [[{ title: " " }, "title"], [{ fromDay: "" }, "start"], [{ fromTime: "9" }, "start"], [{ toTime: "" }, "end"], [{ toTime: "08:59" }, "end"], [{ isAllDay: true, toDay: "2026-03-24" }, "end"]] as const)
+      expect(draftOf({ ...f, ...over })).toEqual({ wrong });
+    expect(draftOf({ ...f, toTime: "09:00" })).toHaveProperty("draft");
+    expect(draftOf({ ...f, isAllDay: true })).toMatchObject({ draft: { start: "2026-03-25", end: "2026-03-26" } });
+  });
+
+  it("sends only what was touched, and keeps that when the event changed elsewhere", () => {
+    const was = formOf(details());
+    const f = { ...was, notes: "Mine", toTime: "14:00" };
+    const made = draftOf(f);
+    if (!("draft" in made)) throw new Error();
+    expect(changesOf(was, f, made.draft)).toEqual({ notes: "Mine", start: "2026-03-28T11:00:00Z", end: "2026-03-28T13:00:00Z", isAllDay: false });
+    const theirs = formOf(details({ title: "Brunch", notes: "Theirs", start: "2026-03-28T09:00:00Z" }));
+    expect(rebase(was, f, theirs)).toEqual({ ...theirs, notes: "Mine", fromTime: "12:00", toTime: "14:00" });
+    expect(rebase(was, { ...was, notes: "Mine" }, theirs)).toEqual({ ...theirs, notes: "Mine" });
   });
 });
