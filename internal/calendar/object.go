@@ -125,6 +125,9 @@ func split(raw []byte) ([]feedEvent, error) {
 		body  []byte
 		mark  []byte // body without what changes each time the feed is made
 		zones []string
+		// master is the mark of the event itself, "" while only changed days were seen.
+		master  string
+		changed bool // of one: it is a changed day
 	}
 	var (
 		groups  = map[string]*group{}
@@ -169,13 +172,27 @@ func split(raw []byte) ([]feedEvent, error) {
 			one.body = append(one.body, l.raw...)
 			switch l.block() {
 			case "VTIMEZONE":
-				if _, twice := zones[id]; !twice && len(zones) < maxZones && len(one.body) <= maxZoneBytes {
+				// Mailroom's own rules come first, so those of a zone it knows need no space.
+				if _, twice := zones[id]; !twice && !ical.KnownZone(id) && len(zones) < maxZones && len(one.body) <= maxZoneBytes {
 					zones[id] = one.body
 				}
 			case "VEVENT":
 				key := "uid:" + id
 				if id == "" {
 					key = "text:" + string(one.mark)
+				}
+				if !one.changed {
+					// Badly made feeds give two events one UID. Both are there.
+					m := hash(one.mark)
+					if g := groups[hash([]byte(key))]; g != nil && g.master != "" {
+						if g.master == m {
+							return nil
+						}
+						if key += "\x00" + m; groups[hash([]byte(key))] != nil {
+							return nil
+						}
+					}
+					one.master = m
 				}
 				key = hash([]byte(key))
 				g := groups[key]
@@ -185,6 +202,9 @@ func split(raw []byte) ([]feedEvent, error) {
 					}
 					g = &group{}
 					groups[key], order = g, append(order, key)
+				}
+				if one.master != "" {
+					g.master = one.master
 				}
 				g.body, g.mark = append(g.body, one.body...), append(g.mark, one.mark...)
 				for _, z := range one.zones {
@@ -208,6 +228,7 @@ func split(raw []byte) ([]feedEvent, error) {
 				_, v, _ := bytes.Cut(l.raw, []byte(":"))
 				id = string(bytes.TrimSpace(unfolded(v)))
 			}
+			one.changed = one.changed || len(stack) == 2 && name == "RECURRENCE-ID"
 			if z := zoneOf(l.raw); z != "" && len(stack) == 2 && len(one.zones) < maxEventZones && !slices.Contains(one.zones, z) {
 				one.zones = append(one.zones, z)
 			}

@@ -233,7 +233,7 @@ func TestCalendarObjectsAndTheirChangeRows(t *testing.T) {
 	task := object("task", "", "")
 	task.NotEvent = true
 	save := func(gone []string, save ...CalendarObject) func(tx *UserTx) error {
-		return func(tx *UserTx) error { return tx.ChangeCalendarObjects(f.ctx, home, save, gone) }
+		return func(tx *UserTx) error { return tx.ChangeCalendarObjects(f.ctx, home, 0, save, gone) }
 	}
 	if n := f.changed(save(nil, june, forever, unreadable, task)); n != [2]int{0, 1} {
 		t.Errorf("new events logged %v, want one row for their calendar", n)
@@ -294,15 +294,28 @@ func TestCalendarObjectsAndTheirChangeRows(t *testing.T) {
 		return err
 	})
 
+	// A mark changes the ETag, and nothing that can be seen.
+	mark := CalendarObject{ID: june.ID, ETag: "marked", Mark: true}
+	if n := f.changed(save(nil, mark)); n[0] != 0 {
+		t.Errorf("a mark logged %v", n)
+	}
+	f.in(func(tx *UserTx) error {
+		o, _, err := tx.GetCalendarObject(f.ctx, june.ID)
+		if o.ETag != "marked" || o.Href != june.Href || !slices.Equal(o.RawCT, june.RawCT) || o.First == nil {
+			t.Errorf("after the mark: %+v", o)
+		}
+		return err
+	})
+
 	// How a sync ends is one row when it changed, and none when it didn't.
 	token := "t1"
 	for i, want := range []int{1, 0} {
-		if n := f.changed(func(tx *UserTx) error { return tx.FinishCalendarSync(f.ctx, home, &token, CalendarOK, "") }); n != [2]int{0, want} {
+		if n := f.changed(func(tx *UserTx) error { return tx.FinishCalendarSync(f.ctx, home, 0, &token, CalendarOK, "") }); n != [2]int{0, want} {
 			t.Errorf("finish %d logged %v", i, n)
 		}
 	}
 	f.in(func(tx *UserTx) error {
-		if err := tx.FinishCalendarSync(f.ctx, home, nil, CalendarError, "x"); err != nil {
+		if err := tx.FinishCalendarSync(f.ctx, home, 0, nil, CalendarError, "x"); err != nil {
 			return err
 		}
 		s, err := tx.ReadCalendarSync(f.ctx, home)
@@ -324,7 +337,7 @@ func TestCalendarObjectsAndTheirChangeRows(t *testing.T) {
 		if err := save(nil, june)(tx); !errors.Is(err, ErrCalendarNotSyncing) {
 			t.Errorf("storing into a calendar that is off: %v", err)
 		}
-		if err := tx.FinishCalendarSync(f.ctx, home, &token, CalendarOK, ""); !errors.Is(err, ErrCalendarNotSyncing) {
+		if err := tx.FinishCalendarSync(f.ctx, home, 0, &token, CalendarOK, ""); !errors.Is(err, ErrCalendarNotSyncing) {
 			t.Errorf("finishing a calendar that is off: %v", err)
 		}
 		_, err := tx.ReadCalendarSync(f.ctx, home)
@@ -334,8 +347,21 @@ func TestCalendarObjectsAndTheirChangeRows(t *testing.T) {
 		return nil
 	})
 	f.in(func(tx *UserTx) error { return f.sync(tx, home, true) })
+	// Nor when it is on again by then: what that sync knows is of the copy that is gone.
+	f.in(func(tx *UserTx) error {
+		if err := save(nil, june)(tx); !errors.Is(err, ErrCalendarNotSyncing) {
+			t.Errorf("storing for a copy that is gone: %v", err)
+		}
+		if err := tx.FinishCalendarSync(f.ctx, home, 0, &token, CalendarOK, ""); !errors.Is(err, ErrCalendarNotSyncing) {
+			t.Errorf("finishing for a copy that is gone: %v", err)
+		}
+		return nil
+	})
 	f.in(func(tx *UserTx) error {
 		s, err := tx.ReadCalendarSync(f.ctx, home)
+		if s.Generation != 1 || f.calendars(acct.ID)[homeCal].Generation != 1 {
+			t.Errorf("the second copy has generation %d", s.Generation)
+		}
 		if s.Token != "" || len(s.Objects) != 0 {
 			t.Errorf("on again, it must read everything: %+v", s)
 		}
@@ -353,7 +379,7 @@ func TestCalendarObjectsComeInPages(t *testing.T) {
 		save = append(save, CalendarObject{ID: NewULID(), Href: fmt.Sprint(homeCal, i), UID: fmt.Sprint(i), RawCT: []byte{1},
 			First: day(t, []string{"2026-06-01", "2026-06-02"}[i/(n-3)]), Last: day(t, "2026-06-03")})
 	}
-	f.in(func(tx *UserTx) error { return tx.ChangeCalendarObjects(f.ctx, home, save, nil) })
+	f.in(func(tx *UserTx) error { return tx.ChangeCalendarObjects(f.ctx, home, 0, save, nil) })
 	seen := map[string]int{}
 	for _, uid := range strings.Fields(f.between("2026-06-01", "2026-06-09")) {
 		seen[uid]++
@@ -368,12 +394,58 @@ func TestCalendarObjectsComeInPages(t *testing.T) {
 	}
 }
 
+// One request changes two calendars while a sync stores into the second: neither waits for the other
+// for ever.
+func TestChangingCalendarsDuringASync(t *testing.T) {
+	f := newCalendarFixture(t)
+	a, home := f.connected()
+	work := f.calendars(a.ID)[workCal].ID
+	f.in(func(tx *UserTx) error { return f.sync(tx, work, true) })
+	ctx, cancel := context.WithTimeout(f.ctx, 20*time.Second)
+	defer cancel()
+	shown := func(tx *UserTx, id ulid.ULID) error {
+		no := false
+		_, err := tx.UpdateCalendar(ctx, id, CalendarPatch{Shown: &no})
+		return err
+	}
+	started, synced := make(chan struct{}), make(chan error, 1)
+	go func() {
+		<-started
+		synced <- f.s.UserTx(ctx, f.aID, func(tx *UserTx) error {
+			return tx.ChangeCalendarObjects(ctx, work, 0, []CalendarObject{{ID: NewULID(), Href: "1", UID: "1", RawCT: []byte{1}}}, nil)
+		})
+	}()
+	if err := f.s.UserTx(ctx, f.aID, func(tx *UserTx) error {
+		if err := shown(tx, home); err != nil {
+			return err
+		}
+		close(started)
+		time.Sleep(500 * time.Millisecond) // the sync gets as far as it can
+		return shown(tx, work)
+	}); err != nil {
+		t.Errorf("the request: %v", err)
+	}
+	if err := <-synced; err != nil {
+		t.Errorf("the sync: %v", err)
+	}
+}
+
+// A long address can be an account's name, and there can be two of it.
+func TestALongFallbackName(t *testing.T) {
+	f := newCalendarFixture(t)
+	long := strings.Repeat("ä", 400)
+	for i := range 2 {
+		a := CalendarAccount{ID: NewULID(), Kind: CalendarServer, ServerURL: "https://dav.example.com/", Username: fmt.Sprint(i), SecretCT: []byte{1}}
+		f.in(func(tx *UserTx) error { return tx.CreateCalendarAccount(f.ctx, a, long, nil) })
+	}
+}
+
 // An ID that belongs to somebody else's event changes nothing of theirs.
 func TestCalendarObjectsOfAnotherUser(t *testing.T) {
 	f := newCalendarFixture(t)
 	_, home := f.connected()
 	mine := CalendarObject{ID: NewULID(), Href: homeCal + "1.ics", UID: "same", RawCT: []byte{1}, First: day(t, "2026-06-01"), Last: day(t, "2026-06-02")}
-	f.in(func(tx *UserTx) error { return tx.ChangeCalendarObjects(f.ctx, home, []CalendarObject{mine}, nil) })
+	f.in(func(tx *UserTx) error { return tx.ChangeCalendarObjects(f.ctx, home, 0, []CalendarObject{mine}, nil) })
 	if err := f.s.UserTx(f.ctx, f.bID, func(tx *UserTx) error {
 		if err := tx.CalendarObjectsBetween(f.ctx, nil, *day(t, "2026-06-01"), *day(t, "2026-06-02"), func(o CalendarObject) (bool, error) {
 			t.Errorf("the other user's window has %+v", o)
@@ -387,7 +459,7 @@ func TestCalendarObjectsOfAnotherUser(t *testing.T) {
 		if _, found, err := tx.GetCalendarObject(f.ctx, mine.ID); err != nil || found {
 			t.Errorf("by ID: %v, %v", found, err)
 		}
-		if err := tx.ChangeCalendarObjects(f.ctx, home, nil, []string{mine.Href}); !errors.Is(err, ErrCalendarNotSyncing) {
+		if err := tx.ChangeCalendarObjects(f.ctx, home, 0, nil, []string{mine.Href}); !errors.Is(err, ErrCalendarNotSyncing) {
 			t.Errorf("removing from a stranger's calendar: %v", err)
 		}
 		if found, err := tx.DeleteCalendarAccount(f.ctx, home); found || err != nil {

@@ -485,8 +485,12 @@ func (a *API) calendarEventBetween(ctx context.Context, userID ulid.ULID, rawArg
 		slog.ErrorContext(ctx, "calendar: window could not be read", "error", err)
 		return nil, &MethodError{Type: errServerFail, Description: "the calendars could not be read"}
 	}
+	incomplete := make([]string, len(win.Incomplete))
+	for i, c := range win.Incomplete {
+		incomplete[i] = c.String()
+	}
 	return mustMarshal(map[string]any{"accountId": userID.String(), "calendarState": encodeState(state),
-		"list": mapObjects(win.Events, calendarEventObject), "isIncomplete": win.Incomplete}), nil
+		"list": mapObjects(win.Events, calendarEventObject), "incompleteCalendarIds": incomplete}), nil
 }
 
 // calendarEventObject: a day is a date, and a time an instant. Their end is the first moment

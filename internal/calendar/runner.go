@@ -177,7 +177,7 @@ func (r *Runner) account(ctx context.Context, user ulid.ULID, a store.CalendarAc
 		// The calendar's own trouble. The account's others go on.
 		log.WarnContext(ctx, "calendar not synced", "calendar", c.ID.String(), "error", err)
 		if err := r.Store.UserTx(ctx, user, func(tx *store.UserTx) error {
-			return tx.FinishCalendarSync(ctx, c.ID, nil, store.CalendarError, detail)
+			return tx.FinishCalendarSync(ctx, c.ID, c.Generation, nil, store.CalendarError, detail)
 		}); err != nil && !errors.Is(err, store.ErrCalendarNotSyncing) {
 			return err
 		}

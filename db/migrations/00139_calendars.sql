@@ -57,6 +57,8 @@ CREATE TABLE app.calendars (
   read_only     boolean NOT NULL DEFAULT false,
   -- RFC 6578 for a server; for a link, what the last answer was marked with. '' = read it all.
   sync_token    text NOT NULL DEFAULT '',
+  -- Goes up when the copy is removed, so a sync that began before can't add to the next one.
+  generation    integer NOT NULL DEFAULT 0,
   state         text NOT NULL DEFAULT 'idle' CHECK (state IN ('idle', 'ok', 'error')),
   state_detail  text NOT NULL DEFAULT '',
   last_synced_at timestamptz,

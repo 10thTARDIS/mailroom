@@ -25,13 +25,18 @@ type CalendarObject struct {
 	First, Last *time.Time
 	// NotEvent: it is a task or a note.
 	NotEvent bool
+	// Bytes is how much RawCT takes up, where that is not read (CalendarSync).
+	Bytes int64
+	// Mark stores only the ETag, of an object that is there: the version stays.
+	Mark bool
 }
 
-// CalendarSync is where the last sync of a calendar left off. Its objects have an ID, an Href
-// and an ETag only.
+// CalendarSync is where the last sync of a calendar left off. Its objects have an ID, an Href,
+// an ETag and Bytes only.
 type CalendarSync struct {
-	Token   string
-	Objects []CalendarObject
+	Token      string
+	Generation int
+	Objects    []CalendarObject
 	// Bytes is how much the objects take up.
 	Bytes int64
 }
@@ -39,22 +44,22 @@ type CalendarSync struct {
 // ReadCalendarSync reads it.
 func (tx *UserTx) ReadCalendarSync(ctx context.Context, calendar ulid.ULID) (out CalendarSync, err error) {
 	if err := tx.tx.QueryRow(ctx, `
-		SELECT sync_token, (SELECT COALESCE(sum(octet_length(raw_ct)), 0) FROM app.calendar_objects o
+		SELECT sync_token, generation, (SELECT COALESCE(sum(octet_length(raw_ct)), 0) FROM app.calendar_objects o
 		                     WHERE o.user_id = c.user_id AND o.calendar_id = c.id)
 		  FROM app.calendars c WHERE user_id = $1 AND id = $2 AND sync_enabled`,
-		tx.userID.String(), calendar.String()).Scan(&out.Token, &out.Bytes); isNoRows(err) {
+		tx.userID.String(), calendar.String()).Scan(&out.Token, &out.Generation, &out.Bytes); isNoRows(err) {
 		return out, ErrCalendarNotSyncing
 	} else if err != nil {
 		return out, fmt.Errorf("store: read calendar sync: %w", err)
 	}
-	rows, err := tx.tx.Query(ctx, `SELECT id, href, etag FROM app.calendar_objects WHERE user_id = $1 AND calendar_id = $2 ORDER BY href`,
+	rows, err := tx.tx.Query(ctx, `SELECT id, href, etag, octet_length(raw_ct) FROM app.calendar_objects WHERE user_id = $1 AND calendar_id = $2 ORDER BY href`,
 		tx.userID.String(), calendar.String())
 	if err != nil {
 		return out, fmt.Errorf("store: read calendar objects: %w", err)
 	}
 	out.Objects, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (o CalendarObject, err error) {
 		var id string
-		if err = row.Scan(&id, &o.Href, &o.ETag); err == nil {
+		if err = row.Scan(&id, &o.Href, &o.ETag, &o.Bytes); err == nil {
 			o.ID, err = ulid.Parse(id)
 		}
 		o.Calendar = calendar
@@ -68,13 +73,17 @@ func (tx *UserTx) ReadCalendarSync(ctx context.Context, calendar ulid.ULID) (out
 
 // ChangeCalendarObjects stores the given versions of objects and removes those at the addresses
 // in gone, with one change row for the calendar if that changed anything. An object is stored
-// under the ID it has already, since RawCT is sealed to it; a new one brings its own.
-func (tx *UserTx) ChangeCalendarObjects(ctx context.Context, calendar ulid.ULID, save []CalendarObject, gone []string) error {
+// under the ID it has already, since RawCT is sealed to it; a new one brings its own. generation is
+// the one the sync began with: ErrCalendarNotSyncing when that copy is gone.
+func (tx *UserTx) ChangeCalendarObjects(ctx context.Context, calendar ulid.ULID, generation int, save []CalendarObject, gone []string) error {
+	if err := tx.lockCalendars(ctx); err != nil {
+		return err
+	}
 	return tx.inSavepoint(ctx, func() error {
 		// Held until the end, so that switching the calendar off or disconnecting it waits, and
 		// then removes these too.
-		if err := tx.tx.QueryRow(ctx, `SELECT FROM app.calendars WHERE user_id = $1 AND id = $2 AND sync_enabled FOR NO KEY UPDATE`,
-			tx.userID.String(), calendar.String()).Scan(); isNoRows(err) {
+		if err := tx.tx.QueryRow(ctx, `SELECT FROM app.calendars WHERE user_id = $1 AND id = $2 AND sync_enabled AND generation = $3 FOR NO KEY UPDATE`,
+			tx.userID.String(), calendar.String(), generation).Scan(); isNoRows(err) {
 			return ErrCalendarNotSyncing
 		} else if err != nil {
 			return fmt.Errorf("store: hold a calendar: %w", err)
@@ -89,6 +98,13 @@ func (tx *UserTx) ChangeCalendarObjects(ctx context.Context, calendar ulid.ULID,
 			changed += tag.RowsAffected()
 		}
 		for _, o := range save {
+			if o.Mark {
+				if _, err := tx.tx.Exec(ctx, `UPDATE app.calendar_objects SET etag = $4 WHERE user_id = $1 AND calendar_id = $2 AND id = $3`,
+					tx.userID.String(), calendar.String(), o.ID.String(), storable(o.ETag)); err != nil {
+					return fmt.Errorf("store: mark a calendar object: %w", err)
+				}
+				continue
+			}
 			tag, err := tx.tx.Exec(ctx, `
 				INSERT INTO app.calendar_objects AS o (id, user_id, calendar_id, href, uid, etag, raw_ct, first_at, last_at, is_event)
 				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
@@ -118,17 +134,17 @@ func storable(s string) string {
 
 // FinishCalendarSync records how a sync of a calendar ended. A nil token leaves the one from
 // the last complete sync.
-func (tx *UserTx) FinishCalendarSync(ctx context.Context, calendar ulid.ULID, token *string, state, detail string) error {
+func (tx *UserTx) FinishCalendarSync(ctx context.Context, calendar ulid.ULID, generation int, token *string, state, detail string) error {
 	return tx.calendarSavepoint(ctx, "finish syncing", func() error {
 		var changed bool
 		if err := tx.tx.QueryRow(ctx, `
-			WITH old AS (SELECT id, state, state_detail, last_synced_at FROM app.calendars WHERE user_id = $1 AND id = $2 AND sync_enabled FOR UPDATE)
+			WITH old AS (SELECT id, state, state_detail, last_synced_at FROM app.calendars WHERE user_id = $1 AND id = $2 AND sync_enabled AND generation = $6 FOR UPDATE)
 			UPDATE app.calendars c
 			   SET sync_token = COALESCE($3, c.sync_token), state = $4, state_detail = $5,
 			       last_synced_at = CASE WHEN $4 = 'ok' THEN now() ELSE c.last_synced_at END
 			  FROM old WHERE c.user_id = $1 AND c.id = old.id
 			RETURNING (old.state, old.state_detail) IS DISTINCT FROM (c.state, c.state_detail)`,
-			tx.userID.String(), calendar.String(), token, state, detail).Scan(&changed); isNoRows(err) {
+			tx.userID.String(), calendar.String(), token, state, detail, generation).Scan(&changed); isNoRows(err) {
 			return ErrCalendarNotSyncing
 		} else if err != nil {
 			return err

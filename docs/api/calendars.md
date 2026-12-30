@@ -187,11 +187,12 @@ What happens in a stretch of time, with each day of a repeating event by itself.
 | `calendarIds` | Id[] or null | Only these. Left out or null: every calendar Mailroom has a copy of, shown or not. |
 
 **Response**: `accountId`, `calendarState` (the state of `Calendar` it belongs to), `list` (by
-start) and `isIncomplete`.
+start) and `incompleteCalendarIds`.
 
-**`isIncomplete`** means that something is missing, or may be: there is too much, or an event
-repeats in a way Mailroom doesn't follow. Such an event is there once, at its start. Tell the
-person.
+**`incompleteCalendarIds`** are the calendars of which something is missing, or may be: there is too
+much in one, or an event repeats in a way Mailroom doesn't follow. Such an event is there once, at
+its start. Tell the person which calendars they are. The others are whole: a calendar with too much
+in it takes nothing from them.
 
 | Property | Type | Description |
 |---|---|---|

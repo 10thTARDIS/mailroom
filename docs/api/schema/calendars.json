@@ -581,8 +581,11 @@
        "$ref": "#/$defs/CalendarEvent"
       }
      },
-     "isIncomplete": {
-      "type": "boolean"
+     "incompleteCalendarIds": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
      }
     },
     "additionalProperties": true,
@@ -590,7 +593,7 @@
      "accountId",
      "calendarState",
      "list",
-     "isIncomplete"
+     "incompleteCalendarIds"
     ]
    }
   }

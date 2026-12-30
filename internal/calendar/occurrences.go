@@ -74,6 +74,8 @@ func Occurrences(cal *ical.Component, from, to time.Time, reader *time.Location)
 			changed[uid] = append(changed[uid], e)
 		} else if _, twice := masters[uid]; !twice {
 			masters[uid] = e
+		} else {
+			res.Incomplete = true
 		}
 	}
 	add := func(e event, start, original time.Time, recurring bool) {

@@ -322,7 +322,7 @@ func (h *calHarness) event(cal ulid.ULID, lines string) ulid.ULID {
 	first, last, _ := calendar.Span(parsed)
 	o.First, o.Last = &first, last
 	h.tx(func(tx *store.UserTx) error {
-		return tx.ChangeCalendarObjects(context.Background(), cal, []store.CalendarObject{o}, nil)
+		return tx.ChangeCalendarObjects(context.Background(), cal, 0, []store.CalendarObject{o}, nil)
 	})
 	return o.ID
 }
@@ -368,7 +368,7 @@ func TestWhatHappensBetween(t *testing.T) {
 		"Standup, short 2026-03-29T07:00:00Z-2026-03-29T07:30:00Z"; got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
-	if res["isIncomplete"] != false {
+	if fmt.Sprint(res["incompleteCalendarIds"]) != "[]" {
 		t.Error("said to be incomplete")
 	}
 	first, second := res["list"].([]any)[0].(map[string]any), res["list"].([]any)[1].(map[string]any)
@@ -389,8 +389,8 @@ func TestWhatHappensBetween(t *testing.T) {
 	was := res["calendarState"]
 	h.event(home, "DTSTART:20260328T200000Z\nRRULE:FREQ=HOURLY\nSUMMARY:Odd")
 	got, res = between(map[string]any{})
-	if res["calendarState"] == was || res["isIncomplete"] != true || strings.Count(got, "Odd") != 1 {
-		t.Errorf("an event that can't be followed: %v, %v, %s", res["calendarState"], res["isIncomplete"], got)
+	if res["calendarState"] == was || fmt.Sprint(res["incompleteCalendarIds"]) != fmt.Sprint([]string{home.String()}) || strings.Count(got, "Odd") != 1 {
+		t.Errorf("an event that can't be followed: %v, %v, %s", res["calendarState"], res["incompleteCalendarIds"], got)
 	}
 	changes := h.call(h.api.calendarChanges, map[string]any{"sinceState": was})
 	if !strInArr(changes["updated"], home.String()) || strInArr(changes["updated"], work.String()) {

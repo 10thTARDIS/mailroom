@@ -93,6 +93,8 @@ type Calendar struct {
 	LastSyncedAt *time.Time
 	// Unreadable is how many of its events can't be shown.
 	Unreadable int
+	// Generation is of the copy: a sync is good only for the one it began with.
+	Generation int
 }
 
 // FoundCalendar is a calendar as the server lists it.
@@ -142,7 +144,7 @@ func (tx *UserTx) ListCalendars(ctx context.Context) ([]Calendar, error) {
 	rows, err := tx.tx.Query(ctx, `
 		SELECT c.id, c.account_id, c.href, c.name, c.color, c.sync_enabled, c.shown, c.read_only, c.state, c.state_detail,
 		       c.last_synced_at, (SELECT count(*) FROM app.calendar_objects o
-		                           WHERE o.user_id = $1 AND o.calendar_id = c.id AND o.is_event AND o.first_at IS NULL)
+		                           WHERE o.user_id = $1 AND o.calendar_id = c.id AND o.is_event AND o.first_at IS NULL), c.generation
 		  FROM app.calendars c WHERE c.user_id = $1 ORDER BY c.account_id, lower(c.name), c.id`, tx.userID.String())
 	if err != nil {
 		return nil, fmt.Errorf("store: list calendars: %w", err)
@@ -150,7 +152,7 @@ func (tx *UserTx) ListCalendars(ctx context.Context) ([]Calendar, error) {
 	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (c Calendar, err error) {
 		var id, account string
 		if err = row.Scan(&id, &account, &c.Href, &c.Name, &c.Color, &c.SyncEnabled, &c.Shown, &c.ReadOnly,
-			&c.State, &c.StateDetail, &c.LastSyncedAt, &c.Unreadable); err != nil {
+			&c.State, &c.StateDetail, &c.LastSyncedAt, &c.Unreadable, &c.Generation); err != nil {
 			return c, err
 		}
 		if c.ID, err = ulid.Parse(id); err == nil {
@@ -184,6 +186,9 @@ func (tx *UserTx) CreateCalendarAccount(ctx context.Context, a CalendarAccount, 
 		return fmt.Errorf("%w: at most %d accounts", ErrCalendarLimit, MaxCalendarAccounts)
 	}
 	if a.Name == "" {
+		if r := []rune(fallbackName); len(r) > 190 { // room for the number
+			fallbackName = string(r[:190])
+		}
 		a.Name = fallbackName
 		for n := 2; names[a.Name]; n++ {
 			a.Name = fmt.Sprintf("%s (%d)", fallbackName, n)
@@ -322,6 +327,7 @@ func (tx *UserTx) UpdateCalendar(ctx context.Context, id ulid.ULID, p CalendarPa
 		if _, err := tx.tx.Exec(ctx, `
 			UPDATE app.calendars SET sync_enabled = $3, shown = $4,
 			       sync_token = CASE WHEN $3 THEN sync_token ELSE '' END,
+			       generation = generation + CASE WHEN $3 THEN 0 ELSE 1 END,
 			       state = CASE WHEN $3 THEN state ELSE 'idle' END,
 			       state_detail = CASE WHEN $3 THEN state_detail ELSE '' END,
 			       last_synced_at = CASE WHEN $3 THEN last_synced_at END
@@ -407,9 +413,22 @@ func (tx *UserTx) calendarIDs(ctx context.Context, sql string, args ...any) ([]u
 	return collectULIDs(rows)
 }
 
+// lockCalendars makes the user's calendars change one transaction at a time. A change takes a
+// calendar and then the change log's counter, and one transaction can make several: two of them
+// would wait for each other.
+func (tx *UserTx) lockCalendars(ctx context.Context) error {
+	if _, err := tx.tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('calendars:' || $1, 0))`, tx.userID.String()); err != nil {
+		return fmt.Errorf("store: lock calendars: %w", err)
+	}
+	return nil
+}
+
 // calendarSavepoint runs fn so that a refusal leaves the transaction usable for the other
 // objects of the same call.
 func (tx *UserTx) calendarSavepoint(ctx context.Context, what string, fn func() error) error {
+	if err := tx.lockCalendars(ctx); err != nil {
+		return err
+	}
 	err := tx.inSavepoint(ctx, fn)
 	switch {
 	case err == nil:

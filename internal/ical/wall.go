@@ -101,7 +101,13 @@ func (z *Zones) find(tzid string) zone {
 }
 
 // Cost is how much work Instant is, against 1 for a zone Mailroom knows.
-func (w Wall) Cost() int { return 1 + len(w.zone.obs) }
+func (w Wall) Cost() int {
+	n := 1 + len(w.zone.obs)
+	for _, o := range w.zone.obs {
+		n += len(o.dates)
+	}
+	return n
+}
 
 // Instant is wall as an instant under w's zone. reader is the zone of a floating time.
 //
@@ -141,4 +147,10 @@ func Text(p *Property, limit int) string {
 		return ""
 	}
 	return cleanText(unescapeText(p.Value), limit)
+}
+
+// KnownZone: Mailroom has the rules of this zone, and uses them and not the calendar's own.
+func KnownZone(tzid string) bool {
+	loc, _ := ianaZone(tzid)
+	return loc != nil
 }

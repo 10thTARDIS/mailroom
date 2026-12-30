@@ -218,7 +218,7 @@ func TestSyncingWithAServer(t *testing.T) {
 	f.srv.put("c", `"1"`, "c1")
 	f.srv.put("d", `"1"`, "d1")
 	f.srv.broken[home+"c"] = errors.New("500")
-	f.want("one with trouble", 1, 0, "a2 d1")
+	f.want("one with trouble", 2, 0, "a2 d1")
 	if f.token() != before {
 		t.Error("the token moved past an event that was not fetched")
 	}
@@ -237,6 +237,63 @@ func TestSyncingWithAServer(t *testing.T) {
 	if got := f.srv.asked[len(f.srv.asked)-1]; got != last {
 		t.Errorf("asked since %q, want %q", got, last)
 	}
+}
+
+// An event the server never gives is asked for twice, and then the person is told.
+func TestAnEventTheServerNeverGives(t *testing.T) {
+	f := newFixture(t, store.CalendarServer, "pw")
+	f.srv.put("a", `"1"`, "a1")
+	f.srv.put("b", `"1"`, "b1")
+	f.want("first", 2, 0, "a1 b1")
+	f.srv.put("a", `"2"`, "a2")
+	f.srv.put("c", `"1"`, "c1")
+	f.srv.broken = map[string]error{home + "a": errors.New("500"), home + "c": errors.New("500")}
+	step := func(name string, notFetched, unreadable int, moves bool, events string) {
+		t.Helper()
+		before := f.token()
+		r, err := f.sync()
+		if err != nil || r.NotFetched != notFetched || f.calendar().Unreadable != unreadable || (f.token() != before) != moves {
+			t.Errorf("%s: %+v, %v, %d unreadable, token moved %v", name, r, err, f.calendar().Unreadable, f.token() != before)
+		}
+		if got := f.january(); got != events {
+			t.Errorf("%s: %q, want %q", name, got, events)
+		}
+	}
+	step("once", 2, 1, false, "a1 b1")
+	step("twice", 0, 2, true, "b1")
+	f.srv.read = 0
+	step("settled", 0, 2, true, "b1")
+	if f.srv.read != 0 {
+		t.Errorf("still asked %d times", f.srv.read)
+	}
+	f.srv.broken = nil
+	f.srv.put("a", `"3"`, "a3")
+	f.srv.put("c", `"2"`, "c2")
+	step("a new version", 0, 0, true, "a3 b1 c2")
+}
+
+// Off and on again during a sync: what it stores and its token are of the copy that is gone.
+func TestACopyThatWasRemovedDuringTheSync(t *testing.T) {
+	f := newFixture(t, store.CalendarServer, "pw")
+	f.srv.put("a", `"1"`, "a1")
+	s, token, err := newSyncRun(f.ctx, f.st, fixedKey{}, f.user, f.calendar())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.seal.Close()
+	for _, on := range []bool{false, true} {
+		f.tx(func(tx *store.UserTx) error {
+			_, err := tx.UpdateCalendar(f.ctx, s.calendar.ID, store.CalendarPatch{SyncEnabled: &on})
+			return err
+		})
+	}
+	if err := s.server(f.ctx, f.srv, token); !errors.Is(err, store.ErrCalendarNotSyncing) {
+		t.Errorf("got %v", err)
+	}
+	if f.token() != "" || f.january() != "" {
+		t.Errorf("token %q, events %q", f.token(), f.january())
+	}
+	f.want("the next one", 1, 0, "a1")
 }
 
 func TestAFirstListingMustBeWhole(t *testing.T) {
@@ -334,11 +391,94 @@ func TestAWindowHasALimit(t *testing.T) {
 	}
 	f.tx(func(tx *store.UserTx) error {
 		w, err := ReadWindow(f.ctx, tx, fixedKey{}, f.user, nil, at(t, "2026-01-01"), at(t, "2026-02-01"), time.UTC)
-		if n := len(w.Events); !w.Incomplete || n < 200 || n > 268 {
+		if n := len(w.Events); len(w.Incomplete) != 1 || n < 200 || n > 268 {
 			t.Errorf("%d events, incomplete %v", n, w.Incomplete)
 		}
 		return err
 	})
+}
+
+// One calendar with too much in it takes nothing from the others, wherever it is in the list.
+func TestACalendarTakesOnlyItsShare(t *testing.T) {
+	f := newFixture(t, store.CalendarServer, "pw")
+	on := true
+	var ids []ulid.ULID
+	f.tx(func(tx *store.UserTx) error {
+		a := f.a
+		a.ID, a.Username = store.NewULID(), "other"
+		if err := tx.CreateCalendarAccount(f.ctx, a, "y", []store.FoundCalendar{{Href: "1", Name: "A"}, {Href: "2", Name: "B"}, {Href: "3", Name: "C"}, {Href: "4", Name: "Off"}}); err != nil {
+			return err
+		}
+		all, err := tx.ListCalendars(f.ctx)
+		for _, c := range all {
+			if c.AccountID != a.ID || c.Name == "Off" {
+				continue
+			}
+			if _, err := tx.UpdateCalendar(f.ctx, c.ID, store.CalendarPatch{SyncEnabled: &on}); err != nil {
+				return err
+			}
+			ids = append(ids, c.ID)
+		}
+		return err
+	})
+	seal, err := NewSealer(f.ctx, fixedKey{}, f.user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer seal.Close()
+	fill := func(id ulid.ULID, n int) (size int) {
+		var save []store.CalendarObject
+		start := at(t, "2026-01-05")
+		for i := range n {
+			o := store.CalendarObject{ID: store.NewULID(), Href: fmt.Sprint(i), UID: fmt.Sprint(i), First: &start, Last: &start}
+			raw := "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:u\r\nDTSTART:20260105T000000Z\r\nSUMMARY:x\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+			if o.RawCT, err = seal.SealEvent(o.ID, []byte(raw)); err != nil {
+				t.Fatal(err)
+			}
+			size = len(o.RawCT)
+			save = append(save, o)
+		}
+		f.tx(func(tx *store.UserTx) error { return tx.ChangeCalendarObjects(f.ctx, id, 0, save, nil) })
+		return size
+	}
+	fill(ids[1], 40)
+	fill(ids[2], 5)
+	size := fill(ids[0], 200)
+	for name, c := range map[string]struct {
+		most limits
+		want [3]int
+		cut  []ulid.ULID
+	}{
+		"room for all":   {limits{1000, 1 << 20, time.Minute}, [3]int{200, 40, 5}, nil},
+		"events":         {limits{100, 1 << 20, time.Minute}, [3]int{55, 40, 5}, ids[:1]},
+		"bytes":          {limits{1000, 300 * size, time.Minute}, [3]int{180, 40, 5}, ids[:1]},
+		"two cut":        {limits{61, 1 << 20, time.Minute}, [3]int{28, 30, 5}, ids[:2]},
+		"nothing at all": {limits{1000, 1 << 20, 0}, [3]int{}, ids},
+	} {
+		f.tx(func(tx *store.UserTx) error {
+			w, err := readWindow(f.ctx, tx, fixedKey{}, f.user, nil, at(t, "2026-01-01"), at(t, "2026-02-01"), time.UTC, c.most)
+			var got [3]int
+			for _, e := range w.Events {
+				got[slices.Index(ids, e.Calendar)]++
+			}
+			t.Logf("%s: %v", name, got)
+			ok := slices.Equal(w.Incomplete, c.cut)
+			if name == "nothing at all" { // the empty calendar of the fixture is whole
+				ok = len(w.Incomplete) == 3
+			}
+			for i := range got {
+				if i == 0 && name == "bytes" {
+					ok = ok && got[0] >= 100 && got[0] < 200 // its first turn was paid for too
+				} else {
+					ok = ok && got[i] == c.want[i]
+				}
+			}
+			if !ok {
+				t.Errorf("%s: %v of %v, incomplete %v", name, got, c.want, w.Incomplete)
+			}
+			return err
+		})
+	}
 }
 
 func TestACalendarHasALimit(t *testing.T) {
@@ -352,6 +492,23 @@ func TestACalendarHasALimit(t *testing.T) {
 	s.limit = 100
 	if err := s.server(f.ctx, f.srv, ""); !errors.Is(err, ErrTooLarge) {
 		t.Errorf("got %v", err)
+	}
+
+	// A new version takes the place of the old one, and counts once.
+	if r, err := f.sync(); err != nil || r.Saved != 1 {
+		t.Fatal(r, err)
+	}
+	for i := range 3 {
+		f.srv.put("a", fmt.Sprintf(`"n%d"`, i), "a2")
+		s, token, err := newSyncRun(f.ctx, f.st, fixedKey{}, f.user, f.calendar())
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.limit = s.bytes + 20
+		if err := s.server(f.ctx, f.srv, token); err != nil {
+			t.Errorf("version %d: %v", i, err)
+		}
+		s.seal.Close()
 	}
 }
 
@@ -369,7 +526,7 @@ func TestTheSchedule(t *testing.T) {
 						return Report{}, fail
 					}
 					return Report{}, f.st.UserTx(f.ctx, f.user, func(tx *store.UserTx) error {
-						return tx.FinishCalendarSync(f.ctx, c.ID, nil, store.CalendarOK, "")
+						return tx.FinishCalendarSync(f.ctx, c.ID, c.Generation, nil, store.CalendarOK, "")
 					})
 				}}
 			step := func(name string, later time.Duration, wantRuns int, account, calendar string) {

@@ -113,6 +113,65 @@ func TestSplittingAFeed(t *testing.T) {
 	}
 }
 
+// Two events with one UID are both there, and the same one twice is there once.
+func TestEventsThatShareAUID(t *testing.T) {
+	one := func(day, summary string) string {
+		return "BEGIN:VEVENT\nUID:same\nDTSTART:202601" + day + "T090000Z\nSUMMARY:" + summary + "\nEND:VEVENT\n"
+	}
+	all := func(s string) map[string]string {
+		t.Helper()
+		events, err := split(crlf("BEGIN:VCALENDAR\n" + s + "END:VCALENDAR\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]string{}
+		for _, e := range events {
+			cal, err := ical.Parse(e.raw())
+			if err != nil {
+				t.Fatal(err)
+			}
+			days, res := in(t, cal, "2026-01-01", "2026-02-01")
+			if res.Incomplete {
+				t.Errorf("%s is incomplete", days)
+			}
+			out[days] = e.Key
+		}
+		if len(out) != len(events) {
+			t.Errorf("%d events, %d of them different", len(events), len(out))
+		}
+		return out
+	}
+	if got := all(one("05", "a") + one("06", "b") + one("05", "a") + one("06", "b") + one("07", "c")); len(got) != 3 {
+		t.Errorf("%v", got)
+	}
+	// A changed day before or after its event belongs to it.
+	changed := strings.Replace(one("05", "moved"), "DTSTART:20260105T09", "RECURRENCE-ID:20260105T090000Z\nDTSTART:20260105T11", 1)
+	repeats := strings.Replace(one("05", "a"), "SUMMARY", "RRULE:FREQ=DAILY;COUNT=2\nSUMMARY", 1)
+	for _, s := range []string{changed + repeats, repeats + changed} {
+		if got := all(s); len(got) != 1 || got["2026-01-05T11:00 2026-01-06T09:00"] == "" {
+			t.Errorf("%v", got)
+		}
+	}
+	// On a server they come as one object, and only one of them is shown.
+	cal := parsed(t, one("05", "a")+one("06", "b"))
+	if days, res := in(t, cal, "2026-01-01", "2026-02-01"); !strings.HasPrefix(days, "2026-01-05") || !res.Incomplete {
+		t.Errorf("%s, %v", days, res.Incomplete)
+	}
+}
+
+// A zone that Mailroom has the rules of is not stored with each event.
+func TestKnownZonesAreNotStored(t *testing.T) {
+	for zone, stored := range map[string]bool{"Europe/Berlin": false, "Office": true} {
+		events, err := split(crlf(strings.ReplaceAll(feed, "Office", zone)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(string(events[0].raw()), "VTIMEZONE"); got != stored {
+			t.Errorf("%s: stored %v", zone, got)
+		}
+	}
+}
+
 func TestWhatIsNotAFeed(t *testing.T) {
 	whole := string(crlf(feed))
 	for name, s := range map[string]string{

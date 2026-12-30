@@ -46,7 +46,7 @@ type Link interface {
 type Report struct {
 	Listed, Saved, Removed int
 	// NotFetched are events the server listed and then had trouble with. The next sync asks for
-	// them again.
+	// them again, once: after that they are among Unreadable.
 	NotFetched int
 	// Unreadable are among Saved: kept, counted, and not shown.
 	Unreadable int
@@ -79,6 +79,7 @@ func newSyncRun(ctx context.Context, st *store.Store, keys crypto.KeyProvider, u
 	if err != nil {
 		return nil, "", err
 	}
+	c.Generation = before.Generation
 	s := &syncRun{st: st, seal: seal, user: user, calendar: c, bytes: before.Bytes, limit: maxCalendarBytes, had: map[string]store.CalendarObject{}}
 	for _, o := range before.Objects {
 		s.had[o.Href] = o
@@ -121,8 +122,7 @@ func (s *syncRun) server(ctx context.Context, server Server, token string) error
 		case c.Gone:
 			return s.remove(ctx, c.URL)
 		case c.Err != nil:
-			s.r.NotFetched++
-			return nil
+			return s.failed(ctx, c.URL, etags[c.URL], false)
 		}
 		// The listing's when the answer had none. If the event changed in between, that is out of
 		// date, and the event is read again.
@@ -153,7 +153,9 @@ func (s *syncRun) server(ctx context.Context, server Server, token string) error
 				return err
 			}
 		case c.Err != nil:
-			s.r.NotFetched++
+			if err := s.failed(ctx, url, "", true); err != nil {
+				return err
+			}
 		default:
 			if err := s.keep(ctx, url, c.ETag, c.Raw); err != nil {
 				return err
@@ -207,6 +209,28 @@ func (s *syncRun) feed(ctx context.Context, feed carddav.Feed) error {
 	return s.finish(ctx, feed.Mark)
 }
 
+// failedMark is before the ETag of a version that could not be fetched.
+const failedMark = "failed:"
+
+// failed is for an event the server names and doesn't give. The first time, what Mailroom has of
+// it stays, and the next sync asks again. The second time it is settled: without a word the
+// person would never know that something is missing, and the server would be asked for ever.
+func (s *syncRun) failed(ctx context.Context, href, etag string, gone bool) error {
+	had, ok := s.had[href]
+	switch {
+	case ok && had.ETag == failedMark+etag && gone:
+		return s.remove(ctx, href)
+	case ok && had.ETag == failedMark+etag:
+		return s.keep(ctx, href, etag, nil)
+	case ok:
+		s.r.NotFetched++
+		s.save = append(s.save, store.CalendarObject{ID: had.ID, ETag: failedMark + etag, Mark: true})
+		return s.flush(ctx, syncBatch)
+	}
+	s.r.NotFetched++
+	return s.keep(ctx, href, failedMark+etag, nil)
+}
+
 // keep stores a version of an event. One that can't be read is kept too, and counted: the
 // person is told that something is missing.
 func (s *syncRun) keep(ctx context.Context, href, etag string, raw []byte) error {
@@ -232,8 +256,7 @@ func (s *syncRun) keep(ctx context.Context, href, etag string, raw []byte) error
 	if o.RawCT, err = s.seal.SealEvent(o.ID, raw); err != nil {
 		return err
 	}
-	// What it had is not taken off: too much is the safe side, and the next run counts anew.
-	if s.bytes += int64(len(o.RawCT)); s.bytes > s.limit {
+	if s.bytes += int64(len(o.RawCT)) - s.had[href].Bytes; s.bytes > s.limit {
 		return ErrTooLarge
 	}
 	s.save = append(s.save, o)
@@ -255,7 +278,7 @@ func (s *syncRun) flush(ctx context.Context, from int) error {
 		return nil
 	}
 	err := s.st.UserTx(ctx, s.user, func(tx *store.UserTx) error {
-		return tx.ChangeCalendarObjects(ctx, s.calendar.ID, s.save, s.gone)
+		return tx.ChangeCalendarObjects(ctx, s.calendar.ID, s.calendar.Generation, s.save, s.gone)
 	})
 	s.save, s.gone = nil, nil
 	return err
@@ -272,6 +295,6 @@ func (s *syncRun) finish(ctx context.Context, token string) error {
 		next = nil
 	}
 	return s.st.UserTx(ctx, s.user, func(tx *store.UserTx) error {
-		return tx.FinishCalendarSync(ctx, s.calendar.ID, next, store.CalendarOK, "")
+		return tx.FinishCalendarSync(ctx, s.calendar.ID, s.calendar.Generation, next, store.CalendarOK, "")
 	})
 }

@@ -35,6 +35,8 @@ The first draft had only the agenda. The grids were chosen as well. They show th
 
 *Rejected:* a library for the rules. The one we looked at in ADR-033 has no ceiling on its work, and the rules people use are about 300 lines. The results are compared with another program's, for hundreds of rules.
 
+Each calendar has its share of the ceilings of a window. One that needs more gets another turn with what the others left. A subscription that is far too large, by accident or on purpose, takes nothing from the person's own calendars, and the answer names the calendars that are not whole.
+
 ### 5. One client for calendars and address books
 
 CalDAV is CardDAV with other names in it. So the client of ADR-066 does both, and where the password may go, what lies inside a collection and how much a server may send are decided once. A list of tasks is a calendar to a server, and is left out. A calendar has at most 20,000 entries.
@@ -45,6 +47,9 @@ CalDAV is CardDAV with other names in it. So the client of ADR-066 does both, an
 - An event has no type of its own in the change log. It is part of its calendar, and a sync appends one row for the calendar for each batch it stores. A client asks for its window again. One row for each event would be thousands for a first sync.
 - A listing alone never removes an event. The event is asked for by itself first, since a server that is being restored lists little.
 - An event that can't be read is kept and counted, and the person is told. Tasks and notes in a calendar are not counted.
+- An event the server names and then doesn't give is asked for once more at the next sync. After that it counts as one that can't be read. Otherwise one broken event would keep the calendar at its old place for ever, and nobody would know.
+- Switching a calendar off removes its copy, and each copy has a number. A sync that began with an earlier copy can't add to the next one.
+- Badly made feeds give two events the same identifier. Both are stored. Inside one object of a server only the first is shown, and the calendar is said to be incomplete.
 - A server is asked every 15 minutes and a link every hour. After a refused password nothing is tried until the person signs in again. Repeated failures wait longer, up to six hours, and are shown from the third.
 - A subscription link has the whole calendar in one file, which is taken apart into events. Only those that changed are stored. A file without its end, or a web page in its place, changes nothing.
 - Servers with a private address use the list of ADR-066, because the same server often has both.
