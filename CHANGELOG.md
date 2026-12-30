@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+## [2.8.0-beta.1] — 2026-12-30
+
+**The first look at Mailroom 2.8.** Mailroom shows the calendar you already have, beside your mail. You can add and change events, and an invitation you accept goes straight into it. It also has everything from 2.7.0-beta.1.
+
 ### Your calendar beside your mail
 
 - **See the calendar you already have.** Connect it in Settings → **Accounts** → **Calendars**, with the server your phone uses or with a subscription link. **Calendar** in the sidebar then shows an agenda, a week or a month.
