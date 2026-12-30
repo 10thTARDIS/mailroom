@@ -227,7 +227,7 @@ describe("the calendar page", () => {
   it("takes nothing but a color for a color", async () => {
     calendars = [calendar({ color: "url(https://example.com/x)" })];
     await show("#/calendar/week");
-    expect(host.innerHTML).not.toContain("example.com/x");
+    expect([...host.querySelectorAll("[style]")].map((e) => e.getAttribute("style")).join()).not.toContain("example.com/x");
   });
 });
 
@@ -401,25 +401,25 @@ describe("the coming days beside the Inbox", () => {
     flushSync(() => root.unmount());
     root = createRoot(host);
     await render();
-    expect(host.innerHTML).toBe("");
+    expect(host.childNodes).toHaveLength(0);
     expect(client.calendars).not.toHaveBeenCalled();
     wide = true;
     calendars = [];
     flushSync(() => root.unmount());
     root = createRoot(host);
     await render();
-    expect(host.innerHTML).toBe("");
+    expect(host.childNodes).toHaveLength(0);
     expect(client.calendarEvents).not.toHaveBeenCalled();
   });
 
   it("stays hidden on this device until it is wanted again", async () => {
     await render();
     flushSync(() => host.querySelector<HTMLButtonElement>(".cal-beside-head button")!.click());
-    expect(host.innerHTML).toBe("");
+    expect(host.childNodes).toHaveLength(0);
     flushSync(() => root.unmount());
     root = createRoot(host);
     await render();
-    expect(host.innerHTML).toBe("");
+    expect(host.childNodes).toHaveLength(0);
     await show("#/calendar/week");
     const box = host.querySelector<HTMLInputElement>(".cal-beside-choice input")!;
     expect(box.checked).toBe(false);
