@@ -343,6 +343,31 @@ func TestCalendarObjectsAndTheirChangeRows(t *testing.T) {
 	})
 }
 
+// Every object comes once, also where a page ends between two that start together.
+func TestCalendarObjectsComeInPages(t *testing.T) {
+	f := newCalendarFixture(t)
+	_, home := f.connected()
+	const n = 2*calendarPage + 7
+	var save []CalendarObject
+	for i := range n {
+		save = append(save, CalendarObject{ID: NewULID(), Href: fmt.Sprint(homeCal, i), UID: fmt.Sprint(i), RawCT: []byte{1},
+			First: day(t, []string{"2026-06-01", "2026-06-02"}[i/(n-3)]), Last: day(t, "2026-06-03")})
+	}
+	f.in(func(tx *UserTx) error { return tx.ChangeCalendarObjects(f.ctx, home, save, nil) })
+	seen := map[string]int{}
+	for _, uid := range strings.Fields(f.between("2026-06-01", "2026-06-09")) {
+		seen[uid]++
+	}
+	if len(seen) != n {
+		t.Errorf("%d of %d came", len(seen), n)
+	}
+	for uid, times := range seen {
+		if times != 1 {
+			t.Errorf("%s came %d times", uid, times)
+		}
+	}
+}
+
 // An ID that belongs to somebody else's event changes nothing of theirs.
 func TestCalendarObjectsOfAnotherUser(t *testing.T) {
 	f := newCalendarFixture(t)

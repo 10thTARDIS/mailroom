@@ -141,10 +141,13 @@ func (tx *UserTx) FinishCalendarSync(ctx context.Context, calendar ulid.ULID, to
 	})
 }
 
+// calendarPage objects are at most 13 MB, and mostly 100 KB.
+const calendarPage = 50
+
 // CalendarObjectsBetween gives each the objects of the given calendars, or of all when calendars
 // is nil, that can have something from from to to, the ones that started first at the front, until
-// it says false. They come one at a time, as all of them can be more than fits in memory. Which
-// occurrences are really in that time is internal/calendar's to say. each must not use tx.
+// it says false. They are read a few at a time, as all of them can be more than fits in memory. Which
+// occurrences are really in that time is internal/calendar's to say.
 func (tx *UserTx) CalendarObjectsBetween(ctx context.Context, calendars []ulid.ULID, from, to time.Time, each func(CalendarObject) (bool, error)) error {
 	var in []string // NULL for all
 	if calendars != nil {
@@ -153,25 +156,26 @@ func (tx *UserTx) CalendarObjectsBetween(ctx context.Context, calendars []ulid.U
 			in[i] = c.String()
 		}
 	}
-	rows, err := tx.tx.Query(ctx, calendarObjectColumns+` WHERE user_id = $1 AND first_at <= $3 AND (last_at IS NULL OR last_at >= $2)
-		  AND ($4::text[] IS NULL OR calendar_id = ANY($4::text[])) ORDER BY first_at, id`, tx.userID.String(), from, to, in)
-	if err != nil {
-		return fmt.Errorf("store: read calendar objects: %w", err)
-	}
-	defer rows.Close()
-	for rows.Next() {
-		o, err := scanCalendarObject(rows)
+	// In pages: whoever stops early would otherwise still be sent all the rest.
+	var after CalendarObject
+	for {
+		page, err := tx.calendarObjects(ctx, `first_at <= $3 AND (last_at IS NULL OR last_at >= $2)
+			  AND ($4::text[] IS NULL OR calendar_id = ANY($4::text[]))
+			  AND ($5::timestamptz IS NULL OR (first_at, id::text) > ($5, $6)) ORDER BY first_at, id::text LIMIT $7`,
+			from, to, in, after.First, after.ID.String(), calendarPage)
 		if err != nil {
-			return fmt.Errorf("store: read calendar objects: %w", err)
-		}
-		if more, err := each(o); err != nil || !more {
 			return err
 		}
+		for _, o := range page {
+			if more, err := each(o); err != nil || !more {
+				return err
+			}
+		}
+		if len(page) < calendarPage {
+			return nil
+		}
+		after = page[len(page)-1]
 	}
-	if err := rows.Err(); err != nil {
-		return fmt.Errorf("store: read calendar objects: %w", err)
-	}
-	return nil
 }
 
 // CalendarObjectsOfUID returns the copies of one event: the same one can be in several calendars.
