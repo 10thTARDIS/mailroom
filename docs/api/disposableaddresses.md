@@ -129,7 +129,7 @@ a service.
 | `enabled` | Boolean | New mail to one that is off is refused by the service, or goes to Trash in Mailroom. |
 | `serviceId` | Id or null | null: at the person's own domain. |
 | `mailAccountId` | Id | The mail account its mail comes in to. |
-| `writeFrom` | String | `itself`: use it as From. `relay`: ask `DisposableAddress/relay` for the address to write to. `no`: it only receives. |
+| `writeFrom` | String | `itself`: use it as From. `relay`: ask `DisposableAddress/relay` for the address to write to. `no`: it only receives, for example one from Fastmail or Migadu when the mail account sends through another provider. |
 | `createdAt` | UTCDate | |
 
 **Errors**: `invalidArguments`, `accountNotFound`, `forbidden`, `serverFail`.

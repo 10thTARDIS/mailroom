@@ -42,7 +42,7 @@ Choose the address you set up at the service under **Address its mail goes to**,
 ## Write from one
 
 - **To answer mail you got**, just reply.
-- **To write first** from an address at your own domain, Fastmail or Migadu, choose it in **From**. Your mail provider has to allow it.
+- **To write first** from an address at your own domain, Fastmail or Migadu, choose it in **From**. Your mail provider has to allow it. With Fastmail and Migadu, this works when your account in Mailroom also sends through them.
 - **To write first through SimpleLogin or addy.io**, choose **Write from it** and enter the other person's address. You get an address to put in **To**, and the service passes your message on. This needs a paid plan there.
 
 ## Related

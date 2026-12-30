@@ -16,6 +16,7 @@ import (
 	"github.com/oklog/ulid/v2"
 
 	"mailroom/internal/disposable"
+	"mailroom/internal/provider"
 	"mailroom/internal/store"
 )
 
@@ -601,8 +602,11 @@ func (a *API) createDisposableAddress(ctx context.Context, userID ulid.ULID, raw
 			serr = &SetError{Type: setNotFound}
 			return err
 		}
-		var err error
-		serr, err = save(tx, made.CanSend && grantsSending(s))
+		grants, err := grantsSending(ctx, tx, s)
+		if err != nil {
+			return err
+		}
+		serr, err = save(tx, made.CanSend && grants)
 		return err
 	})
 	if serr != nil || err != nil {
@@ -615,14 +619,22 @@ func (a *API) createDisposableAddress(ctx context.Context, userID ulid.ULID, raw
 	return disposableAddressObject(d, kinds), nil, nil
 }
 
-// grantsSending: only a service at a fixed host is believed when it says that the account
-// may send as an address (ADR-084 section 4). Whoever chooses the host chooses the answer.
-func grantsSending(s store.DisposableService) bool {
-	switch disposable.Kind(s.Kind) {
-	case disposable.Fastmail, disposable.Migadu:
-		return s.URL == ""
+// grantsSending says whether a service is believed when it says that the account may send as
+// an address (ADR-084 section 4). Its host must be fixed, because whoever chooses the host
+// chooses the answer. And the account must send through the same provider: then the one who
+// says yes is also the one who refuses mail that is not allowed.
+func grantsSending(ctx context.Context, tx *store.UserTx, s store.DisposableService) (bool, error) {
+	kind := disposable.Kind(s.Kind)
+	if s.URL != "" || (kind != disposable.Fastmail && kind != disposable.Migadu) {
+		return false, nil
 	}
-	return false
+	account, err := tx.GetAccount(ctx, s.AccountID)
+	if err != nil {
+		return false, err
+	}
+	// The kinds have the names of the provider profiles.
+	preset, known := provider.Lookup(s.Kind)
+	return known && slices.Contains(preset.SMTPHosts, strings.ToLower(account.SMTPHost)), nil
 }
 
 // readDisposable reads one of the caller's addresses and its service, which is nil for one

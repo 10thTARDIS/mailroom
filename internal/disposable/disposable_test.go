@@ -346,7 +346,8 @@ func TestSettings(t *testing.T) {
 	for _, s := range []Settings{
 		{Kind: SimpleLogin}, {Kind: "other", Key: "k"}, {Kind: SimpleLogin, Key: "a\nb"},
 		{Kind: SimpleLogin, Key: "k", URL: "http://own.example"}, {Kind: Addy, Key: "k", URL: "https://u:p@own.example"},
-		{Kind: Addy, Key: "k", URL: "https://own.example/?x=1"}, {Kind: Addy, Key: "k", URL: "https://10.0.0.5"},
+		{Kind: Addy, Key: "k", URL: "https://own.example/?x=1"}, {Kind: Addy, Key: "k", URL: "https://own.example/x?"},
+		{Kind: Addy, Key: "k", URL: "https://own.example/x#"}, {Kind: Addy, Key: "k", URL: "https://own.example/x?/"}, {Kind: Addy, Key: "k", URL: "https://:443"}, {Kind: Addy, Key: "k", URL: "https://10.0.0.5"},
 		{Kind: Fastmail, Key: "k", URL: "https://own.example"}, {Kind: Migadu, Key: "k", User: "u", Mailbox: "me@me.example", URL: "https://own.example"},
 		{Kind: Migadu, Key: "k", Mailbox: "me@me.example"}, {Kind: Migadu, Key: "k", User: "u:v", Mailbox: "me@me.example"},
 		{Kind: Migadu, Key: "k", User: "u", Mailbox: "me"},

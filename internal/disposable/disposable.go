@@ -169,15 +169,18 @@ func New(s Settings, c Doer) (Service, error) {
 }
 
 func baseURL(typed, hosted string) (string, error) {
-	typed = strings.TrimRight(strings.TrimSpace(typed), "/")
+	typed = strings.TrimSpace(typed)
 	if typed == "" {
 		return hosted, nil
 	}
 	u, err := url.Parse(typed)
-	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+	// A bare ? or # leaves RawQuery and Fragment empty, and would take in the path that is
+	// put after it.
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || strings.ContainsAny(typed, "?#") {
 		return "", &ErrSettings{"url", "enter the server's address, starting with https://"}
 	}
-	return typed, nil
+	// From its parts, and not as it was typed.
+	return "https://" + u.Host + strings.TrimRight(u.EscapedPath(), "/"), nil
 }
 
 // api is what every service has in common.

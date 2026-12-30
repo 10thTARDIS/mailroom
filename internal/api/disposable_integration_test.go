@@ -118,6 +118,14 @@ func newDispHarness(t *testing.T) *dispHarness {
 	return h.withDisposable(t, u.UserID, u.AccountID)
 }
 
+// sendsThrough sets the SMTP server of the account.
+func (h *dispHarness) sendsThrough(t *testing.T, host string) {
+	t.Helper()
+	if _, err := h.super.Exec(context.Background(), `UPDATE app.accounts SET smtp_host = $2 WHERE id = $1`, h.account.String(), host); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func (h *dispHarness) set(t *testing.T, method string, args map[string]any) map[string]any {
 	t.Helper()
 	return call(t, h.api.methods[method+"/set"], h.user, args)
@@ -223,19 +231,25 @@ func TestOnlyAFixedHostGrantsSending(t *testing.T) {
 	h := newDispHarness(t)
 	h.svc.canSend = true // they all claim it
 	for kind, want := range map[string]string{"fastmail": "itself", "migadu": "itself", "addy": "relay", "simplelogin": "relay"} {
+		h.sendsThrough(t, "smtp."+kind+".com")
 		more := map[string]any{"username": "u"}
 		a := h.make(t, map[string]any{"serviceId": h.connect(t, kind, more), "note": kind})
 		if a["writeFrom"] != want || h.sendable(t, a["email"].(string)) != (want == "itself") {
 			t.Errorf("%s: writeFrom %v, sendable %v", kind, a["writeFrom"], h.sendable(t, a["email"].(string)))
 		}
 	}
-	// And not when the fixed host says no.
-	h.svc.canSend = false
-	id := h.list(t, "DisposableService")
-	for _, s := range id {
-		if m := mapOf(s); m["kind"] == "fastmail" {
-			if a := h.make(t, map[string]any{"serviceId": m["id"]}); a["writeFrom"] != "no" || h.sendable(t, a["email"].(string)) {
-				t.Errorf("%v", a)
+	// Not for an account that sends through somebody else, and not when the service says no.
+	for _, c := range []struct {
+		smtp string
+		says bool
+	}{{"smtp.elsewhere.example", true}, {"smtp.fastmail.com.elsewhere.example", true}, {"smtp.migadu.com", true}, {"smtp.fastmail.com", false}} {
+		h.sendsThrough(t, c.smtp)
+		h.svc.canSend = c.says
+		for _, s := range h.list(t, "DisposableService") {
+			if m := mapOf(s); m["kind"] == "fastmail" {
+				if a := h.make(t, map[string]any{"serviceId": m["id"]}); a["writeFrom"] != "no" || h.sendable(t, a["email"].(string)) {
+					t.Errorf("%+v: %v", c, a)
+				}
 			}
 		}
 	}
@@ -244,6 +258,7 @@ func TestOnlyAFixedHostGrantsSending(t *testing.T) {
 func TestDisposableAddressLife(t *testing.T) {
 	h := newDispHarness(t)
 	h.svc.canSend = true
+	h.sendsThrough(t, "smtp.fastmail.com")
 	svc := h.connect(t, "fastmail", nil)
 	a := h.make(t, map[string]any{"serviceId": svc, "note": "Garden shop"})
 	id, email := a["id"].(string), a["email"].(string)
