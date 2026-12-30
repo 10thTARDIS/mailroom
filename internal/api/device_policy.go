@@ -160,6 +160,9 @@ var devicePolicies = map[string]deviceDecision{
 	"Calendar/changes":             deviceDeny(whyDevCalendar),
 	"Calendar/set":                 deviceDeny(whyDevCalendar),
 	"CalendarEvent/between":        deviceDeny(whyDevCalendar),
+	"CalendarEvent/get":            deviceDeny(whyDevCalendar),
+	"CalendarEvent/set":            deviceDeny(whyDevCalendar),
+	"CalendarEvent/addInvite":      deviceDeny(whyDevCalendar),
 
 	// --- Denied in increment 1 ------------------------------------------------
 	"ApiKey/get":              deviceDeny(whyDevKeys),

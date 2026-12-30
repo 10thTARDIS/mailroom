@@ -2427,6 +2427,9 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 	"Calendar/changes":        func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeCalendar(t, h, a, b, "Calendar/changes") },
 	"Calendar/set":            func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeCalendar(t, h, a, b, "Calendar/set") },
 	"CalendarEvent/between":   func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeCalendar(t, h, a, b, "CalendarEvent/between") },
+	"CalendarEvent/get":       func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeCalendar(t, h, a, b, "CalendarEvent/get") },
+	"CalendarEvent/set":       func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeCalendar(t, h, a, b, "CalendarEvent/set") },
+	"CalendarEvent/addInvite": func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeCalendar(t, h, a, b, "CalendarEvent/addInvite") },
 
 	// ---- Disposable* (#17): B's service, its key and B's addresses --------------
 	"DisposableService/get": func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeDisposable(t, h, a, b, "DisposableService/get") },

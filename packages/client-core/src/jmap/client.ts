@@ -123,7 +123,10 @@ import type {
   Calendar,
   CalendarAccount,
   CalendarSignIn,
+  CalendarEventDetails,
+  CalendarEventDraft,
   CalendarWindow,
+  InviteOutcome,
   CalendarsCapability,
   DisposableAddress,
   DisposableCapability,
@@ -2128,6 +2131,32 @@ export class JmapClient {
   async calendarEvents(after: string, before: string, timeZone: string): Promise<CalendarWindow | null> {
     const r = await this.callUnder<CalendarWindow>(CAP_CALENDARS, "CalendarEvent/between", { after, before, timeZone });
     return r.ok ? r.value : null;
+  }
+
+  /** One event with its notes and guests, or null when there is none or it can't be asked for. */
+  async calendarEvent(id: string, timeZone: string): Promise<CalendarEventDetails | null> {
+    const r = await this.callUnder<GetResult<CalendarEventDetails>>(CAP_CALENDARS, "CalendarEvent/get", { ids: [id], timeZone });
+    return r.ok ? (r.value.list[0] ?? null) : null;
+  }
+
+  /** `key` names the form: sent again after an answer that was lost, it makes no second event. */
+  addCalendarEvent(calendarId: Id, key: string, draft: CalendarEventDraft): Promise<SetError | null> {
+    return this.changeUnder(CAP_CALENDARS, "CalendarEvent/set", { create: { n: { calendarId, key, ...draft } } }, "created", "n");
+  }
+
+  changeCalendarEvent(id: string, version: string, patch: Partial<CalendarEventDraft>, timeZone: string): Promise<SetError | null> {
+    return this.changeUnder(CAP_CALENDARS, "CalendarEvent/set", { timeZone, update: { [id]: { version, ...patch } } }, "updated", id);
+  }
+
+  /** Deletes an event, and one that repeats on all of its days: `id` may be that of any day. */
+  removeCalendarEvent(id: string): Promise<SetError | null> {
+    const whole = id.split(".")[0]!;
+    return this.changeUnder(CAP_CALENDARS, "CalendarEvent/set", { destroy: [whole] }, "destroyed", whole);
+  }
+
+  /** Puts the invitation in a message into a calendar. It sends nothing. */
+  addInviteToCalendar(emailId: Id, calendarId: Id, partstat: "accepted" | "tentative"): Promise<{ ok: true; value: { eventId: string | null; outcome: InviteOutcome } } | { ok: false; error: SetError }> {
+    return this.callUnder(CAP_CALENDARS, "CalendarEvent/addInvite", { emailId, calendarId, partstat });
   }
 
   /** The `urn:mailroom:disposableaddresses` capability object, or null when this server has none. */

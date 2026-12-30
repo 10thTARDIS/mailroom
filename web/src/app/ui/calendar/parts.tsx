@@ -5,7 +5,6 @@
 // A CALENDAR'S COLOR IS ONLY EVER A STRIPE. It comes from another server and can be any
 // color, so no text is drawn on it or in it.
 
-import { useEffect, useRef } from "react";
 import type { JSX } from "react";
 
 import type { Calendar, Id } from "@mailroom/client-core/jmap";
@@ -13,7 +12,6 @@ import { startOf } from "@mailroom/client-core/mail";
 import type { Day, Placed } from "@mailroom/client-core/mail";
 import { formatDate } from "../../format";
 import { t } from "../../i18n";
-import { calendarName } from "../settings/rows/CalendarsRow";
 
 const OWN_COLORS = ["var(--label-4)", "var(--label-1)", "var(--label-3)", "var(--label-2)"];
 
@@ -80,49 +78,4 @@ export function wholeTime(p: Placed): string {
   const at = (d: Date): string => t("calendar.event.at", { day: day(d), time: clock(d) });
   if (b <= a) return at(a);
   return day(a) === day(b) ? t("calendar.event.at", { day: day(a), time: t("calendar.time.range", { from: clock(a), to: clock(b) }) }) : t("calendar.event.range", { from: at(a), to: at(b) });
-}
-
-/** One event, with what Mailroom knows of it. It takes the focus, and gives it back. */
-export function EventDetails({ placed, calendars, onClose }: { placed: Placed; calendars: readonly Calendar[]; onClose: () => void }): JSX.Element {
-  const { event } = placed;
-  const box = useRef<HTMLElement | null>(null);
-  useEffect(() => box.current?.focus(), [event.id]);
-  const calendar = calendars.find((c) => c.id === event.calendarId);
-  return (
-    <section
-      className="cal-details"
-      aria-label={t("calendar.event")}
-      tabIndex={-1}
-      ref={box}
-      onKeyDown={(e) => {
-        if (e.key !== "Escape") return;
-        e.stopPropagation();
-        onClose();
-      }}
-    >
-      <h2>{event.title || t("calendar.noTitle")}</h2>
-      <p>{wholeTime(placed)}</p>
-      <dl>
-        {event.location !== "" ? (
-          <>
-            <dt>{t("calendar.event.where")}</dt>
-            <dd>{event.location}</dd>
-          </>
-        ) : null}
-        {calendar ? (
-          <>
-            <dt>{t("calendar.event.calendar")}</dt>
-            <dd>{calendarName(calendar)}</dd>
-          </>
-        ) : null}
-      </dl>
-      {event.isRecurring ? <p className="field-hint">{t("calendar.event.repeats")}</p> : null}
-      {event.isFree ? <p className="field-hint">{t("calendar.event.free")}</p> : null}
-      <div className="sheet-actions">
-        <button type="button" className="button" onClick={onClose}>
-          {t("calendar.event.close")}
-        </button>
-      </div>
-    </section>
-  );
 }

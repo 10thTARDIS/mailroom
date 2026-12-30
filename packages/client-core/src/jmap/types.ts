@@ -372,6 +372,32 @@ export interface CalendarEvent {
   isFree: boolean;
 }
 
+export type CannotEdit = "readOnly" | "repeats" | "guests" | "unreadable";
+
+/** One event with all that a list doesn't show. */
+export interface CalendarEventDetails extends CalendarEvent {
+  notes: string;
+  organizer: { name: string | null; email: string } | null;
+  guests: { name: string | null; email: string; partstat: string | null }[];
+  guestsOmitted: number;
+  /** What a change is about. */
+  version: string;
+  cannotChangeReason: CannotEdit | null;
+  cannotDeleteReason: CannotEdit | null;
+}
+
+/** What a person can write of an event. The three of its time go together. */
+export interface CalendarEventDraft {
+  title: string;
+  location: string;
+  notes: string;
+  start: string;
+  end: string;
+  isAllDay: boolean;
+}
+
+export type InviteOutcome = "added" | "updated" | "kept";
+
 /** What happens in a stretch of time. The named calendars are not whole. */
 export interface CalendarWindow {
   calendarState: string;

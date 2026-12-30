@@ -285,7 +285,34 @@
 .cal-details dt { color: var(--fg-muted); font-size: 0.8571rem; }
 .cal-details dd { margin: 0 0 8px; }
 
+.cal-notes { white-space: pre-wrap; }
+.cal-guests { margin: 0; padding: 0; list-style: none; }
+
+.cal-side > .cal-form {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+}
+.cal-form h2 { margin: 0 0 8px; }
+.cal-form :is(.text-input, .select) { inline-size: 100%; box-sizing: border-box; }
+.cal-form-when { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-block: 10px; }
+.cal-form-when .field-label { flex: 1 0 100%; }
+.cal-form-when .text-input { flex: 1 1 120px; inline-size: auto; min-inline-size: 0; }
+.cal-form textarea { resize: vertical; }
+
 @media (max-width: 1099px) {
+  .cal-side > .cal-form {
+    position: fixed;
+    z-index: 30;
+    inset: auto 0 0;
+    max-block-size: 85vh;
+    overflow: auto;
+    border-radius: var(--radius) var(--radius) 0 0;
+    box-shadow: var(--shadow-2);
+    padding-block-end: calc(16px + env(safe-area-inset-bottom));
+  }
+  .cal-details:has(.cal-form) { max-block-size: 85vh; }
   .cal-week { flex: none; block-size: 75vh; }
   .cal-details {
     position: fixed;

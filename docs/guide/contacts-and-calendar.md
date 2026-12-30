@@ -3,7 +3,7 @@
 
 How to manage the people you write to, answer meeting invitations, and set an automatic reply.
 
-**On this page:** [Contacts](#contacts) · [Groups](#contact-groups) · [Photos](#photos) · [VIPs and blocking](#vips-and-blocking) · [Connect an address book](#connect-an-address-book) · [Merge contacts](#merge-two-addresses-into-one-contact) · [Meeting invitations](#meeting-invitations) · [Out of office](#out-of-office)
+**On this page:** [Contacts](#contacts) · [Groups](#contact-groups) · [Photos](#photos) · [VIPs and blocking](#vips-and-blocking) · [Connect an address book](#connect-an-address-book) · [Merge contacts](#merge-two-addresses-into-one-contact) · [Connect a calendar](#connect-a-calendar) · [See your calendar](#see-your-calendar) · [Add or change an event](#add-or-change-an-event) · [Meeting invitations](#meeting-invitations) · [Out of office](#out-of-office)
 
 ## Contacts
 
@@ -98,7 +98,7 @@ Keys stay tied to each address. Both contacts' details are kept, so remove any y
 
 See the calendar you already have beside your mail. It stays where it is: Mailroom keeps an encrypted copy and checks for changes. A server is checked every 15 minutes and a link every hour.
 
-**With a calendar server.** In **Settings**, **Accounts**, **Calendars**, enter the server's address, your user name and your password. Many providers want an app password here. Then choose which calendars to sync. This works with servers that speak CalDAV, such as iCloud, Fastmail and Nextcloud. We tested it with a server of our own (Radicale) and not yet with accounts at those three. If yours doesn't work, tell us.
+**With a calendar server.** In **Settings**, **Accounts**, **Calendars**, enter the server's address, your user name and your password. Many providers want an app password here. Then choose which calendars to sync. This works with servers that speak CalDAV, such as iCloud, Fastmail and Nextcloud. We tested it with servers of our own (Radicale and Nextcloud) and not yet with iCloud or Fastmail accounts. If yours doesn't work, tell us.
 
 **With a link.** For a calendar you can read and not change, such as holidays or a team's schedule, paste its link under **Subscribe with a link**. It starts with `https://` or `webcal://` and often ends in `.ics`. Whoever has the link can read the calendar, so Mailroom never shows it again.
 
@@ -116,7 +116,20 @@ If the server has an address on your own network, the person who runs Mailroom h
 - If Mailroom can't show everything in a calendar, it says which one.
 - On a wide screen, the next 7 days are also beside your Inbox while no message is open. Choose **Hide** to put them away. To get them back, tick the box under **Calendars** on the calendar page. Each device remembers its own choice.
 
-Mailroom shows repeating events. It has no reminders, so keep those in your calendar app.
+Mailroom has no reminders, so keep those in your calendar app.
+
+## Add or change an event
+
+1. On the calendar page, choose the day and then **New event**.
+2. Fill in the **Title** and when it **Starts** and **Ends**. For a whole day or several, check **All day**. **Where** and **Notes** are up to you.
+3. Choose the **Calendar** and then **Save**.
+
+The event goes straight to your calendar's server, and to your phone the next time that syncs. To change or delete one, open it and choose **Change** or **Delete**. Deleting asks first, and the event is gone from your other devices too.
+
+- **If somebody changed the event meanwhile**, nothing is saved. What you typed stays in the form, the rest shows the new version, and you can save again.
+- **Events that repeat** are shown, and you change them in your calendar app.
+- **Events with guests** too, because your calendar's server would write to the guests.
+- **A calendar you subscribed to with a link** can only be read, and so can one that somebody shares with you that way.
 
 ## Meeting invitations
 
@@ -130,7 +143,11 @@ Choose **Accept**, **Maybe** or **Decline**. Mailroom sends your answer to the o
 
 If you connected a calendar, the card also says what you have at that time, or that you are free. For a meeting that repeats, Mailroom compares the first date only. This is for you alone: your answer never mentions it.
 
-Mailroom does not add the meeting to your calendar yet. Add it there yourself.
+**To put the meeting into your calendar**, choose which one next to **When you accept or say maybe, add it to**. Mailroom remembers your choice, and **No calendar** leaves it out. The organizer gets one answer, from Mailroom. **Undo send** takes the event out again.
+
+- If the organizer changes the meeting, answer the new invitation. The event in your calendar is then updated.
+- If the meeting is canceled or you decline it, the card says that it is still in your calendar, and **Remove it** deletes it there.
+- An invitation to a single day of a repeating meeting can't be added. Do that in your calendar app.
 
 ## Out of office
 

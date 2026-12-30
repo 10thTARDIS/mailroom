@@ -13,7 +13,8 @@
 #
 # `carddav-live-test.sh nextcloud` runs that whole way against a real Nextcloud
 # instead (#342): the server most people who host their own have. It is another
-# implementation again (sabre/dav), and it stores cards its own way.
+# implementation again (sabre/dav), and it stores cards its own way. The calendar tests run
+# there too: it answers invitations by itself, which Mailroom has to keep it from (ADR-085).
 #
 # It FAILS rather than skips when the server is missing (#263, #159).
 set -eu
@@ -140,6 +141,9 @@ docker exec "$RADID" sh -ec 'openssl req -x509 -newkey rsa:2048 -nodes -days 2 -
   a2enmod -q ssl; a2ensite -q default-ssl; apache2ctl graceful' >/dev/null 2>&1
 docker exec -u www-data "$RADID" php occ dav:create-addressbook ada phone >/dev/null
 docker exec -u www-data "$RADID" php occ dav:create-addressbook ada groups >/dev/null
+docker exec -u www-data "$RADID" php occ dav:create-calendar ada home >/dev/null
+# With an address of ada's own the server takes part in invitations.
+docker exec -u www-data "$RADID" php occ user:setting ada settings email me@example.net >/dev/null
 docker cp "$RADID:/etc/ssl/certs/ssl-cert-snakeoil.pem" "$WORK/ca/cert.pem"
 i=0
 until docker exec "$RADID" curl -fsk -o /dev/null https://localhost/status.php; do
@@ -147,7 +151,7 @@ until docker exec "$RADID" curl -fsk -o /dev/null https://localhost/status.php; 
   [ "$i" -gt 30 ] && { echo "nextcloud never answered over TLS" >&2; exit 1; }
   sleep 1
 done
-SERVER=nextcloud:443 HOME_PATH=/remote.php/dav/addressbooks/users/ada/ RUN='^TestLiveAddressBook' PKGS="./internal/api/"
+SERVER=nextcloud:443 HOME_PATH=/remote.php/dav/addressbooks/users/ada/ RUN='^TestLive(AddressBook|CalendarSync|Writing)' PKGS="./internal/calendar/ ./internal/api/"
 }
 
 "start_$KIND"

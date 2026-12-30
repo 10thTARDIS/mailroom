@@ -20,7 +20,9 @@ import { t } from "../../i18n";
 import type { MessageKey } from "../../i18n";
 import { useRoute } from "../../routing";
 import { useApp, useMailState } from "../../state";
-import { EventDetails, calendarColors, longDay } from "../calendar/parts";
+import { EventDetails } from "../calendar/EventDetails";
+import { EventForm, writable } from "../calendar/EventForm";
+import { calendarColors, longDay } from "../calendar/parts";
 import { besideInbox, setBesideInbox } from "../calendar/BesideInbox";
 import { useCalendarEvents, useMinute } from "../calendar/useCalendarEvents";
 import { AgendaView, DayList, MonthView, WeekView } from "../calendar/views";
@@ -71,13 +73,16 @@ export function CalendarRoute(): JSX.Element | null {
   const [beside, setBeside] = useState(besideInbox);
   const [open, setOpen] = useState<{ id: string; day: Day } | null>(null);
   const details = open === null ? undefined : placed.get(open.day)?.find((p) => p.event.id === open.id);
+  const [adding, setAdding] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   const onOpen = (p: Placed): void => {
     opener.current = document.activeElement as HTMLElement | null;
+    setAdding(false);
     setOpen({ id: p.event.id, day: p.day });
   };
   const close = (): void => {
     setOpen(null);
+    setAdding(false);
     opener.current?.focus();
   };
 
@@ -85,6 +90,10 @@ export function CalendarRoute(): JSX.Element | null {
   const to = (view: CalendarView, day?: Day): string => {
     const next: Route = { page: "calendar", view, ...(day && day !== today ? { day } : {}), ...(r.acct ? { acct: r.acct } : {}) };
     return formatRoute(next);
+  };
+  /** Goes to the day of what was written, if it isn't on the page. */
+  const follow = (on: Day): void => {
+    if (!placed.has(on)) window.location.hash = to(view, on);
   };
   const setShown = (c: Calendar, isShown: boolean): void => {
     void client.updateCalendar(c.id, { isShown }).then((no) => {
@@ -155,6 +164,20 @@ export function CalendarRoute(): JSX.Element | null {
               ›
             </a>
           </nav>
+          {got !== null && writable(synced).length > 0 ? (
+            <button
+              type="button"
+              className="button button-primary cal-new"
+              aria-expanded={adding}
+              onClick={(e) => {
+                opener.current = e.currentTarget;
+                setOpen(null);
+                setAdding(true);
+              }}
+            >
+              {t("calendar.new")}
+            </button>
+          ) : null}
           <nav className="cal-views" aria-label={t("calendar.view")}>
             {CALENDAR_VIEWS.map((v) => (
               <a key={v} className="button" href={to(v, day)} aria-current={v === view ? "page" : undefined}>
@@ -175,7 +198,32 @@ export function CalendarRoute(): JSX.Element | null {
       </div>
       {synced.length > 0 ? (
         <aside className="cal-side" aria-label={t("calendar.shown")}>
-          {details ? <EventDetails placed={details} calendars={synced} onClose={close} /> : null}
+          {adding ? (
+            <EventForm
+              api={client}
+              about={{ day }}
+              calendars={synced}
+              onCancel={close}
+              onSaved={(on) => {
+                close();
+                pushToast({ kind: "info", message: t("calendar.added") });
+                retry();
+                follow(on);
+              }}
+            />
+          ) : details ? (
+            <EventDetails
+              placed={details}
+              calendars={synced}
+              onClose={close}
+              onChanged={(on) => {
+                retry();
+                if (on === undefined) return;
+                setOpen({ id: details.event.id, day: on });
+                follow(on);
+              }}
+            />
+          ) : null}
           {view === "month" && got !== null ? (
             <section className="cal-chosen">
               <h2>{longDay(day)}</h2>

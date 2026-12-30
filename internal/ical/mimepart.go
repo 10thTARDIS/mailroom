@@ -19,6 +19,8 @@ const maxCandidates = 4
 type Found struct {
 	// Invite is the first candidate part that read as an invitation, or nil.
 	Invite *Invite
+	// Data is the calendar it was read from.
+	Data []byte
 	// Err is why NO candidate did, when there was at least one — so a calendar
 	// that was present but too large is reported as such rather than looking
 	// exactly like a message with no calendar. Nil when Invite is set, and nil
@@ -89,7 +91,7 @@ func FindInMessage(root *mime.Structure) Found {
 			inv, err = ExtractInvite(c.st.Data)
 		}
 		if err == nil {
-			return Found{Invite: inv, Present: true}
+			return Found{Invite: inv, Data: c.st.Data, Present: true}
 		}
 		// Keep the MOST informative failure: "too large" says more than "not an
 		// invitation", which is what a published calendar sitting beside the

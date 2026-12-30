@@ -66,6 +66,27 @@ describe("calendars on the wire", () => {
     ]);
   });
 
+  it("reads and writes an event", async () => {
+    const { client, sent } = await clientWith(([name]) => [
+      name,
+      name.endsWith("/get") ? { list: [{ id: "E1" }] } : name.endsWith("/addInvite") ? { eventId: "E2", outcome: "added" } : { created: { n: { id: "E3" } }, updated: { E1: null }, destroyed: ["E1"] },
+    ]);
+    const draft = { title: "Lunch", location: "", notes: "", start: "2026-03-28", end: "2026-03-29", isAllDay: true };
+    expect(await client.calendarEvent("E1", "Europe/Berlin")).toEqual({ id: "E1" });
+    expect(await client.addCalendarEvent("C1", "k1", draft)).toBeNull();
+    expect(await client.changeCalendarEvent("E1", "v1", { title: "Tea" }, "Europe/Berlin")).toBeNull();
+    expect(await client.removeCalendarEvent("E1.2026-03-28T11:00:00Z")).toBeNull();
+    expect(await client.addInviteToCalendar("M1", "C1", "tentative")).toEqual({ ok: true, value: { eventId: "E2", outcome: "added" } });
+    expect(sent.every((s) => s.using.includes(CAP_CALENDARS))).toBe(true);
+    expect(sent.map((s) => s.methodCalls[0]!.slice(0, 2))).toEqual([
+      ["CalendarEvent/get", { accountId: "acct", ids: ["E1"], timeZone: "Europe/Berlin" }],
+      ["CalendarEvent/set", { accountId: "acct", create: { n: { calendarId: "C1", key: "k1", ...draft } } }],
+      ["CalendarEvent/set", { accountId: "acct", timeZone: "Europe/Berlin", update: { E1: { version: "v1", title: "Tea" } } }],
+      ["CalendarEvent/set", { accountId: "acct", destroy: ["E1"] }],
+      ["CalendarEvent/addInvite", { accountId: "acct", emailId: "M1", calendarId: "C1", partstat: "tentative" }],
+    ]);
+  });
+
   it("gives the server's reason, and doesn't throw", async () => {
     const no = { type: "validationFailed", reason: "host", host: "b.example.com" };
     const refused = await clientWith(([name]) => [name, { notCreated: { n: no } }]);

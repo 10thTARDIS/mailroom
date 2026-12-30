@@ -749,6 +749,11 @@ door, and each has a test that goes red without it.
   addr-specs, and a RECURRENCE-ID is echoed only if its value and TZID are well
   formed. A CR/LF smuggled into any field cannot start a content line of the reply,
   and the Subject goes through compose's header sanitizer like any other.
+- **Into the calendar goes a list, not the file.** An accepted invitation ends up on the
+  person's phone, where an alarm rings and an attachment is a link. `accept`
+  (`internal/calendar/edit.go`) builds a new event from the properties it knows, and everything
+  else stays behind. An event that is there already is replaced only by a verified message of
+  the same organizer (ADR-085 section 8).
 - **Never auto-respond.** Ingest indexes an invitation and Email/get reads one;
   neither writes a draft, a submission or an answer
   (`TestCalendarInviteOnEmailGet`). The only path to a REPLY is
@@ -945,6 +950,7 @@ document.
 | `unsubscribe` is **not** a default Email property, so a sender-controlled string never enters the list view | `TestUnsubscribeIsNotADefaultEmailProperty` (with a positive control) |
 | A calendar part is bounded while it is parsed (size, components, properties, depth, parameters, attendees), a RRULE is never expanded, a hostile TZID floats, and a CR/LF in any field cannot become a content line of the REPLY | `internal/ical/ical_test.go` `TestHostile*`, `reply_test.go` `TestReplyEscapesTextExactly` (each mechanism probed red) |
 | `internal/ical` cannot fetch: it imports no network package | `internal/ical/reply_test.go` `TestPackageNeverFetches` |
+| An accepted invitation brings no alarm, attachment, link or unknown property into the calendar, no text of an event can begin a line of its own, and an unverified invitation replaces nothing | `internal/calendar/edit_test.go`, `write_integration_test.go` |
 | Receiving and reading an invitation never answers it; a refused answer writes nothing; a stranger's CANCEL does not cancel the card | `internal/api/calendar_integration_test.go` |
 | A filename cannot split a response (asserted over the **serialized wire bytes**) | `TestFilenameCannotInjectAHeaderThroughTheRealHandler` |
 | The app shell's CSP, on the **real mux**, on both auth paths | `cmd/mailroom/security_test.go` `TestAppShellSecurityHeaders`, `TestAppCSPDirectives` |

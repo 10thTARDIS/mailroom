@@ -17,6 +17,8 @@ import (
 type Connector struct {
 	Keys      crypto.KeyProvider
 	Transport *carddav.Transport
+	// Events is in place of every server in tests, and otherwise nil.
+	Events EventServer
 }
 
 // Discover signs in to server and lists the calendars found there.
