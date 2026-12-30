@@ -255,6 +255,45 @@ func TestOnlyAFixedHostGrantsSending(t *testing.T) {
 	}
 }
 
+// The right ends with its reason: an account that moves to another SMTP server can't go on
+// sending as addresses the old provider allowed.
+func TestSendingEndsWhenTheAccountChangesItsServer(t *testing.T) {
+	h := newDispHarness(t)
+	h.svc.canSend = true
+	h.sendsThrough(t, "smtp.fastmail.com")
+	a := h.make(t, map[string]any{"serviceId": h.connect(t, "fastmail", nil)})
+	own := h.make(t, map[string]any{"identityId": h.domain})
+	email := a["email"].(string)
+	move := func(host string) {
+		t.Helper()
+		if err := h.store.UserTx(context.Background(), h.user, func(tx *store.UserTx) error {
+			acct, err := tx.GetAccount(context.Background(), h.account)
+			if err != nil {
+				return err
+			}
+			_, err = tx.UpdateAccount(context.Background(), h.account, store.AccountPatch{Connection: &store.AccountConnection{
+				IMAPHost: acct.IMAPHost, IMAPPort: acct.IMAPPort, SMTPHost: host, SMTPPort: acct.SMTPPort,
+				CredentialsCT: []byte(host + store.NewULID().String()), CredentialsDEK: acct.CredentialsDEK}})
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	move("smtp.fastmail.com") // a new password only
+	if !h.sendable(t, email) {
+		t.Fatal("a new password took the right away")
+	}
+	move("smtp.elsewhere.example")
+	if h.sendable(t, email) || !h.sendable(t, own["email"].(string)) {
+		t.Errorf("sendable %v; at the own domain %v", h.sendable(t, email), h.sendable(t, own["email"].(string)))
+	}
+	for _, m := range h.list(t, "DisposableAddress") {
+		if m := mapOf(m); m["email"] == email && m["writeFrom"] != "no" {
+			t.Errorf("%v", m)
+		}
+	}
+}
+
 func TestDisposableAddressLife(t *testing.T) {
 	h := newDispHarness(t)
 	h.svc.canSend = true

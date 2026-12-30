@@ -628,13 +628,13 @@ func grantsSending(ctx context.Context, tx *store.UserTx, s store.DisposableServ
 	if s.URL != "" || (kind != disposable.Fastmail && kind != disposable.Migadu) {
 		return false, nil
 	}
-	account, err := tx.GetAccount(ctx, s.AccountID)
+	host, err := tx.SMTPHostForGrant(ctx, s.AccountID)
 	if err != nil {
 		return false, err
 	}
 	// The kinds have the names of the provider profiles.
 	preset, known := provider.Lookup(s.Kind)
-	return known && slices.Contains(preset.SMTPHosts, strings.ToLower(account.SMTPHost)), nil
+	return known && slices.Contains(preset.SMTPHosts, strings.ToLower(host)), nil
 }
 
 // readDisposable reads one of the caller's addresses and its service, which is nil for one

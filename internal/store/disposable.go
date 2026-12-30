@@ -274,6 +274,39 @@ func (tx *UserTx) DeleteDisposableAddress(ctx context.Context, a DisposableAddre
 	return tag.RowsAffected() == 1, nil
 }
 
+// SMTPHostForGrant is the SMTP server an account sends through. It stays that until the
+// transaction ends, so a right to send that depends on it is given to what was checked.
+func (tx *UserTx) SMTPHostForGrant(ctx context.Context, account ulid.ULID) (string, error) {
+	var host string
+	if err := tx.tx.QueryRow(ctx, `SELECT smtp_host FROM app.accounts WHERE user_id = $1 AND id = $2 FOR SHARE`,
+		tx.userID.String(), account.String()).Scan(&host); err != nil {
+		return "", fmt.Errorf("store: read the account's SMTP server: %w", err)
+	}
+	return host, nil
+}
+
+// retireAccountDisposables takes back every identity made for a disposable address of the
+// account. The addresses stay, and only receive.
+func (tx *UserTx) retireAccountDisposables(ctx context.Context, account ulid.ULID) error {
+	all, err := tx.ListDisposableAddresses(ctx)
+	if err != nil {
+		return err
+	}
+	for _, a := range all {
+		if a.AccountID != account || a.IdentityID == nil {
+			continue
+		}
+		if err := tx.retireDisposableIdentity(ctx, a); err != nil {
+			return err
+		}
+		if _, err := tx.tx.Exec(ctx, `UPDATE app.disposable_addresses SET identity_id = NULL WHERE user_id = $1 AND id = $2`,
+			tx.userID.String(), a.ID.String()); err != nil {
+			return fmt.Errorf("store: update disposable address: %w", err)
+		}
+	}
+	return nil
+}
+
 // retireDisposableIdentity takes back the identity Mailroom made for a. One that mail was
 // sent from can't be deleted (DeleteIdentity), so it is turned off.
 func (tx *UserTx) retireDisposableIdentity(ctx context.Context, a DisposableAddress) error {

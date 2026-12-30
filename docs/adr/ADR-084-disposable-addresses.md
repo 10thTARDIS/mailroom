@@ -35,7 +35,7 @@ Addresses that were there before aren't listed. Migadu's aliases can be somebody
 
 ### 4. An outside service never grants the right to send
 
-An address becomes one a person can send as only if an identity they already have covers it (ADR-019), or a service with a **fixed host** (Fastmail, Migadu) says so after signing in, and then only for the mail account it was connected to, and only when that account sends through the same provider's SMTP server. The one who says yes is then also the one who refuses mail that isn't allowed, so a domain that somebody added at the provider without owning it gains nothing. A service at an address the person typed is never believed: on a shared server, anybody could run one that claims somebody else's address.
+An address becomes one a person can send as only if an identity they already have covers it (ADR-019), or a service with a **fixed host** (Fastmail, Migadu) says so after signing in, and then only for the mail account it was connected to, and only when that account sends through the same provider's SMTP server. The one who says yes is then also the one who refuses mail that isn't allowed, so a domain that somebody added at the provider without owning it gains nothing. When the account changes to another SMTP server, the addresses stay and only receive. A service at an address the person typed is never believed: on a shared server, anybody could run one that claims somebody else's address.
 
 ### 5. Signing in
 
