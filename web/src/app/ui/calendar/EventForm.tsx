@@ -54,6 +54,7 @@ const OWN_REASONS: Record<string, MessageKey> = {
   readOnly: "calendar.cannot.readOnly",
   repeats: "calendar.cannot.repeats",
   guests: "calendar.cannot.guests",
+  unreadable: "calendar.cannot.unreadable",
 };
 
 export function eventRefusal(e: SetError): string {
@@ -90,7 +91,7 @@ export function EventForm({ api, about, calendars, onSaved, onCancel }: Props): 
   useEffect(() => title.current?.focus(), []);
 
   const save = async (): Promise<void> => {
-    const made = draftOf(form);
+    const made = draftOf(form, isNew ? undefined : was);
     if ("wrong" in made) {
       setError({ text: t(`calendar.wrong.${made.wrong}` as MessageKey), field: made.wrong });
       ({ title, start: fromDay, end: toDay })[made.wrong].current?.focus();

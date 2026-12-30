@@ -2148,8 +2148,10 @@ export class JmapClient {
     return this.changeUnder(CAP_CALENDARS, "CalendarEvent/set", { timeZone, update: { [id]: { version, ...patch } } }, "updated", id);
   }
 
+  /** Deletes an event, and one that repeats on all of its days: `id` may be that of any day. */
   removeCalendarEvent(id: string): Promise<SetError | null> {
-    return this.changeUnder(CAP_CALENDARS, "CalendarEvent/set", { destroy: [id] }, "destroyed", id);
+    const whole = id.split(".")[0]!;
+    return this.changeUnder(CAP_CALENDARS, "CalendarEvent/set", { destroy: [whole] }, "destroyed", whole);
   }
 
   /** Puts the invitation in a message into a calendar. It sends nothing. */

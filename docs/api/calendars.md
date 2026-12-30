@@ -138,7 +138,7 @@ and `validationFailed` with a `reason`:
 | `color` | String or null | `#rrggbb`, as set at the server. |
 | `syncEnabled` | Boolean | Mailroom keeps a copy of it. |
 | `isShown` | Boolean | A client draws its events. |
-| `isReadOnly` | Boolean | |
+| `isReadOnly` | Boolean | Its server or its link lets nobody change it here, or this Mailroom only receives. |
 | `state` | String | `idle` (never synced), `ok` or `error`. |
 | `stateDetail` | String | Why. |
 | `unreadableEvents` | UnsignedInt | Events in it that can't be shown. Tell the person when it isn't 0. |
@@ -240,6 +240,7 @@ of `CalendarEvent/between` and these:
 | `readOnly` | The calendar can only be read, or comes from a link. |
 | `repeats` | The event repeats. |
 | `guests` | The event has guests. Their calendar server would write to them. |
+| `unreadable` | Mailroom doesn't understand all of the event, so it leaves it alone. |
 
 An invitation that `CalendarEvent/addInvite` put there can be deleted, and nobody is told.
 
@@ -268,6 +269,9 @@ it is about.
 | `start`, `end`, `isAllDay` | | both | As in `CalendarEvent/between`, and always together. Required for a create. At most 366 days. |
 
 What an update leaves out stays, and so does all that Mailroom doesn't show, such as alarms.
+
+`destroy` takes whole events. The `id` of one day, which has a `.` in it, is refused with the reason
+`repeats`. The part before the `.` is the event with all of its days.
 
 `created` has the `id` of each new event. It is null when the event was written and Mailroom's own
 copy comes with the next sync.
@@ -300,14 +304,15 @@ answer goes with [`Email/replyToInvite`](calendar.md).
 `added`, `updated` or `kept`.
 
 - Only what describes the meeting is taken: no alarms, attachments, links or unknown properties.
-- The event is marked so that the calendar's server doesn't send the organizer a second answer.
+- The event is marked so that the calendar's server writes to nobody: no second answer to the
+  organizer, and nothing to the guests.
 - When the event is in one of the person's calendars already, `eventId` is that one. It is replaced
   only by a later version or another answer, and only when the message is verified to be from its
   organizer. Otherwise it is kept as it is.
 
 **Errors**: `invalidArguments`, `accountNotFound`, `forbidden`, `serverFail`, and `cannotAdd`,
-with a description for the person: the message has no invitation that can be answered, it is about
-a single day of a repeating event, or the calendar can't be written to.
+with a description for the person: the message has no invitation that can be answered, it says that
+it is from the person, it is about a single day of a repeating event, or the calendar can't be written to.
 
 ```json
 ["CalendarEvent/addInvite", { "emailId": "01J0EXAMPLEEMAIL0000000001",

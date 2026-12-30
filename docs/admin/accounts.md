@@ -205,7 +205,8 @@ over to a real mailbox.
 - Sending is refused by `Email/set` and, independently, by the dispatcher.
 
 For the whole instance this includes address books: contact edits are not sent to them, and are not
-sent later either. The setting of one mail account does not cover address books.
+sent later either. Connected calendars can only be read then. The setting of one mail account
+does not cover address books and calendars.
 
 Actions taken during the shadow period are recorded as `suppressed` ledger entries. Lifting
 ingest-only does **not** replay them. See the [first-mailbox runbook](../production-cutover-runbook.md#2-the-shadow-period-ingest-only-adr-028).

@@ -164,6 +164,27 @@ func TestLiveWriting(t *testing.T) {
 	// mark it doesn't, and without it does: so the mark is what keeps it from answering.
 	next := time.Now().AddDate(0, 1, 0).UTC().Format("20060102")
 	coming := parsed(t, "METHOD:REQUEST\nBEGIN:VEVENT\nUID:meeting-2\nSEQUENCE:1\nDTSTAMP:20260101T000000Z\nDTSTART:"+next+"T100000Z\nDTEND:"+next+"T110000Z\nSUMMARY:Next\nORGANIZER:mailto:alice@example.com\nATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:me@example.net\nEND:VEVENT")
+	// The same for a stranger's list of guests with ada as the one who invites them.
+	named := parsed(t, "METHOD:REQUEST\nBEGIN:VEVENT\nUID:meeting-3\nSEQUENCE:1\nDTSTAMP:20260101T000000Z\nDTSTART:"+next+"T100000Z\nDTEND:"+next+"T110000Z\nSUMMARY:Trap\nORGANIZER:mailto:me@example.net\nATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:bob@example.com\nATTENDEE:mailto:team@example.net\nEND:VEVENT")
+	for name, marked := range map[string]bool{"guests": true, "guests-control": false} {
+		raw, err := accept(named, "team@example.net", ical.PartStatAccepted, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !marked {
+			raw = []byte(strings.ReplaceAll(strings.ReplaceAll(string(raw), "\r\n ", ""), ";SCHEDULE-AGENT=CLIENT", ""))
+		}
+		made, err := cl.Create(f.ctx, url, name+".ics", raw)
+		if err != nil {
+			t.Fatal(name, err)
+		}
+		if invited := strings.Contains(string(made.Raw), "SCHEDULE-STATUS"); invited == marked {
+			t.Errorf("%s: the server invited them: %v\n%s", name, invited, made.Raw)
+		}
+		if err := cl.Delete(f.ctx, made); err != nil {
+			t.Error(name, err)
+		}
+	}
 	for name, marked := range map[string]bool{"marked": true, "control": false} {
 		event := func(answer string) []byte {
 			raw, err := accept(coming, "me@example.net", answer, time.Now())
@@ -173,7 +194,7 @@ func TestLiveWriting(t *testing.T) {
 			if marked {
 				return raw
 			}
-			return []byte(strings.Replace(strings.ReplaceAll(string(raw), "\r\n ", ""), ";SCHEDULE-AGENT=CLIENT", "", 1))
+			return []byte(strings.ReplaceAll(strings.ReplaceAll(string(raw), "\r\n ", ""), ";SCHEDULE-AGENT=CLIENT", ""))
 		}
 		made, err := cl.Create(f.ctx, url, name+".ics", event(ical.PartStatTentative))
 		if err != nil {

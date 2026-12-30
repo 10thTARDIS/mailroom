@@ -372,7 +372,7 @@ export interface CalendarEvent {
   isFree: boolean;
 }
 
-export type CannotEdit = "readOnly" | "repeats" | "guests";
+export type CannotEdit = "readOnly" | "repeats" | "guests" | "unreadable";
 
 /** One event with all that a list doesn't show. */
 export interface CalendarEventDetails extends CalendarEvent {

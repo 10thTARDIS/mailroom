@@ -271,9 +271,9 @@ export function moveStart(f: EventForm, fromDay: string, fromTime: string): Even
 
 const iso = (d: Date): string => d.toISOString().replace(/\.\d+Z$/, "Z");
 
-/** What to send for a form, or what is wrong with it. */
-export function draftOf(f: EventForm): { draft: CalendarEventDraft } | { wrong: "title" | "start" | "end" } {
-  if (f.title.trim() === "") return { wrong: "title" };
+/** What to send for a form, or what is wrong with it. An event that had no title needs none. */
+export function draftOf(f: EventForm, was?: EventForm): { draft: CalendarEventDraft } | { wrong: "title" | "start" | "end" } {
+  if (f.title.trim() === "" && (was === undefined || was.title !== f.title)) return { wrong: "title" };
   const words = { title: f.title.trim(), location: f.location.trim(), notes: f.notes.trimEnd() };
   if (f.isAllDay) {
     if (asDay(f.fromDay) === undefined) return { wrong: "start" };

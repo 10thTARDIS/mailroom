@@ -217,6 +217,8 @@ describe("the form of an event", () => {
     const f = { ...newForm("2026-03-25", new Date("2026-03-24T10:20:00Z")), title: "x" };
     for (const [over, wrong] of [[{ title: " " }, "title"], [{ fromDay: "" }, "start"], [{ fromTime: "9" }, "start"], [{ toTime: "" }, "end"], [{ toTime: "08:59" }, "end"], [{ isAllDay: true, toDay: "2026-03-24" }, "end"]] as const)
       expect(draftOf({ ...f, ...over })).toEqual({ wrong });
+    expect(draftOf({ ...f, title: "" }, { ...f, title: "" })).toHaveProperty("draft");
+    expect(draftOf({ ...f, title: "" }, f)).toEqual({ wrong: "title" });
     expect(draftOf({ ...f, toTime: "09:00" })).toHaveProperty("draft");
     expect(draftOf({ ...f, isAllDay: true })).toMatchObject({ draft: { start: "2026-03-25", end: "2026-03-26" } });
   });

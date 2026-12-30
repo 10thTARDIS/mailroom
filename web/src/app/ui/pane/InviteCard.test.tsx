@@ -423,7 +423,7 @@ describe("the reader's own calendar on the card (#15)", () => {
       expect(client.removeCalendarEvent).toHaveBeenLastCalledWith("u1@example.com");
       expect(pushToast).toHaveBeenLastCalledWith({ kind: "info", message: "The event is no longer in your calendar." });
     }
-    for (const inv of [upcoming({ verified: false, cancelled: true, method: "CANCEL" }), upcoming({ verified: true })]) {
+    for (const inv of [upcoming({ verified: true, cancelled: true, method: "CANCEL", recurrenceId: t(soon(0)) }), upcoming({ verified: true, response: declined, recurrenceId: t(soon(0)) }), upcoming({ verified: false, cancelled: true, method: "CANCEL" }), upcoming({ verified: true })]) {
       flushSync(() => root.unmount());
       root = createRoot(host);
       await said(inv);

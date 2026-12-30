@@ -60,8 +60,9 @@ func (tx *UserTx) AuthSelfFacts(ctx context.Context) (AuthSelfFacts, error) {
 }
 
 // OwnIdentityAddresses returns the user's fixed identity addresses, normalized.
-// REPORT-ONLY (#766): the auth-report counts mail From one of them that is not in
+// For the notice it is REPORT-ONLY (#766): the auth-report counts mail From one of them that is not in
 // Sent or Drafts, to show what the self rule costs. The notice never reads it.
+// Putting an invitation into a calendar does, to refuse one that names the user as its organizer.
 func (tx *UserTx) OwnIdentityAddresses(ctx context.Context) (map[string]bool, error) {
 	out := map[string]bool{}
 	arows, err := tx.tx.Query(ctx, `

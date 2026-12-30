@@ -139,7 +139,8 @@ func (tx *UserTx) GetCalendarAccount(ctx context.Context, id ulid.ULID) (Calenda
 	return CalendarAccount{}, false, nil
 }
 
-// ListCalendars returns every calendar of the user, by account and name.
+// ListCalendars returns every calendar of the user, by account and name. On an instance that
+// only receives (ADR-028) each of them is ReadOnly.
 func (tx *UserTx) ListCalendars(ctx context.Context) ([]Calendar, error) {
 	rows, err := tx.tx.Query(ctx, `
 		SELECT c.id, c.account_id, c.href, c.name, c.color, c.sync_enabled, c.shown, c.read_only, c.state, c.state_detail,
@@ -155,6 +156,7 @@ func (tx *UserTx) ListCalendars(ctx context.Context) ([]Calendar, error) {
 			&c.State, &c.StateDetail, &c.LastSyncedAt, &c.Unreadable, &c.Generation); err != nil {
 			return c, err
 		}
+		c.ReadOnly = c.ReadOnly || tx.writebackDisabled
 		if c.ID, err = ulid.Parse(id); err == nil {
 			c.AccountID, err = ulid.Parse(account)
 		}

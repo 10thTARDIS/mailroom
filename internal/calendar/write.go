@@ -71,6 +71,9 @@ func (c *Connector) ReadEvent(ctx context.Context, tx *store.UserTx, user, objec
 		return Details{}, ErrNoEvent // it is counted as unreadable, and listed nowhere
 	}
 	d := Details{Event: Event{Calendar: o.Calendar, Object: o.ID}, Version: hash(raw), NoChange: whyNotChange(cal), NoDelete: whyNotDelete(cal)}
+	if !agrees(raw, cal) {
+		d.NoChange, d.NoDelete = WhyUnreadable, WhyUnreadable
+	}
 	if calendar.ReadOnly {
 		d.NoChange, d.NoDelete = WhyReadOnly, WhyReadOnly
 	}
@@ -181,7 +184,8 @@ type Writer struct {
 }
 
 func (c *Connector) writer(ctx context.Context, st *store.Store, user ulid.ULID, a store.CalendarAccount, calendar store.Calendar) (*Writer, error) {
-	if calendar.ReadOnly || a.Kind != store.CalendarServer {
+	// A server that only receives (ADR-028) writes nowhere.
+	if calendar.ReadOnly || a.Kind != store.CalendarServer || st.WritebackDisabled() {
 		return nil, ErrNotHere(WhyReadOnly)
 	}
 	w := &Writer{c: c, st: st, user: user, calendar: calendar, now: time.Now}
@@ -300,6 +304,9 @@ func (c *Connector) RemoveEvent(ctx context.Context, st *store.Store, user, obje
 	}
 	if why := whyNotDelete(cal); why != "" {
 		return ErrNotHere(why)
+	}
+	if !agrees(was.Raw, cal) {
+		return ErrNotHere(WhyUnreadable)
 	}
 	if err := w.server.Delete(ctx, was); errors.Is(err, carddav.ErrChanged) {
 		w.refresh(ctx, o.Href)

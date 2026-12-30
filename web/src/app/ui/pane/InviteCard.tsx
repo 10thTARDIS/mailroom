@@ -97,7 +97,8 @@ export function InviteCard({ email }: { email: Email }): JSX.Element | null {
       const r = await client.addInviteToCalendar(email.id, into.id, a.answer);
       setBusy(null);
       if (r.ok) {
-        inCalendar = true;
+        inCalendar = r.value.outcome !== "kept";
+        if (!inCalendar) pushToast({ kind: "info", message: t("invite.add.kept") });
         if (r.value.outcome === "added") {
           added = r.value.eventId;
         }
@@ -196,7 +197,7 @@ export function InviteCard({ email }: { email: Email }): JSX.Element | null {
         <>
           {responseText(inv) ? <p className="invite-response">{responseText(inv)}</p> : null}
           <InviteClash invite={inv} calendar={calendar} />
-          {current === "DECLINED" ? <StillInCalendar calendar={calendar} /> : null}
+          {current === "DECLINED" && !inv.recurrenceId ? <StillInCalendar calendar={calendar} /> : null}
           {notSent ? <p className="invite-response invite-not-sent">{t("invite.replyNotSent")}</p> : null}
           {inv.canReply ? (
             <>
@@ -241,7 +242,8 @@ export function InviteCard({ email }: { email: Email }): JSX.Element | null {
           ) : null}
         </>
       ) : null}
-      {variant === "cancelled" ? <StillInCalendar calendar={calendar} /> : null}
+      {/* One day that is off leaves the others, and only all of them can be removed. */}
+      {variant === "cancelled" && !inv.recurrenceId ? <StillInCalendar calendar={calendar} /> : null}
     </section>
   );
 }

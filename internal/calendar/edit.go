@@ -21,7 +21,7 @@ import (
 
 // Why an event can't be changed here.
 const (
-	WhyReadOnly   = "readOnly" // the calendar can only be read
+	WhyReadOnly   = "readOnly" // the calendar can only be read, or this server only receives
 	WhyRepeats    = "repeats"
 	WhyGuests     = "guests"
 	WhyUnreadable = "unreadable"
@@ -118,12 +118,49 @@ func whyNotChange(cal *ical.Component) string {
 	return ""
 }
 
+// guarded are the lines that decide what may be done with an event.
+var guarded = []string{"BEGIN", "ATTENDEE", "ORGANIZER", "RRULE", "RDATE", "RECURRENCE-ID"}
+
+// agrees: the lines of raw say the same about that as cal, which was read from it. The reader
+// passes over what is badly made, and a guest it passed over would still get mail.
+func agrees(raw []byte, cal *ical.Component) bool {
+	n := map[string]int{}
+	_ = lines(raw, func(l line) error {
+		if name := l.name(); name == "BEGIN" {
+			n["BEGIN "+l.block()]++
+		} else if slices.Contains(guarded, name) {
+			n[name]++
+		}
+		return nil
+	})
+	var count func(c *ical.Component)
+	count = func(c *ical.Component) {
+		n["BEGIN "+c.Name]--
+		for _, p := range c.Properties {
+			if slices.Contains(guarded, p.Name) {
+				n[p.Name]--
+			}
+		}
+		for _, ch := range c.Children {
+			count(ch)
+		}
+	}
+	count(cal)
+	for _, left := range n {
+		if left != 0 {
+			return false
+		}
+	}
+	return true
+}
+
 // whyNotDelete is the same for deleting it. An invitation that Mailroom put there goes as a
 // whole, and without a word to anybody.
 func whyNotDelete(cal *ical.Component) string {
+	loud := func(p ical.Property) bool { return !strings.EqualFold(p.Param(scheduleAgent), "CLIENT") }
 	if events := cal.ChildrenNamed("VEVENT"); len(events) > 0 && !slices.ContainsFunc(events, func(e *ical.Component) bool {
 		o := e.Prop("ORGANIZER")
-		return o == nil || !strings.EqualFold(o.Param(scheduleAgent), "CLIENT")
+		return o == nil || loud(*o) || slices.ContainsFunc(e.Props("ATTENDEE"), loud)
 	}) {
 		return ""
 	}
@@ -178,6 +215,9 @@ func rewrite(raw []byte, p Patch, reader *time.Location, now time.Time) ([]byte,
 	if why := whyNotChange(cal); why != "" {
 		return nil, ErrNotHere(why)
 	}
+	if !agrees(raw, cal) {
+		return nil, ErrNotHere(WhyUnreadable)
+	}
 	ev := cal.ChildrenNamed("VEVENT")[0]
 	was, ok := draftOf(cal, ev, reader)
 	if !ok {
@@ -209,7 +249,21 @@ func rewrite(raw []byte, p Patch, reader *time.Location, now time.Time) ([]byte,
 	if len(drop) == 0 {
 		return raw, nil
 	}
-	if err := d.Check(); err != nil {
+	// What was there already may be more than a person could write here.
+	check := d
+	if !drop["SUMMARY"] {
+		check.Title = "x"
+	}
+	if !drop["LOCATION"] {
+		check.Location = ""
+	}
+	if !drop["DESCRIPTION"] {
+		check.Notes = ""
+	}
+	if !drop["DTSTART"] {
+		check.AllDay, check.End = false, check.Start
+	}
+	if err := check.Check(); err != nil {
 		return nil, err
 	}
 	drop["SEQUENCE"], drop["DTSTAMP"], drop["LAST-MODIFIED"] = true, true, true
@@ -240,7 +294,29 @@ func rewrite(raw []byte, p Patch, reader *time.Location, now time.Time) ([]byte,
 		out = append(out, l.raw...)
 		return nil
 	})
-	return out, err
+	if err != nil {
+		return nil, err
+	}
+	// It goes to the only copy there may be, so it has to read as it was meant.
+	if back, err := ical.Parse(trim(out)); err != nil || fresh != nil || whyNotChange(back) != "" || !agrees(out, back) {
+		return nil, ErrNotHere(WhyUnreadable)
+	} else if got, ok := draftOf(back, back.ChildrenNamed("VEVENT")[0], reader); !ok || !got.same(d.asRead()) {
+		return nil, ErrNotHere(WhyUnreadable)
+	}
+	return out, nil
+}
+
+// asRead is d without what a text loses on its way through a file.
+func (d Draft) asRead() Draft {
+	text := func(s string) *ical.Property { p := ical.TextProperty("", s); return &p }
+	d.Title, d.Location, d.Notes = ical.Text(text(d.Title), maxTitle), ical.Text(text(d.Location), maxPlace), ical.LongText(text(d.Notes), maxNotes)
+	return d
+}
+
+// same compares to the second, which is all that a file has.
+func (d Draft) same(o Draft) bool {
+	return d.Title == o.Title && d.Location == o.Location && d.Notes == o.Notes && d.AllDay == o.AllDay &&
+		d.Start.Unix() == o.Start.Unix() && d.End.Unix() == o.End.Unix()
 }
 
 // ErrNotHere: the event can't be changed in Mailroom. Its text is one of the reasons above.
@@ -264,7 +340,8 @@ var (
 
 // accept is an invitation as an event in the calendar of the person at me, with their answer.
 // SCHEDULE-AGENT keeps the calendar's server from sending the organizer a second one (RFC 6638
-// section 7.1).
+// section 7.1). It is on every guest, too: with the person as the organizer the server would
+// invite all of them, and it knows addresses of theirs that Mailroom doesn't.
 func accept(cal *ical.Component, me, answer string, now time.Time) ([]byte, error) {
 	inv, err := ical.InviteFrom(cal)
 	if err != nil || inv.Method != ical.MethodRequest || inv.Status == "CANCELLED" || inv.UID == "" || inv.RecurrenceID != nil || inv.Organizer == nil || !ical.ReplyPartStat(answer) || answer == ical.PartStatDeclined {
@@ -289,10 +366,11 @@ func accept(cal *ical.Component, me, answer string, now time.Time) ([]byte, erro
 			if strings.EqualFold(addr, me) {
 				params["PARTSTAT"], mine = []string{answer}, true
 			}
+			params[scheduleAgent] = []string{"CLIENT"}
 			ev.Properties = append(ev.Properties, person("ATTENDEE", addr, params))
 		}
 		if !mine { // through a list, or an address of the person that the organizer didn't write
-			ev.Properties = append(ev.Properties, person("ATTENDEE", me, map[string][]string{"PARTSTAT": {answer}}))
+			ev.Properties = append(ev.Properties, person("ATTENDEE", me, map[string][]string{"PARTSTAT": {answer}, scheduleAgent: {"CLIENT"}}))
 		}
 		for _, p := range ev.Properties {
 			used[p.Param("TZID")] = true

@@ -188,6 +188,10 @@ func TestOneDayOfARepeatingEvent(t *testing.T) {
 	res := h.call(h.api.calendarEventBetween, map[string]any{"after": "2026-03-29T00:00:00Z", "before": "2026-03-30T00:00:00Z"})
 	day := res["list"].([]any)[0].(map[string]any)
 	e := h.get(day["id"].(string))
+	no := h.call(h.api.calendarEventSet, map[string]any{"destroy": []string{day["id"].(string)}})["notDestroyed"].(map[string]any)[day["id"].(string)].(map[string]any)
+	if no["reason"] != "repeats" {
+		t.Errorf("one day of it: %v", no)
+	}
 	if !strings.HasPrefix(day["id"].(string), object.String()+".") || e == nil {
 		t.Fatalf("%v: %v", day, e)
 	}
@@ -240,12 +244,15 @@ func TestAnInvitationIsPutIntoTheCalendar(t *testing.T) {
 		t.Error("it can't be taken out again")
 	}
 
+	mine := strings.ReplaceAll(strings.Replace(icsSample(t, "google_request.ics"), "alice@example.com", inviteeAddr, 1), "UID:", "UID:mine-")
+	fake := ingestMail(t, h, a, inviteMail(mine, inviteeAddr, "From you", "m@example.com"))
 	reply := ingestMail(t, h, a, inviteMail(strings.Replace(icsSample(t, "google_request.ics"), "METHOD:REQUEST", "METHOD:CANCEL", 1), inviteeAddr, "Canceled", "c@example.com"))
 	for name, c := range map[string]struct {
 		raw  json.RawMessage
 		want string
 	}{
 		"a no":              {args("partstat", "declined"), errInvalidArguments},
+		"from oneself":      {args("emailId", fake.String()), errCannotAdd},
 		"a cancellation":    {args("emailId", reply.String()), errCannotAdd},
 		"canceled since":    {args(), errCannotAdd},
 		"no such message":   {args("emailId", store.NewULID().String()), errInvalidArguments},

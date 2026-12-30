@@ -165,6 +165,11 @@ func TestAChangeTouchesOnlyItsOwnLines(t *testing.T) {
 		if a, b := without(raw), without(out); a != b {
 			t.Errorf("%s: other lines changed:\n%s\n---\n%s", name, a, b)
 		}
+		for _, p := range ev.Properties {
+			if len(ev.Props(p.Name)) != 1 {
+				t.Errorf("%s: %s is there %d times", name, p.Name, len(ev.Props(p.Name)))
+			}
+		}
 		if sequence(ev.Prop("SEQUENCE")) != 5 || strings.Index(string(out), "SEQUENCE") > strings.Index(string(out), "BEGIN:VALARM") {
 			t.Errorf("%s: %s", name, out)
 		}
@@ -183,12 +188,13 @@ func TestWhatCannotBeChangedHere(t *testing.T) {
 		"RRULE:FREQ=DAILY\n":               {WhyRepeats, WhyRepeats},
 		"RDATE:20260505T120000Z\n":         {WhyRepeats, WhyRepeats},
 		"RECURRENCE-ID:20260504T120000Z\n": {WhyRepeats, WhyRepeats},
-		"END:VEVENT\nBEGIN:VEVENT\nUID:a\nDTSTART:20260505T120000Z\n":                {WhyRepeats, WhyRepeats},
-		"ATTENDEE:mailto:bob@example.com\n":                                          {WhyGuests, WhyGuests},
-		"ORGANIZER:mailto:bob@example.com\n":                                         {WhyGuests, WhyGuests},
-		"ORGANIZER;SCHEDULE-AGENT=SERVER:mailto:bob@example.com\n":                   {WhyGuests, WhyGuests},
-		"ORGANIZER;SCHEDULE-AGENT=CLIENT:mailto:bob@example.com\nRRULE:FREQ=DAILY\n": {WhyRepeats, ""},
-		"ORGANIZER;SCHEDULE-AGENT=CLIENT:mailto:bob@example.com\n":                   {WhyGuests, ""},
+		"END:VEVENT\nBEGIN:VEVENT\nUID:a\nDTSTART:20260505T120000Z\n":                               {WhyRepeats, WhyRepeats},
+		"ATTENDEE:mailto:bob@example.com\n":                                                         {WhyGuests, WhyGuests},
+		"ORGANIZER:mailto:bob@example.com\n":                                                        {WhyGuests, WhyGuests},
+		"ORGANIZER;SCHEDULE-AGENT=SERVER:mailto:bob@example.com\n":                                  {WhyGuests, WhyGuests},
+		"ORGANIZER;SCHEDULE-AGENT=CLIENT:mailto:bob@example.com\nRRULE:FREQ=DAILY\n":                {WhyRepeats, ""},
+		"ORGANIZER;SCHEDULE-AGENT=CLIENT:mailto:bob@example.com\n":                                  {WhyGuests, ""},
+		"ORGANIZER;SCHEDULE-AGENT=CLIENT:mailto:bob@example.com\nATTENDEE:mailto:eve@example.com\n": {WhyGuests, WhyGuests},
 		"ORGANIZER;SCHEDULE-AGENT=CLIENT:mailto:bob@example.com\nEND:VEVENT\nBEGIN:VEVENT\nUID:a\nDTSTART:20260505T120000Z\nORGANIZER:mailto:bob@example.com\n": {WhyRepeats, WhyRepeats},
 	} {
 		raw := crlf(ev(more))
@@ -277,7 +283,7 @@ END:VCALENDAR
 		t.Errorf("organizer %+v", o)
 	}
 	people := ev.Props("ATTENDEE")
-	if len(people) != 2 || people[0].Param("PARTSTAT") != ical.PartStatAccepted || people[0].Param("CN") != "Bob" || people[1].Param("PARTSTAT") != "ACCEPTED" {
+	if len(people) != 2 || people[0].Param("PARTSTAT") != ical.PartStatAccepted || people[0].Param("CN") != "Bob" || people[1].Param("PARTSTAT") != "ACCEPTED" || people[0].Param(scheduleAgent) != "CLIENT" || people[1].Param(scheduleAgent) != "CLIENT" {
 		t.Errorf("guests %+v", people)
 	}
 	got := Occurrences(back, time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC), time.UTC)
@@ -290,7 +296,7 @@ END:VCALENDAR
 
 	// Somebody the organizer didn't name is still the one who said yes.
 	raw, err = accept(cal, "team@example.org", ical.PartStatTentative, writtenAt)
-	if err != nil || !strings.Contains(strings.ReplaceAll(string(raw), "\r\n ", ""), "ATTENDEE;PARTSTAT=TENTATIVE:mailto:team@example.org") {
+	if err != nil || !strings.Contains(strings.ReplaceAll(string(raw), "\r\n ", ""), "ATTENDEE;PARTSTAT=TENTATIVE;SCHEDULE-AGENT=CLIENT:mailto:team@example.org") {
 		t.Errorf("%v: %s", err, raw)
 	}
 
@@ -315,5 +321,27 @@ END:VCALENDAR
 	}
 	if _, err := accept(cal, "bob@example.net", ical.PartStatDeclined, writtenAt); !errors.Is(err, ErrInvitation) {
 		t.Errorf("a no: %v", err)
+	}
+}
+
+// What the reader passes over is still there for the server.
+func TestABadlyMadeEventIsLeftAlone(t *testing.T) {
+	const event = "BEGIN:VEVENT\nUID:a\nDTSTART:20260504T120000Z\nSUMMARY:Old\n"
+	for name, text := range map[string]string{
+		"cut off":         "BEGIN:VCALENDAR\n" + event,
+		"a hidden guest":  "BEGIN:VCALENDAR\n" + event + "ATTENDEE;CN=\"A \"B\" C\":mailto:x@example.org\nEND:VEVENT\nEND:VCALENDAR\n",
+		"an odd begin":    "BEGIN:VCALENDAR\nBEGIN;X=\"a:b\":VEVENT\n" + strings.TrimPrefix(event, "BEGIN:VEVENT\n") + "END:VEVENT\nEND:VCALENDAR\n",
+		"something ahead": "BEGIN:X\nBEGIN:VCALENDAR\n" + event + "END:VEVENT\nEND:VCALENDAR\n",
+		"two calendars":   "BEGIN:VCALENDAR\n" + event + "END:VEVENT\nEND:VCALENDAR\nBEGIN:VCALENDAR\n" + event + "END:VEVENT\nEND:VCALENDAR\n",
+		"a folded name":   "BEGIN:VCALENDAR\n" + strings.Replace(event, "SUMMARY", "SUMM\n ARY", 1) + "END:VEVENT\nEND:VCALENDAR\n",
+	} {
+		if out, err := rewrite(crlf(text), Patch{Title: ptr("New")}, time.UTC, writtenAt); err == nil {
+			t.Errorf("%s: %s", name, out)
+		}
+	}
+	// Without a title, and far longer than a form allows.
+	old := crlf("BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:a\nDTSTART:20200504T120000Z\nDTEND:20260504T120000Z\nEND:VEVENT\nEND:VCALENDAR\n")
+	if out, err := rewrite(old, Patch{Notes: ptr("n")}, time.UTC, writtenAt); err != nil || !strings.Contains(string(out), "DESCRIPTION:n") {
+		t.Errorf("%v: %s", err, out)
 	}
 }

@@ -276,9 +276,12 @@ func (a *API) calendarEventSet(ctx context.Context, userID ulid.ULID, rawArgs js
 		updated[id] = nil
 	}
 	for _, id := range args.Destroy {
-		object, _, ok := splitEventID(id)
+		object, day, ok := splitEventID(id)
 		err := calendar.ErrNoEvent
-		if ok {
+		if day != nil {
+			// Only all of its days can go, and a client has to mean that.
+			err = calendar.ErrNotHere(calendar.WhyRepeats)
+		} else if ok {
 			err = a.calendars.RemoveEvent(ctx, a.store, userID, object)
 		}
 		if err != nil {
@@ -384,6 +387,17 @@ func (a *API) calendarEventAddInvite(ctx context.Context, userID ulid.ULID, rawA
 	}
 	if ok, reason := replyability(msg.view, msg.found.Invite, cancelled); !ok {
 		return nil, no(cannotReplyText(reason))
+	}
+	// As the organizer of an event, the person's calendar server would invite its guests.
+	var own map[string]bool
+	if err := a.store.UserTx(ctx, userID, func(tx *store.UserTx) (err error) {
+		own, err = tx.OwnIdentityAddresses(ctx)
+		return err
+	}); err != nil {
+		return nil, &MethodError{Type: errServerFail, Description: "your addresses could not be read"}
+	}
+	if by := msg.found.Invite.Organizer.Email; own[store.NormalizeAddress(by)] || strings.EqualFold(by, msg.view.DeliveredTo) {
+		return nil, no("This invitation says that it is from you, so it can't be added to a calendar in Mailroom.")
 	}
 	cal, err := ical.Parse(msg.found.Data)
 	if err != nil {

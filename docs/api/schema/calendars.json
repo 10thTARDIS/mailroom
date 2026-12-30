@@ -263,7 +263,8 @@
       null,
       "readOnly",
       "repeats",
-      "guests"
+      "guests",
+      "unreadable"
      ]
     },
     "cannotDeleteReason": {
@@ -271,7 +272,8 @@
       null,
       "readOnly",
       "repeats",
-      "guests"
+      "guests",
+      "unreadable"
      ]
     }
    },

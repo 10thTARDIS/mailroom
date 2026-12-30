@@ -75,7 +75,7 @@ describe("calendars on the wire", () => {
     expect(await client.calendarEvent("E1", "Europe/Berlin")).toEqual({ id: "E1" });
     expect(await client.addCalendarEvent("C1", "k1", draft)).toBeNull();
     expect(await client.changeCalendarEvent("E1", "v1", { title: "Tea" }, "Europe/Berlin")).toBeNull();
-    expect(await client.removeCalendarEvent("E1")).toBeNull();
+    expect(await client.removeCalendarEvent("E1.2026-03-28T11:00:00Z")).toBeNull();
     expect(await client.addInviteToCalendar("M1", "C1", "tentative")).toEqual({ ok: true, value: { eventId: "E2", outcome: "added" } });
     expect(sent.every((s) => s.using.includes(CAP_CALENDARS))).toBe(true);
     expect(sent.map((s) => s.methodCalls[0]!.slice(0, 2))).toEqual([

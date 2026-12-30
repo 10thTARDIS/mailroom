@@ -267,6 +267,29 @@ func TestWhatIsRefusedIsNotWritten(t *testing.T) {
 			t.Errorf("%s in a calendar that can only be read: %v", name, err)
 		}
 	}
+	if _, err := w.super.Exec(w.ctx, `UPDATE app.calendars SET read_only = false WHERE user_id = $1`, w.user.String()); err != nil {
+		t.Fatal(err)
+	}
+	w.st.SetWritebackDisabled(true)
+	if d := w.mustRead(id); d.NoChange != WhyReadOnly || !w.calendar().ReadOnly {
+		t.Errorf("on a server that only receives: %+v", d)
+	}
+	if _, err := w.c.AddEvent(w.ctx, w.st, w.user, w.calendar().ID, "", draft("x")); !errors.Is(err, ErrNotHere(WhyReadOnly)) {
+		t.Errorf("on a server that only receives: %v", err)
+	}
+	if err := w.c.RemoveEvent(w.ctx, w.st, w.user, id); !errors.Is(err, ErrNotHere(WhyReadOnly)) {
+		t.Errorf("on a server that only receives: %v", err)
+	}
+	w.st.SetWritebackDisabled(false)
+	off := false
+	cal := w.calendar().ID
+	w.tx(func(tx *store.UserTx) error {
+		_, err := tx.UpdateCalendar(w.ctx, cal, store.CalendarPatch{SyncEnabled: &off})
+		return err
+	})
+	if _, err := w.c.AddEvent(w.ctx, w.st, w.user, cal, "", draft("x")); !errors.Is(err, ErrNoEvent) {
+		t.Errorf("a calendar that is switched off: %v", err)
+	}
 	if len(w.s.did) != 0 {
 		t.Errorf("written: %v", w.s.did)
 	}
