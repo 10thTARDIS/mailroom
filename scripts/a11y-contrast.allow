@@ -250,3 +250,15 @@
 # dark theme (5.32:1: AA passes, as for the key-change buttons above; the light theme's black on
 # #efefef is far above 7:1). Each is named by its words or its label.
 
+# The calendar (#15), measured on its week, month and agenda, an open event, the form, a phone and the
+# panel beside the Inbox. The same two tones as above, on the white face unless it says otherwise.
+.cal-event-time 4.6 when an event is, before its title; 4.66 on the event that is open (--bg-selected)
+.cal-event-place 4.6 where an event is, after its title; the same faces
+.cal-weekday 5.9 the short weekday above a day's number in the week
+.cal-hour-names>span 5.9 the hours at the side of the week
+.cal-month>thead>tr>th 5.9 a weekday above the month
+.cal-side>fieldset>legend 5.9 "Calendars" above the choice of which are shown
+.cal-details>dl>dt 5.9 the name of a fact about an event
+.cal-day.is-today>.cal-number 6.6 today's number, --accent-fg on --accent
+.cal-agenda-day>h2.is-today 6.6 the heading of today, --accent
+.cal-beside>.cal-beside-head>a,.cal-side>a 6.6 a link to the calendar or its settings, --accent

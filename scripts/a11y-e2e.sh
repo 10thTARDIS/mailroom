@@ -283,6 +283,8 @@ UNIQ="${A11Y_UNIQ_PREFIX:-}$$-$(od -An -N4 -tu4 < /dev/urandom 2>/dev/null | tr 
 IMAGE="${MAILROOM_IMAGE:-mailroom:a11y-e2e-$UNIQ}"
 PG_IMAGE="${PG_IMAGE:-postgres:18}"
 DOVECOT_IMAGE="${DOVECOT_IMAGE:-dovecot/dovecot:2.3.21}"
+# The same one as in carddav-live-test.sh.
+RADICALE_IMAGE="${MAILROOM_RADICALE_IMAGE:-ghcr.io/kozea/radicale:3.9.4@sha256:4a257f79ff001850d3b1e94943fc303ef22f24807e2f583289c803ca24c29cff}"
 CURL_IMAGE="${CURL_IMAGE:-curlimages/curl:8.10.1}"
 # THE HEADLESS BROWSER IS PINNED BY DIGEST (#254) IN ONE SHARED FILE (#447) —
 # scripts/e2e-chrome-image.env, which carries the whole argument. #447 adds a
@@ -296,6 +298,7 @@ NET="mailroom-a11y-e2e-$UNIQ"
 VOL="mailroom-a11y-e2e-key-$UNIQ"
 PG="mailroom-a11y-e2e-pg-$UNIQ"
 MODEL="mailroom-a11y-e2e-model-$UNIQ"
+DAV="mailroom-a11y-e2e-dav-$UNIQ"
 DV="mailroom-a11y-e2e-dovecot-$UNIQ"
 APP="mailroom-a11y-e2e-app-$UNIQ"
 # The crypto process (#796): Settings → Keys has real verbs only when one is
@@ -330,7 +333,7 @@ WORK_HOST="$(cd "$WORK" && { pwd -W 2>/dev/null || pwd; })"
 
 cleanup() {
   echo "--- cleaning up"
-  docker rm -fv "$APP" "$CR" "$CL" "$DV" "$PG" "$MODEL" >/dev/null 2>&1 || true
+  docker rm -fv "$APP" "$CR" "$CL" "$DV" "$PG" "$MODEL" "$DAV" >/dev/null 2>&1 || true
   docker volume rm -f "$VOL" "$PGPVOL" "$SOCKVOL" "$CLAMVOL" >/dev/null 2>&1 || true
   docker network rm "$NET" >/dev/null 2>&1 || true
   # Only an image THIS run built (uniquely tagged); a MAILROOM_IMAGE override is the caller's.
@@ -482,7 +485,7 @@ echo "--- dovecot (implicit TLS, self-signed)"
 CERTGEN=$(docker create "$DOVECOT_IMAGE" sh -c '
   openssl req -x509 -newkey rsa:2048 -nodes -days 2 \
     -keyout /tmp/dovecot.key -out /tmp/dovecot.crt \
-    -subj "/CN=dovecot" -addext "subjectAltName=DNS:dovecot" >/dev/null 2>&1')
+    -subj "/CN=dovecot" -addext "subjectAltName=DNS:dovecot,DNS:dav" >/dev/null 2>&1')
 docker start -a "$CERTGEN" >/dev/null 2>&1 || true
 docker cp "$CERTGEN:/tmp/dovecot.crt" "$WORK_HOST/dovecot.crt"
 docker cp "$CERTGEN:/tmp/dovecot.key" "$WORK_HOST/dovecot.key"
@@ -1232,6 +1235,61 @@ docker create --name "$MODEL" --network "$NET" --network-alias model \
 docker cp "$REPO_HOST/scripts/a11y-model.cjs" "$MODEL:/tmp/a11y-model.cjs" >/dev/null
 docker start "$MODEL" >/dev/null
 
+# A real calendar server (Radicale) for the calendar surfaces, with the certificate the
+# app already trusts for "dovecot". Its events are of today and the days around it.
+cat > "$WORK/dav.py" <<'PY'
+import datetime as dt, json, os, sys
+
+d = "/tmp/dav"
+now = dt.datetime.now(dt.timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+at = lambda day, hour, minute=0: (now + dt.timedelta(days=day, hours=hour, minutes=minute)).strftime("%Y%m%dT%H%M%SZ")
+day = lambda n: (now + dt.timedelta(days=n)).strftime("%Y%m%d")
+timed = lambda n, a, b: [f"DTSTART:{at(n, *a)}", f"DTEND:{at(n, *b)}"]
+events = {
+    "home": {
+        "dentist": ["SUMMARY:Dentist", "LOCATION:Example Street 12", "DESCRIPTION:Bring the insurance card.", *timed(0, (9,), (10,))],
+        "lunch": ["SUMMARY:Lunch with Sam", *timed(1, (11, 30), (12, 30))],
+        "concert": ["SUMMARY:Concert", *timed(2, (19,), (24, 30))],
+        "trip": ["SUMMARY:Long weekend", f"DTSTART;VALUE=DATE:{day(0)}", f"DTEND;VALUE=DATE:{day(3)}", "TRANSP:TRANSPARENT"],
+    },
+    "work": {
+        "standup": ["SUMMARY:Stand-up", *timed(-7, (8,), (8, 15)), "RRULE:FREQ=DAILY"],
+        "budget": ["SUMMARY:Budget review with the whole team", *timed(0, (9,), (11,)),
+                   "ORGANIZER;CN=Alice Example:mailto:alice@example.com",
+                   "ATTENDEE;CN=Alice Example;PARTSTAT=ACCEPTED:mailto:alice@example.com",
+                   "ATTENDEE;PARTSTAT=TENTATIVE:mailto:ada@example.com"],
+    },
+}
+colors = {"home": "#ffee00ff", "work": "#2e8b57ff"}
+for name, list_ in events.items():
+    root = f"{d}/data/collection-root/ada/{name}"
+    os.makedirs(root)
+    with open(f"{root}/.Radicale.props", "w") as f:
+        json.dump({"tag": "VCALENDAR", "D:displayname": name.title(), "ICAL:calendar-color": colors[name],
+                   "C:supported-calendar-component-set": "VEVENT"}, f)
+    for uid, lines in list_.items():
+        with open(f"{root}/{uid}.ics", "w", newline="") as f:
+            f.write("\r\n".join(["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//example//EN", "BEGIN:VEVENT", f"UID:{uid}@example.com",
+                                 f"DTSTAMP:{at(-9, 0)}", *lines, "END:VEVENT", "END:VCALENDAR", ""]))
+with open(f"{d}/users", "w") as f:
+    f.write("ada:right-password\n")
+with open(f"{d}/config", "w") as f:
+    f.write(f"[server]\nhosts = 0.0.0.0:443\nssl = True\ncertificate = {d}/cert.pem\nkey = {d}/key.pem\n"
+            f"[auth]\ntype = htpasswd\nhtpasswd_filename = {d}/users\nhtpasswd_encryption = plain\n"
+            f"[storage]\nfilesystem_folder = {d}/data\n")
+os.execv(sys.executable, [sys.executable, "/app/bin/radicale", "--config", d + "/config"])
+PY
+mkdir "$WORK/dav"
+cp "$WORK/dovecot.crt" "$WORK/dav/cert.pem"; cp "$WORK/dovecot.key" "$WORK/dav/key.pem"
+chmod 755 "$WORK/dav"; chmod 644 "$WORK/dav/"*.pem "$WORK/dav.py"
+docker create --name "$DAV" --network "$NET" --network-alias dav --user 0 --entrypoint /app/bin/python \
+  "$RADICALE_IMAGE" /dav.py >/dev/null
+docker cp "$WORK_HOST/dav" "$DAV:/tmp/dav" >/dev/null
+docker cp "$WORK_HOST/dav.py" "$DAV:/dav.py" >/dev/null
+docker start "$DAV" >/dev/null
+wait_for "the calendar server" 30 "$DAV" docker exec "$DAV" /app/bin/python -c \
+  'import socket; socket.create_connection(("127.0.0.1", 443), 2)'
+
 APPID=$(docker create --name "$APP" --network "$NET" --network-alias mailroom \
   -v "$VOL:/k:ro" \
   -v "$SOCKVOL:/run/mailroom-crypto" \
@@ -1250,6 +1308,7 @@ APPID=$(docker create --name "$APP" --network "$NET" --network-alias mailroom \
   -e MAILROOM_LINK_WARN_SIGNALS=userinfo \
   -e MAILROOM_SEARCH_BY_MEANING=1 \
   -e MAILROOM_WEBHOOK_PRIVATE_HOSTS=hooks:8099 \
+  -e MAILROOM_PRIVATE_ADDRESS_BOOK_HOSTS=dav \
   -e MAILROOM_AI_PROVIDERS_FILE=/tmp/ai-providers.json \
   -e SSL_CERT_FILE=/tmp/dovecot.crt \
   -e MAILROOM_LOG_FORMAT=text \

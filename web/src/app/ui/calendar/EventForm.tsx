@@ -81,7 +81,8 @@ export function EventForm({ api, about, calendars, onSaved, onCancel }: Props): 
   const [was, setWas] = useState<Form>(() => (isNew ? newForm(about.day, new Date()) : formOf(about.event)));
   const [form, setForm] = useState<Form>(was);
   const [calendar, setCalendar] = useState(() => calendarForNew(calendars)?.id ?? "");
-  const [key] = useState(() => crypto.randomUUID());
+  // Not randomUUID: a browser has that only over https, and some people reach their own server without it.
+  const [key] = useState(() => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join(""));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; field?: "title" | "start" | "end" } | null>(null);
   const id = useId();

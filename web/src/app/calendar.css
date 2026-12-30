@@ -132,6 +132,7 @@
 
 /* A day's number. */
 .cal-day {
+  position: relative;
   display: inline-flex;
   align-items: baseline;
   gap: 6px;
@@ -264,6 +265,7 @@
   overflow: auto;
   border-inline-start: 1px solid var(--border);
 }
+:is(.cal-beside, .calendar-content) a:not([class]) { color: var(--accent); }
 .cal-beside-head {
   display: flex;
   align-items: center;

@@ -29,7 +29,8 @@ interface ViewProps extends Drawn {
 
 const countText = (n: number): string => (n === 0 ? t("calendar.count.none") : tCount("calendar.count", n));
 
-/** A day's own link: its number, and for a screen reader the whole day and how full it is. */
+/** A day's own link: its number, and for a screen reader the month and how full it is. What is shown is
+ * part of the link's name, so that a person who uses their voice can say what they see. */
 function DayLink({ day, today, chosen, href, count, weekday }: { day: Day; today: Day; chosen: boolean; href: string; count: number; weekday: boolean }): JSX.Element {
   return (
     <a
@@ -37,10 +38,10 @@ function DayLink({ day, today, chosen, href, count, weekday }: { day: Day; today
       href={href}
       aria-current={day === today ? "date" : undefined}
       data-chosen={chosen}
-      aria-label={t("calendar.day.open", { day: longDay(day), count: countText(count) })}
     >
-      {weekday ? <span className="cal-weekday">{formatDate(startOf(day), { weekday: "short" })}</span> : null}
+      {weekday ? <span className="cal-weekday">{formatDate(startOf(day), { weekday: "short" })}</span> : null}{" "}
       <span className="cal-number">{formatDate(startOf(day), { day: "numeric" })}</span>
+      <span className="visually-hidden">{t("calendar.day.rest", { month: formatDate(startOf(day), { month: "long" }), count: countText(count) })}</span>
     </a>
   );
 }
