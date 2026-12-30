@@ -361,6 +361,8 @@ export type CalendarSignIn = { serverUrl: string; username: string; password: st
 export interface CalendarEvent {
   id: string;
   calendarId: Id;
+  /** The event's identifier in its calendar. An invitation to it has the same one. */
+  uid: string;
   title: string;
   location: string;
   start: string;

@@ -44,7 +44,7 @@ const calendar = (over: Partial<Calendar>): Calendar => ({
   state: "ok", stateDetail: "", unreadableEvents: 0, lastSyncedAt: null, ...over,
 });
 const event = (id: string, title: string, start: string, end: string, over: Partial<CalendarEvent> = {}): CalendarEvent => ({
-  id, calendarId: "C1", title, location: "", start, end, isAllDay: start.length === 10, isRecurring: false, isFree: false, ...over,
+  id, calendarId: "C1", uid: id, title, location: "", start, end, isAllDay: start.length === 10, isRecurring: false, isFree: false, ...over,
 });
 const EVENTS = [
   event("E1", "Dentist", "2026-03-24T09:30:00Z", "2026-03-24T10:30:00Z", { location: "Example Street 12" }),

@@ -28,6 +28,7 @@ import { stripBidiControls } from "@mailroom/client-core/mail";
 import { useApp, useMailState } from "../../state";
 import { t } from "../../i18n";
 import type { MessageKey } from "../../i18n";
+import { InviteClash } from "./InviteClash";
 import {
   formatWhen,
   inviteState,
@@ -159,6 +160,7 @@ export function InviteCard({ email }: { email: Email }): JSX.Element | null {
       {variant === "request" ? (
         <>
           {responseText(inv) ? <p className="invite-response">{responseText(inv)}</p> : null}
+          <InviteClash invite={inv} />
           {notSent ? <p className="invite-response invite-not-sent">{t("invite.replyNotSent")}</p> : null}
           {inv.canReply ? (
             <>

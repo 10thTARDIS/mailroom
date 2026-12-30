@@ -11,7 +11,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { CalendarInvite, Email } from "@mailroom/client-core/jmap";
+import type { Calendar, CalendarEvent, CalendarInvite, Email } from "@mailroom/client-core/jmap";
 
 const replyToInvite = vi.fn(async () => ({ submissionId: "S1", sendAt: new Date(Date.now() + 10_000).toISOString() }));
 const withdrawInviteReply = vi.fn(async () => true);
@@ -19,9 +19,18 @@ const offerUndo = vi.fn();
 const pushToast = vi.fn();
 let submissions: Record<string, { mailroomState?: string }> = {};
 
+let calendars: Partial<Calendar>[] | null = null;
+let events: Partial<CalendarEvent>[] = [];
+let incomplete: string[] = [];
+const client = {
+  calendarsCapability: () => (calendars === null ? null : {}),
+  calendars: vi.fn(async () => ({ accounts: [], calendars })),
+  calendarEvents: vi.fn(async (_after: string, _before: string, _zone: string) => ({ calendarState: "1", list: events, incompleteCalendarIds: incomplete })),
+};
+const app = { actions: { replyToInvite, withdrawInviteReply }, offerUndo, pushToast, client };
 vi.mock("../../state", () => ({
-  useApp: () => ({ actions: { replyToInvite, withdrawInviteReply }, offerUndo, pushToast }),
-  useMailState: () => ({ submissions }),
+  useApp: () => app,
+  useMailState: () => ({ submissions, accountId: "acct", calendarsMoved: 0 }),
 }));
 
 import { InviteCard } from "./InviteCard";
@@ -70,6 +79,9 @@ beforeEach(() => {
   document.body.appendChild(host);
   root = createRoot(host);
   submissions = {};
+  calendars = null;
+  events = [];
+  incomplete = [];
   vi.clearAllMocks();
 });
 afterEach(() => {
@@ -250,5 +262,70 @@ describe("no card", () => {
   it("says a calendar was there but too large, rather than nothing", () => {
     render({ problem: "tooLarge" });
     expect(host.textContent).toContain("too large to read safely");
+  });
+});
+
+describe("the reader's own calendar on the card (#15)", () => {
+  const soon = (hours: number): string => new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000 + (48 + hours) * 3_600_000).toISOString();
+  const busy = (id: string, title: string, from: number, to: number, over: Partial<CalendarEvent> = {}): Partial<CalendarEvent> => ({
+    id, uid: id, calendarId: "C1", title, location: "", start: soon(from), end: soon(to), isAllDay: false, isRecurring: false, isFree: false, ...over,
+  });
+  const home: Partial<Calendar> = { id: "C1", name: "Home", syncEnabled: true, isShown: true, state: "ok" };
+  const upcoming = (over: Partial<CalendarInvite> = {}) => invite({ start: t(soon(0)), end: t(soon(1)), ...over });
+  const said = async (inv: CalendarInvite): Promise<string> => {
+    render(inv);
+    await settle();
+    await settle();
+    return host.querySelector(".invite-clash")?.textContent ?? "";
+  };
+
+  it("lists what they have at that time", async () => {
+    calendars = [home];
+    events = [busy("1", "Dentist", 0, 2), busy("2", "Later", 1, 2), busy("3", "Free", 0, 2, { isFree: true }), busy("4", "<i>A</i>", 0, 1), busy("5", "B", 0, 1), busy("6", "C", 0, 1)];
+    const text = await said(upcoming());
+    expect(text).toContain("At that time you have:");
+    expect(text).toContain("Dentist, ");
+    expect(text).toContain("<i>A</i>, ");
+    expect(text).toContain("and 1 more");
+    expect(text).not.toContain("Later");
+    expect(text).not.toContain("Free");
+  });
+
+  it("says that they are free only when it knows", async () => {
+    calendars = [home];
+    expect(await said(upcoming())).toBe("Your calendar is free at that time.");
+    calendars = [{ ...home, state: "error" }];
+    flushSync(() => root.unmount());
+    root = createRoot(host);
+    expect(await said(upcoming())).toBe("Mailroom doesn't have all of your calendar, so there may be more.");
+    incomplete = ["C1"];
+    calendars = [home];
+    flushSync(() => root.unmount());
+    root = createRoot(host);
+    expect(await said(upcoming())).not.toContain("free");
+  });
+
+  it("knows the meeting itself, and says what it compared", async () => {
+    calendars = [home];
+    events = [busy("u1@example.com", "Weekly sync", 0, 1)];
+    const text = await said(upcoming({ recurrence: { freq: "WEEKLY", interval: 1, count: null, until: null, byDay: [], text: "" } }));
+    expect(text).toContain("It is in your calendar Home.");
+    expect(text).not.toContain("you have");
+    expect(text).toContain("Only the first of the repeating dates");
+  });
+
+  it("asks nothing without a calendar, and for what is over or called off", async () => {
+    expect(await said(upcoming())).toBe("");
+    calendars = [{ ...home, isShown: false }];
+    flushSync(() => root.unmount());
+    root = createRoot(host);
+    expect(await said(upcoming())).toBe("");
+    calendars = [home];
+    for (const inv of [invite({ start: t("2020-01-01T10:00:00Z"), end: t("2020-01-01T11:00:00Z") }), upcoming({ cancelled: true })]) {
+      flushSync(() => root.unmount());
+      root = createRoot(host);
+      expect(await said(inv)).toBe("");
+    }
+    expect(client.calendarEvents).not.toHaveBeenCalled();
   });
 });

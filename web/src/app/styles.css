@@ -2164,6 +2164,10 @@ li.ProseMirror-selectednode::after {
 .invite-partstat { color: var(--fg-muted); }
 .invite-response { margin: 0 0 6px; font-weight: 600; }
 .invite-not-sent { color: var(--danger); }
+.invite-clash { margin: 0 0 8px; overflow-wrap: anywhere; }
+.invite-clash p { margin: 0 0 4px; }
+.invite-clash ul { margin: 0 0 4px; padding-inline-start: 20px; }
+.invite-clash-busy { font-weight: 600; }
 .invite-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; }
 .invite-problem { margin: 8px 0 12px; color: var(--fg-muted); font-size: 0.9286rem; }
 @media (max-width: 480px) {

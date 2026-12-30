@@ -8,7 +8,7 @@
 // hours, so the two days a year that don't can't shift anything. An hour of the day is what
 // the clock on the wall shows in the reader's time zone.
 
-import type { Calendar, CalendarEvent, Id } from "./jmap/types";
+import type { Calendar, CalendarEvent, CalendarInvite, CalendarTime, Id } from "./jmap/types";
 
 export type Day = string;
 export type CalendarView = "agenda" | "week" | "month";
@@ -178,4 +178,37 @@ export function lanes(list: readonly Placed[], least = 30): Lane[] {
 export function shownEvents(events: readonly CalendarEvent[], calendars: readonly Calendar[]): CalendarEvent[] {
   const hidden = new Set<Id>(calendars.filter((c) => !c.isShown).map((c) => c.id));
   return events.filter((e) => !hidden.has(e.calendarId));
+}
+
+/** The moment a time of an invitation means where the reader is: a day begins at midnight. */
+function momentOf(time: CalendarTime | null | undefined): Date | null {
+  if (!time) return null;
+  const d = time.kind === "utc" ? new Date(time.utc ?? "") : time.kind === "date" ? (asDay(time.date ?? undefined) ? startOf(time.date!) : null) : new Date(time.local ?? "");
+  return d === null || Number.isNaN(d.getTime()) ? null : d;
+}
+
+/** From when to when an invitation is, or null when it can't be told or is over. */
+export function inviteSpan(inv: CalendarInvite, now: Date): { from: Date; to: Date } | null {
+  if (inv.problem || inv.method !== "REQUEST" || inv.cancelled) return null;
+  const from = momentOf(inv.start);
+  if (from === null) return null;
+  const end = momentOf(inv.end);
+  // Without an end, a day lasts one day and a time is a moment.
+  const to = end !== null && end > from ? end : inv.start?.kind === "date" ? startOf(addDays(inv.start.date!, 1)) : from;
+  // Longer than the server answers for: nothing sensible to compare with.
+  return to < now || to.getTime() - from.getTime() > 31 * DAY_MS ? null : { from, to };
+}
+
+/** What the reader's calendars say about an invitation: the event itself, when it is in one
+ * of them, and what they are busy with at that time. */
+export function atThatTime(span: { from: Date; to: Date }, uid: string | null | undefined, events: readonly CalendarEvent[]): { itself: CalendarEvent | null; busy: CalendarEvent[] } {
+  const touches = (e: CalendarEvent): boolean => {
+    const from = e.isAllDay ? startOf(e.start) : new Date(e.start);
+    const to = e.isAllDay ? startOf(e.end > e.start ? e.end : addDays(e.start, 1)) : new Date(e.end);
+    // One that ends when the other begins is no clash, and a moment is within what surrounds it.
+    return (from < span.to && to > span.from) || (from >= span.from && from < span.to) || (span.from >= from && span.from < to);
+  };
+  const there = events.filter(touches);
+  const itself = uid ? (there.find((e) => e.uid === uid) ?? null) : null;
+  return { itself, busy: there.filter((e) => !e.isFree && !(uid && e.uid === uid)) };
 }

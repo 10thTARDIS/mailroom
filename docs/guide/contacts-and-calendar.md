@@ -128,6 +128,8 @@ Choose **Accept**, **Maybe** or **Decline**. Mailroom sends your answer to the o
 - If the invitation was not sent to an address you can send from, it says it cannot be answered here.
 - An update that cannot be verified as from the organizer changes nothing else.
 
+If you connected a calendar, the card also says what you have at that time, or that you are free. For a meeting that repeats, Mailroom compares the first date only. This is for you alone: your answer never mentions it.
+
 Mailroom does not add the meeting to your calendar yet. Add it there yourself.
 
 ## Out of office

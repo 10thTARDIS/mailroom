@@ -4,15 +4,15 @@
 
 import { describe, expect, it } from "vitest";
 
-import { addDays, addMonths, asDay, askFor, dayOf, daysOf, lanes, place, shownEvents, turn, weekStart } from "./calendar";
-import type { Calendar, CalendarEvent } from "./jmap/types";
+import { addDays, addMonths, asDay, askFor, atThatTime, dayOf, daysOf, inviteSpan, lanes, place, shownEvents, turn, weekStart } from "./calendar";
+import type { Calendar, CalendarEvent, CalendarInvite, CalendarTime } from "./jmap/types";
 
 // Through globalThis, because this package carries no Node types. dayOf's own test proves
 // that the zone took.
 (globalThis as unknown as { process: { env: Record<string, string> } }).process.env["TZ"] = "Europe/Berlin";
 
 const event = (start: string, end: string, over: Partial<CalendarEvent> = {}): CalendarEvent => ({
-  id: start, calendarId: "C1", title: "", location: "", start, end, isAllDay: start.length === 10, isRecurring: false, isFree: false, ...over,
+  id: start, calendarId: "C1", uid: start, title: "", location: "", start, end, isAllDay: start.length === 10, isRecurring: false, isFree: false, ...over,
 });
 const on = (e: CalendarEvent, from: string, count: number): string[] =>
   [...place([e], Array.from({ length: count }, (_, i) => addDays(from, i))).entries()].flatMap(([day, l]) =>
@@ -121,4 +121,53 @@ it("shows the events of a calendar until it is hidden", () => {
   const calendars = [{ id: "C1", isShown: false }, { id: "C2", isShown: true }] as Calendar[];
   const events = [event("2026-03-01", "2026-03-02"), event("2026-03-02", "2026-03-03", { calendarId: "C2" }), event("2026-03-03", "2026-03-04", { calendarId: "new" })];
   expect(shownEvents(events, calendars).map((e) => e.calendarId)).toEqual(["C2", "new"]);
+});
+
+describe("an invitation and the calendar", () => {
+  const time = (over: Partial<CalendarTime>): CalendarTime => ({ kind: "utc", utc: null, date: null, local: null, timeZone: null, ...over });
+  const invite = (start: CalendarTime | null, end: CalendarTime | null, over: Partial<CalendarInvite> = {}): CalendarInvite => ({ problem: null, method: "REQUEST", start, end, ...over });
+  const now = new Date("2026-03-01T00:00:00Z");
+  const iso = (inv: CalendarInvite): string[] | null => {
+    const s = inviteSpan(inv, now);
+    return s && [s.from.toISOString(), s.to.toISOString()];
+  };
+
+  it("knows from when to when it is", () => {
+    const nine = time({ utc: "2026-03-24T09:00:00Z" });
+    expect(iso(invite(nine, time({ utc: "2026-03-24T10:00:00Z" })))).toEqual(["2026-03-24T09:00:00.000Z", "2026-03-24T10:00:00.000Z"]);
+    expect(iso(invite(nine, null))).toEqual(["2026-03-24T09:00:00.000Z", "2026-03-24T09:00:00.000Z"]);
+    expect(iso(invite(time({ kind: "floating", local: "2026-03-24T09:00:00" }), null))?.[0]).toBe("2026-03-24T08:00:00.000Z");
+    // The day the clocks change has 23 hours.
+    expect(iso(invite(time({ kind: "date", date: "2026-03-29" }), null))).toEqual(["2026-03-28T23:00:00.000Z", "2026-03-29T22:00:00.000Z"]);
+  });
+
+  it("says nothing about what is over, called off, endless or unreadable", () => {
+    const at = time({ utc: "2026-03-24T09:00:00Z" });
+    expect(iso(invite(time({ utc: "2026-02-01T09:00:00Z" }), null))).toBeNull();
+    expect(iso(invite(at, null, { cancelled: true }))).toBeNull();
+    expect(iso(invite(at, null, { method: "REPLY" }))).toBeNull();
+    expect(iso(invite(at, time({ utc: "2099-01-01T00:00:00Z" })))).toBeNull();
+    expect(iso(invite(null, null))).toBeNull();
+    expect(iso(invite(time({ utc: "soon" }), null))).toBeNull();
+  });
+
+  it("finds what the reader is busy with, and the event itself", () => {
+    const span = { from: new Date("2026-03-24T09:00:00Z"), to: new Date("2026-03-24T10:00:00Z") };
+    const all = [
+      event("2026-03-24T08:00:00Z", "2026-03-24T09:00:00Z", { title: "before" }),
+      event("2026-03-24T10:00:00Z", "2026-03-24T11:00:00Z", { title: "after" }),
+      event("2026-03-24T09:30:00Z", "2026-03-24T12:00:00Z", { title: "over" }),
+      event("2026-03-24T09:15:00Z", "2026-03-24T09:15:00Z", { title: "a moment" }),
+      event("2026-03-24T09:00:00Z", "2026-03-24T10:00:00Z", { title: "itself", uid: "u1" }),
+      event("2026-03-24", "2026-03-25", { title: "day" }),
+      event("2026-03-24", "2026-03-25", { title: "free", isFree: true }),
+      event("2026-03-25", "2026-03-26", { title: "tomorrow" }),
+    ];
+    const got = atThatTime(span, "u1", all);
+    expect(got.itself?.title).toBe("itself");
+    expect(got.busy.map((e) => e.title)).toEqual(["over", "a moment", "day"]);
+    expect(atThatTime(span, null, all).busy.map((e) => e.title)).toContain("itself");
+    // A meeting without an end still falls into what is going on.
+    expect(atThatTime({ from: span.from, to: span.from }, "u1", [event("2026-03-24T08:30:00Z", "2026-03-24T09:30:00Z", { title: "on" }), all[0]!]).busy.map((e) => e.title)).toEqual(["on"]);
+  });
 });
