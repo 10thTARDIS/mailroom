@@ -1452,6 +1452,94 @@ const SURFACES = [
       await waitForSelectorD(page, ".settings-page #setting-body-reading", { timeout: 30000 });
     },
   },
+  // The calendar, on the real calendar server of a11y-e2e.sh. It is connected by the first of
+  // these and removed by the last, so every other surface is linted without one.
+  {
+    name: "calendar-week",
+    async open(page) {
+      await calendars(page, true);
+      await openCalendar(page, "week");
+    },
+  },
+  {
+    name: "calendar-month",
+    async open(page) {
+      await openCalendar(page, "month");
+    },
+  },
+  {
+    name: "calendar-agenda",
+    async open(page) {
+      await openCalendar(page, "agenda");
+    },
+  },
+  {
+    name: "calendar-event",
+    async open(page) {
+      await openCalendar(page, "agenda");
+      await clickNamed(page, ".cal-event", "Budget review");
+      await untilPage(page, "the event has its guests", () => /alice@example\.com/.test(document.querySelector(".cal-details .cal-guests")?.textContent ?? ""));
+    },
+  },
+  {
+    // With what is wrong said, and then an event that is added and deleted again.
+    name: "calendar-form",
+    async open(page) {
+      await openCalendar(page, "agenda");
+      await clickNamed(page, "button", "New event");
+      await waitForSelectorD(page, "form.cal-form, .cal-form form, .cal-form", { timeout: 30000 });
+      await clickNamed(page, ".cal-form button", "Save");
+      await untilPage(page, "the form says what is missing", () => /Give the event a title/.test(document.querySelector(".cal-form [role=alert]")?.textContent ?? ""));
+    },
+    async after(page) {
+      await page.type(".cal-form input[type=text], .cal-form input:not([type])", "Added by the check");
+      await clickNamed(page, ".cal-form button", "Save");
+      const there = () => [...document.querySelectorAll(".cal-event")].some((b) => /Added by the check/.test(b.textContent));
+      await untilPage(page, "the new event is in the calendar", there);
+      await openCalendar(page, "agenda");
+      await clickNamed(page, ".cal-event", "Added by the check");
+      await untilPage(page, "it can be deleted", () => [...document.querySelectorAll(".cal-details button")].some((b) => b.textContent.trim() === "Delete"));
+      await clickNamed(page, ".cal-details button", "Delete");
+      await untilPage(page, "it asks first", () => /It is deleted from Home/.test(document.querySelector(".cal-details [role=group]")?.textContent ?? ""));
+      await clickNamed(page, ".cal-details [role=group] button", "Delete");
+      await untilPage(page, "the event is gone", () => ![...document.querySelectorAll(".cal-event")].some((b) => /Added by the check/.test(b.textContent)));
+    },
+  },
+  {
+    name: "calendar-phone",
+    async open(page) {
+      await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+      await openCalendar(page, "month");
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      if (wide > 0) throw new Fail(21, "CALENDAR the phone page is " + wide + "px wider than the screen");
+    },
+    async after(page) {
+      await page.setViewport(DESKTOP_SIZE);
+    },
+  },
+  {
+    name: "calendar-beside-inbox",
+    async open(page) {
+      await page.setViewport({ width: 1920, height: 1000 });
+      await load(page, "#/inbox/all");
+      await waitForDesk(page);
+      await untilPage(page, "the next days are beside the Inbox", () => /Dentist/.test(document.querySelector(".cal-beside")?.textContent ?? ""));
+    },
+    async after(page) {
+      await page.setViewport(DESKTOP_SIZE);
+    },
+  },
+  {
+    name: "settings-calendars",
+    async open(page) {
+      await load(page, "#/settings/calendars");
+      await waitForSelectorD(page, ".settings-page #setting-body-calendars", { timeout: 30000 });
+      await untilPage(page, "the calendars are listed", () => /Work/.test(document.querySelector("#setting-body-calendars")?.textContent ?? ""));
+    },
+    async after(page) {
+      await calendars(page, false);
+    },
+  },
   // AI help in use: a11y-e2e.sh runs a stand-in model with fixed answers. Each surface
   // turns AI help on and off again, so every other one is linted without it.
   {
@@ -8712,6 +8800,65 @@ async function composerStyle(page, group, value) {
  * a palette, focuses a select). One place, so the beta-2 surfaces cannot drift from
  * the surface they extend. */
 /** Turns AI help on with the stand-in model, or off. */
+/** Connects the calendar server and syncs its two calendars, or removes it again. */
+async function calendars(page, on) {
+  const got = await page.evaluate(async (on) => {
+    const sess = await (await fetch("/jmap/session", { credentials: "include" })).json();
+    const urn = "urn:mailroom:calendars";
+    const call = async (name, args) => {
+      const res = await fetch(sess.apiUrl, {
+        method: "POST",
+        credentials: "include",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ using: ["urn:ietf:params:jmap:core", urn], methodCalls: [[name, args, "c"]] }),
+      });
+      return (await res.json()).methodResponses[0];
+    };
+    if (!on) {
+      const { list } = (await call("CalendarAccount/get", { ids: null }))[1];
+      const gone = await call("CalendarAccount/set", { destroy: list.map((a) => a.id) });
+      return { ok: gone[1].destroyed?.length === list.length && list.length === 1, answer: gone };
+    }
+    const made = await call("CalendarAccount/set", { create: { a: { serverUrl: "dav", username: "ada", password: "right-password" } } });
+    if (!made[1].created?.a) return { ok: false, answer: made };
+    const { list } = (await call("Calendar/get", { ids: null }))[1];
+    const set = await call("Calendar/set", { update: Object.fromEntries(list.map((c) => [c.id, { syncEnabled: true }])) });
+    return { ok: list.length === 2 && Object.keys(set[1].updated ?? {}).length === 2, answer: [list, set] };
+  }, on);
+  if (!got.ok) throw new Fail(21, "CALENDAR the calendar server could not be " + (on ? "connected" : "removed") + ": " + JSON.stringify(got.answer));
+}
+
+async function openCalendar(page, view) {
+  await load(page, "#/calendar/" + view);
+  // Both calendars: the first sync takes a moment.
+  await untilPage(page, "the " + view + " has its events", () => {
+    const said = [...document.querySelectorAll(".cal-event")].map((b) => b.textContent).join(" ");
+    return (/Dentist/.test(said) && /Stand-up/.test(said)) || document.querySelectorAll(".cal-event").length > 9;
+  });
+}
+
+/** Waits until `ok`, which runs in the page, is true. */
+async function untilPage(page, what, ok) {
+  try {
+    await page.waitForFunction(ok, { timeout: 60000, polling: 200 });
+  } catch {
+    const said = await page.evaluate(() => (document.querySelector("main") ?? document.body).innerText.slice(0, 600));
+    throw new Fail(21, "CALENDAR not true in time: " + what + ". The page says: " + JSON.stringify(said));
+  }
+}
+
+/** Clicks what `selector` finds and whose text has `text`. */
+async function clickNamed(page, selector, text) {
+  const found = await page.evaluateHandle(
+    (selector, text) => [...document.querySelectorAll(selector)].find((n) => n.getClientRects().length > 0 && n.textContent.trim().includes(text)) ?? null,
+    selector,
+    text,
+  );
+  const element = found.asElement();
+  if (element === null) throw new Fail(21, "CALENDAR there is no " + selector + ' that says "' + text + '"');
+  await element.click();
+}
+
 async function aiHelp(page, on) {
   const got = await page.evaluate(async (on) => {
     const sess = await (await fetch("/jmap/session", { credentials: "include" })).json();
