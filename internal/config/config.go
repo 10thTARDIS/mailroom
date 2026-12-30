@@ -539,7 +539,7 @@ const (
 	// private/loopback hosts (#527, #625 §3). See Config.AllowPrivateAccountHosts.
 	EnvAllowPrivateAccountHosts = "MAILROOM_ALLOW_PRIVATE_ACCOUNT_HOSTS"
 
-	// EnvPrivateAddressBookHosts lists the address book servers, by host name,
+	// EnvPrivateAddressBookHosts lists the address book and calendar servers, by host name,
 	// that may have a private address (ADR-066 section 7). See
 	// Config.PrivateAddressBookHosts.
 	EnvPrivateAddressBookHosts = "MAILROOM_PRIVATE_ADDRESS_BOOK_HOSTS"

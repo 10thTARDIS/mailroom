@@ -136,43 +136,51 @@ func observances(vtz *Component) []observance {
 	return obs
 }
 
+// offsetAt is the offset of the observance that began last. One without a rule, or whose rule
+// has ended, stays in force until another begins: a zone that never changes its clocks is a
+// single observance from long ago.
 func offsetAt(obs []observance, t time.Time) (time.Duration, bool) {
 	if len(obs) == 0 {
 		return 0, false
 	}
-	var (
-		best      time.Time
-		bestOff   time.Duration
-		found     bool
-		earliest  time.Time
-		earlyFrom time.Duration
-	)
+	var best observance
+	var began time.Time
+	first := obs[0]
 	for _, o := range obs {
-		for _, y := range []int{t.Year(), t.Year() - 1} {
-			on, ok := o.onsetIn(y)
-			if !ok {
-				continue
-			}
-			if earliest.IsZero() || on.Before(earliest) {
-				earliest, earlyFrom = on, o.offsetFrom
-			}
-			if on.After(t) {
-				continue
-			}
-			if !found || on.After(best) {
-				best, bestOff, found = on, o.offsetTo, true
+		if o.start.Before(first.start) {
+			first = o
+		}
+		if on, ok := o.lastOnset(t); ok && (began.IsZero() || on.After(began)) {
+			best, began = o, on
+		}
+	}
+	if began.IsZero() {
+		// Before every onset this zone describes: the offset in force then is the
+		// one the first transition moved AWAY from.
+		return first.offsetFrom, true
+	}
+	return best.offsetTo, true
+}
+
+// lastOnset is the observance's last onset at or before t. The start always is one
+// (RFC 5545 section 3.6.5).
+func (o observance) lastOnset(t time.Time) (time.Time, bool) {
+	if o.start.After(t) {
+		return time.Time{}, false
+	}
+	last := o.start
+	if o.rule != nil {
+		y := t.Year()
+		if u := o.rule.until; !u.IsZero() {
+			y = min(y, u.Year())
+		}
+		for _, y := range []int{y, y - 1} {
+			if on, ok := o.onsetIn(y); ok && !on.After(t) && on.After(last) {
+				last = on
 			}
 		}
 	}
-	if found {
-		return bestOff, true
-	}
-	if !earliest.IsZero() {
-		// Before every onset this zone describes: the offset in force then is the
-		// one the first transition moved AWAY from.
-		return earlyFrom, true
-	}
-	return 0, false
+	return last, true
 }
 
 func readObservance(c *Component) (observance, bool) {
@@ -208,14 +216,8 @@ func readObservance(c *Component) (observance, bool) {
 	return o, true
 }
 
-// onsetIn is the observance's onset in year y, if it has one.
+// onsetIn is the onset that the observance's rule gives in year y, if it has one.
 func (o observance) onsetIn(y int) (time.Time, bool) {
-	if o.rule == nil {
-		if o.start.Year() == y {
-			return o.start, true
-		}
-		return time.Time{}, false
-	}
 	if y < o.start.Year() {
 		return time.Time{}, false
 	}

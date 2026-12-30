@@ -69,6 +69,7 @@ var appTables = []string{
 	"proxy_image_cache", "proxy_image_refs",
 	"contacts", "contact_addresses", "contact_keys",
 	"user_keys", "api_keys", "api_key_events", "api_key_pending", "api_key_drafts", "api_key_suppressed_refusals", "push_subscriptions", "push_waiting", "webhooks", "webhook_attempts", "disposable_services", "disposable_addresses",
+	"calendar_accounts", "calendars", "calendar_objects",
 	"audit_log", "ai_providers", "ai_consents", "ai_usage",
 	"oauth_grants", "oauth_flows",
 	"sessions", "device_tokens", "dpop_proofs",
@@ -605,6 +606,16 @@ func seedUser(t *testing.T, super *pgxpool.Pool, tag string) fixtureUser {
 		dispID, u.ID, u.AccountID)
 	exec(`INSERT INTO app.disposable_addresses (id, user_id, account_id, service_id, address) VALUES ($1, $2, $3, $4, $5)`,
 		NewULID().String(), u.ID, u.AccountID, dispID, "seed."+tag+"@masked.example.com")
+
+	// A calendar account with a calendar and an event (#15).
+	calAcctID, calID := NewULID().String(), NewULID().String()
+	exec(`INSERT INTO app.calendar_accounts (id, user_id, kind, name, server_url, username, secret_ct)
+	      VALUES ($1, $2, 'caldav', $3, 'https://dav.example.com', 'seed', '\x01')`, calAcctID, u.ID, "calendars "+tag)
+	exec(`INSERT INTO app.calendars (id, user_id, account_id, href, name, sync_enabled) VALUES ($1, $2, $3, $4, 'Home', true)`,
+		calID, u.ID, calAcctID, "https://dav.example.com/"+tag+"/home/")
+	exec(`INSERT INTO app.calendar_objects (id, user_id, calendar_id, href, uid, raw_ct, first_at, last_at)
+	      VALUES ($1, $2, $3, $4, $5, '\x01', '2026-01-01', '2026-01-02')`,
+		NewULID().String(), u.ID, calID, "https://dav.example.com/"+tag+"/home/1.ics", "seed-"+tag)
 
 	pushID := NewULID().String()
 	exec(`INSERT INTO app.push_subscriptions (id, user_id, endpoint, keys_p256dh, keys_auth)

@@ -99,6 +99,7 @@ type Doer interface {
 // Transport reaches address book servers. One serves every user.
 type Transport struct {
 	public, private Doer
+	feeds           func(host string) Doer
 	privateHosts    map[string]bool
 	dns             DNS
 }
@@ -119,6 +120,15 @@ func NewTransport(privateHosts []string) *Transport {
 	private.Exempt = func(a netip.Addr) bool { return a.IsPrivate() || a.IsLoopback() }
 	t := &Transport{public: egress.New(policy), private: egress.New(private),
 		privateHosts: map[string]bool{}, dns: net.DefaultResolver}
+	policy.MaxBytes, policy.Timeout = maxFeed, feedTimeout
+	private.MaxBytes, private.Timeout = maxFeed, feedTimeout
+	publicFeeds, privateFeeds := egress.New(policy), egress.New(private)
+	t.feeds = func(host string) Doer {
+		if t.privateHosts[canonicalHost(host)] {
+			return privateFeeds
+		}
+		return publicFeeds
+	}
 	for _, h := range privateHosts {
 		if u, err := url.Parse("https://" + strings.TrimSpace(h)); err == nil && asciiHost(u) {
 			t.privateHosts[canonicalHost(u.Hostname())] = true

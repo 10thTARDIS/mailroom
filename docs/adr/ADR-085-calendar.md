@@ -39,7 +39,19 @@ The first draft had only the agenda. The grids were chosen as well. They show th
 
 CalDAV is CardDAV with other names in it. So the client of ADR-066 does both, and where the password may go, what lies inside a collection and how much a server may send are decided once. A list of tasks is a calendar to a server, and is left out. A calendar has at most 20,000 entries.
 
-### 6. Not in this version
+### 6. A copy that follows, and removes nothing by itself
+
+- The copy is three tables: accounts, calendars and calendar objects. An object is one event with its changed occurrences, sealed. In the clear beside it is only what is needed to find it: its identifier, and when it can happen at the earliest and at the latest, so that a window reads few objects.
+- An event has no type of its own in the change log. It is part of its calendar, and a sync appends one row for the calendar for each batch it stores. A client asks for its window again. One row for each event would be thousands for a first sync.
+- A listing alone never removes an event. The event is asked for by itself first, since a server that is being restored lists little.
+- An event that can't be read is kept and counted, and the person is told. Tasks and notes in a calendar are not counted.
+- A server is asked every 15 minutes and a link every hour. After a refused password nothing is tried until the person signs in again. Repeated failures wait longer, up to six hours, and are shown from the third.
+- A subscription link has the whole calendar in one file, which is taken apart into events. Only those that changed are stored. A file without its end, or a web page in its place, changes nothing.
+- Servers with a private address use the list of ADR-066, because the same server often has both.
+
+*Rejected:* asking the server each time a calendar is opened. It is slow, it fails when the server does, and an invitation could not say whether it conflicts with something.
+
+### 7. Not in this version
 
 Google Calendar, event reminders, tasks, inviting guests, booking pages, shared calendars with permissions, and finding a time that suits everybody.
 

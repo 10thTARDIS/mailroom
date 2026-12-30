@@ -1,0 +1,190 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package store
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/oklog/ulid/v2"
+)
+
+// CalendarObject is one event with its changed occurrences, as Mailroom keeps it.
+type CalendarObject struct {
+	ID       ulid.ULID
+	Calendar ulid.ULID
+	Href     string
+	UID      string
+	ETag     string
+	RawCT    []byte
+	// First and Last bound when it happens. No First: it can't be read. No Last: it repeats
+	// without an end.
+	First, Last *time.Time
+	// NotEvent: it is a task or a note.
+	NotEvent bool
+}
+
+// CalendarSync is where the last sync of a calendar left off. Its objects have an ID, an Href
+// and an ETag only.
+type CalendarSync struct {
+	Token   string
+	Objects []CalendarObject
+	// Bytes is how much the objects take up.
+	Bytes int64
+}
+
+// ReadCalendarSync reads it.
+func (tx *UserTx) ReadCalendarSync(ctx context.Context, calendar ulid.ULID) (out CalendarSync, err error) {
+	if err := tx.tx.QueryRow(ctx, `
+		SELECT sync_token, (SELECT COALESCE(sum(octet_length(raw_ct)), 0) FROM app.calendar_objects o
+		                     WHERE o.user_id = c.user_id AND o.calendar_id = c.id)
+		  FROM app.calendars c WHERE user_id = $1 AND id = $2 AND sync_enabled`,
+		tx.userID.String(), calendar.String()).Scan(&out.Token, &out.Bytes); isNoRows(err) {
+		return out, ErrCalendarNotSyncing
+	} else if err != nil {
+		return out, fmt.Errorf("store: read calendar sync: %w", err)
+	}
+	rows, err := tx.tx.Query(ctx, `SELECT id, href, etag FROM app.calendar_objects WHERE user_id = $1 AND calendar_id = $2 ORDER BY href`,
+		tx.userID.String(), calendar.String())
+	if err != nil {
+		return out, fmt.Errorf("store: read calendar objects: %w", err)
+	}
+	out.Objects, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (o CalendarObject, err error) {
+		var id string
+		if err = row.Scan(&id, &o.Href, &o.ETag); err == nil {
+			o.ID, err = ulid.Parse(id)
+		}
+		o.Calendar = calendar
+		return o, err
+	})
+	if err != nil {
+		return out, fmt.Errorf("store: read calendar objects: %w", err)
+	}
+	return out, nil
+}
+
+// ChangeCalendarObjects stores the given versions of objects and removes those at the addresses
+// in gone, with one change row for the calendar if that changed anything. An object is stored
+// under the ID it has already, since RawCT is sealed to it; a new one brings its own.
+func (tx *UserTx) ChangeCalendarObjects(ctx context.Context, calendar ulid.ULID, save []CalendarObject, gone []string) error {
+	return tx.inSavepoint(ctx, func() error {
+		// Held until the end, so that switching the calendar off or disconnecting it waits, and
+		// then removes these too.
+		if err := tx.tx.QueryRow(ctx, `SELECT FROM app.calendars WHERE user_id = $1 AND id = $2 AND sync_enabled FOR NO KEY UPDATE`,
+			tx.userID.String(), calendar.String()).Scan(); isNoRows(err) {
+			return ErrCalendarNotSyncing
+		} else if err != nil {
+			return fmt.Errorf("store: hold a calendar: %w", err)
+		}
+		var changed int64
+		if len(gone) > 0 {
+			tag, err := tx.tx.Exec(ctx, `DELETE FROM app.calendar_objects WHERE user_id = $1 AND calendar_id = $2 AND href = ANY($3::text[])`,
+				tx.userID.String(), calendar.String(), gone)
+			if err != nil {
+				return fmt.Errorf("store: remove calendar objects: %w", err)
+			}
+			changed += tag.RowsAffected()
+		}
+		for _, o := range save {
+			tag, err := tx.tx.Exec(ctx, `
+				INSERT INTO app.calendar_objects AS o (id, user_id, calendar_id, href, uid, etag, raw_ct, first_at, last_at, is_event)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+				ON CONFLICT (id) DO UPDATE
+				   SET href = EXCLUDED.href, uid = EXCLUDED.uid, etag = EXCLUDED.etag, raw_ct = EXCLUDED.raw_ct,
+				       first_at = EXCLUDED.first_at, last_at = EXCLUDED.last_at, is_event = EXCLUDED.is_event, updated_at = now()
+				 WHERE o.user_id = $2 AND o.calendar_id = $3`,
+				o.ID.String(), tx.userID.String(), calendar.String(), o.Href, storable(o.UID), storable(o.ETag), o.RawCT, o.First, o.Last, !o.NotEvent)
+			if err != nil {
+				return fmt.Errorf("store: save a calendar object: %w", err)
+			}
+			changed += tag.RowsAffected()
+		}
+		if changed == 0 {
+			return nil
+		}
+		_, err := tx.AppendChange(ctx, ObjectCalendar, calendar, OpUpdated)
+		return err
+	})
+}
+
+// storable is s without what PostgreSQL refuses in a text. An ETag that changes by it is not
+// the server's, and only makes the object be read again.
+func storable(s string) string {
+	return strings.ReplaceAll(strings.ToValidUTF8(s, ""), "\x00", "")
+}
+
+// FinishCalendarSync records how a sync of a calendar ended. A nil token leaves the one from
+// the last complete sync.
+func (tx *UserTx) FinishCalendarSync(ctx context.Context, calendar ulid.ULID, token *string, state, detail string) error {
+	return tx.calendarSavepoint(ctx, "finish syncing", func() error {
+		var changed bool
+		if err := tx.tx.QueryRow(ctx, `
+			WITH old AS (SELECT id, state, state_detail, last_synced_at FROM app.calendars WHERE user_id = $1 AND id = $2 AND sync_enabled FOR UPDATE)
+			UPDATE app.calendars c
+			   SET sync_token = COALESCE($3, c.sync_token), state = $4, state_detail = $5,
+			       last_synced_at = CASE WHEN $4 = 'ok' THEN now() ELSE c.last_synced_at END
+			  FROM old WHERE c.user_id = $1 AND c.id = old.id
+			RETURNING (old.state, old.state_detail) IS DISTINCT FROM (c.state, c.state_detail)`,
+			tx.userID.String(), calendar.String(), token, state, detail).Scan(&changed); isNoRows(err) {
+			return ErrCalendarNotSyncing
+		} else if err != nil {
+			return err
+		}
+		if !changed {
+			return nil
+		}
+		_, err := tx.AppendChange(ctx, ObjectCalendar, calendar, OpUpdated)
+		return err
+	})
+}
+
+// CalendarObjectsBetween returns the objects that can have something from from to to, the ones
+// that started first at the front, and whether there are more than limit. Which occurrences are
+// really in that time is internal/calendar's to say.
+func (tx *UserTx) CalendarObjectsBetween(ctx context.Context, from, to time.Time, limit int) (out []CalendarObject, more bool, err error) {
+	out, err = tx.calendarObjects(ctx, `first_at <= $3 AND (last_at IS NULL OR last_at >= $2) ORDER BY first_at, id LIMIT $4`, from, to, limit+1)
+	if len(out) > limit {
+		return out[:limit], true, err
+	}
+	return out, false, err
+}
+
+// CalendarObjectsOfUID returns the copies of one event: the same one can be in several calendars.
+func (tx *UserTx) CalendarObjectsOfUID(ctx context.Context, uid string) ([]CalendarObject, error) {
+	return tx.calendarObjects(ctx, `uid = $2 ORDER BY id LIMIT 100`, storable(uid))
+}
+
+// GetCalendarObject returns one object, and false if the user has no such object.
+func (tx *UserTx) GetCalendarObject(ctx context.Context, id ulid.ULID) (CalendarObject, bool, error) {
+	out, err := tx.calendarObjects(ctx, `id = $2`, id.String())
+	if err != nil || len(out) == 0 {
+		return CalendarObject{}, false, err
+	}
+	return out[0], true, nil
+}
+
+// calendarObjects reads the objects that where picks. $1 is the user.
+func (tx *UserTx) calendarObjects(ctx context.Context, where string, args ...any) ([]CalendarObject, error) {
+	rows, err := tx.tx.Query(ctx, `SELECT id, calendar_id, href, uid, etag, raw_ct, first_at, last_at
+		  FROM app.calendar_objects WHERE user_id = $1 AND `+where, append([]any{tx.userID.String()}, args...)...)
+	if err != nil {
+		return nil, fmt.Errorf("store: read calendar objects: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (o CalendarObject, err error) {
+		var id, calendar string
+		if err = row.Scan(&id, &calendar, &o.Href, &o.UID, &o.ETag, &o.RawCT, &o.First, &o.Last); err != nil {
+			return o, err
+		}
+		if o.ID, err = ulid.Parse(id); err == nil {
+			o.Calendar, err = ulid.Parse(calendar)
+		}
+		return o, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("store: read calendar objects: %w", err)
+	}
+	return out, nil
+}

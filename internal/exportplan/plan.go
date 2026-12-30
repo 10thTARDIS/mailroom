@@ -457,6 +457,13 @@ var plan = map[string]Entry{
 	"disposable_addresses": {Withheld, "",
 		"each belongs to a connected service or to an identity, and neither travels; the addresses " +
 			"themselves stay at the service"},
+	"calendar_accounts": {Withheld, "",
+		"holds the user's calendar passwords and subscription links (encrypted at rest); the user " +
+			"connects them again on the importing side"},
+	"calendars": {Dropped, "",
+		"which calendars this instance keeps a copy of; connecting the account finds them again"},
+	"calendar_objects": {Dropped, "",
+		"copies of events whose original is in the user's own calendar"},
 	"webhook_attempts": {Withheld, "",
 		"the last requests this instance's webhooks made; the webhooks do not travel"},
 	"api_key_pending": {Withheld, "",

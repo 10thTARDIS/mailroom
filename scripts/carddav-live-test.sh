@@ -118,7 +118,7 @@ while [ "$i" -lt 30 ]; do
 done
 [ "$ready" -eq 1 ] || { echo "radicale never listened" >&2; docker logs "$RADID" 2>&1 | tail -20 >&2; exit 1; }
 docker cp "$RADID:/tmp/carddav/cert.pem" "$WORK/ca/cert.pem"
-SERVER=radicale:5232 HOME_PATH=/ada/ PASSWORD=right-password RUN='^TestLive' PKGS="./internal/carddav/ ./internal/api/"
+SERVER=radicale:5232 HOME_PATH=/ada/ PASSWORD=right-password RUN='^TestLive' PKGS="./internal/carddav/ ./internal/calendar/ ./internal/api/"
 }
 
 # Nextcloud with SQLite, its own Apache with a certificate for its name, and one
@@ -185,7 +185,7 @@ GOCID=$(docker create --network "$NET" -w /src \
   -e SSL_CERT_DIR=/carddav-ca \
   -e MAILROOM_TEST_SUPER_URL="postgres://postgres:$PW@pg:5432/mailroom?sslmode=disable" \
   -e MAILROOM_TEST_APP_URL="postgres://mailroom_app:$PW@pg:5432/mailroom?sslmode=disable" \
-  "$GO_IMAGE" go test -tags integration,carddavlive -count=1 -timeout 10m -run "$RUN" -v $PKGS)
+  "$GO_IMAGE" go test -tags integration,carddavlive -count=1 -p 1 -timeout 10m -run "$RUN" -v $PKGS)
 docker cp "$HOSTDIR/." "$GOCID:/src"
 docker cp "$WORK/ca" "$GOCID:/carddav-ca"
 docker start -a "$GOCID" || { docker logs "$RADID" 2>&1 | tail -20 >&2; exit 1; }
