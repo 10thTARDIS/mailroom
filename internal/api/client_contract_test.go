@@ -156,6 +156,12 @@ func TestWebClientDeclaresCapabilitiesForEveryMethodItCalls(t *testing.T) {
 		webhooks[urn] = true
 	}
 
+	// Disposable* (ADR-084) rides a wider set the same way (MAILROOM_USING + CAP_DISPOSABLE).
+	disposables := map[string]bool{capDisposable: true}
+	for urn := range using {
+		disposables[urn] = true
+	}
+
 	client := readWebSource(t, webClientTS)
 	seen := map[string]bool{}
 	for _, m := range reMethod.FindAllStringSubmatch(client, -1) {
@@ -194,6 +200,9 @@ func TestWebClientDeclaresCapabilitiesForEveryMethodItCalls(t *testing.T) {
 		}
 		if strings.HasPrefix(name, "Webhook/") {
 			declared = webhooks
+		}
+		if strings.HasPrefix(name, "Disposable") {
+			declared = disposables
 		}
 
 		urn, known := methodCapabilities[name]

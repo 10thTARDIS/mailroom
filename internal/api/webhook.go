@@ -4,6 +4,7 @@ package api
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -66,7 +67,9 @@ const (
 // testLimit counts the tests of each user. It is kept here and not with the webhook,
 // which can be deleted and made again.
 type testLimit struct {
-	mu   sync.Mutex
+	mu sync.Mutex
+	// max is how many there can be in a window; 0 is webhookTestsPerWindow.
+	max  int
 	sent map[ulid.ULID][]time.Time
 }
 
@@ -82,7 +85,7 @@ func (l *testLimit) allow(user ulid.ULID, now time.Time) bool {
 		}
 	}
 	at := slices.DeleteFunc(l.sent[user], func(t time.Time) bool { return now.Sub(t) >= webhookTestWindow })
-	if len(at) >= webhookTestsPerWindow {
+	if len(at) >= cmp.Or(l.max, webhookTestsPerWindow) {
 		return false
 	}
 	l.sent[user] = append(at, now)

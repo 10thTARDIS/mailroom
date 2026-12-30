@@ -548,6 +548,9 @@ const (
 	// Config.GoogleContacts.
 	EnvGoogleContacts = "MAILROOM_GOOGLE_CONTACTS"
 
+	// EnvPrivateDisposableHosts lists the disposable address services, by host name, that
+	// may be on a private network. See Config.PrivateDisposableHosts.
+	EnvPrivateDisposableHosts = "MAILROOM_PRIVATE_DISPOSABLE_ADDRESS_HOSTS"
 	// Webhooks (ADR-076 section 6). See Config.WebhookPrivateHosts.
 	EnvWebhookPrivateHosts = "MAILROOM_WEBHOOK_PRIVATE_HOSTS"
 	EnvWebhooksDisabled    = "MAILROOM_WEBHOOKS_DISABLED"
@@ -917,6 +920,11 @@ type Config struct {
 	// they are HTTP. Link-local addresses stay refused for all of them.
 	PrivateAddressBookHosts []string
 
+	// PrivateDisposableHosts are the only names a self-hosted disposable address service
+	// (ADR-084) may have while it is on the server's own network. Empty, the default,
+	// allows none. A list of its own, for the same reason as the one above.
+	PrivateDisposableHosts []string
+
 	// GoogleContacts lets people add the contacts of their connected Google accounts.
 	// Off by default: the operator has to allow it at Google first, and until then every
 	// person who tried would be refused there.
@@ -1169,6 +1177,14 @@ func Load() (*Config, error) {
 			continue
 		}
 		cfg.PrivateAddressBookHosts = append(cfg.PrivateAddressBookHosts, h)
+	}
+	for _, h := range envFields(EnvPrivateDisposableHosts) {
+		if !hostNamePattern.MatchString(h) {
+			problems = append(problems, fmt.Sprintf(
+				"%s takes host names only, with no scheme, port, path or wildcard, got %q", EnvPrivateDisposableHosts, h))
+			continue
+		}
+		cfg.PrivateDisposableHosts = append(cfg.PrivateDisposableHosts, h)
 	}
 	for _, h := range envFields(EnvWebhookPrivateHosts) {
 		if !hostMaybePort(h) {

@@ -120,12 +120,16 @@ import type {
   DevicePushInput,
   WebPushSubscription,
   WebPushSubscriptionGetResult,
+  DisposableAddress,
+  DisposableCapability,
+  DisposableService,
+  DisposableServiceSettings,
   Webhook,
   WebhookAttempt,
   WebhookSettings,
   WebhooksCapability,
 } from "./types";
-import { CAP_ACCOUNTS, CAP_ACTIVITY, CAP_APIKEYS, CAP_ASSIST, CAP_CATEGORY_TABS, CAP_COMPOSE_SNIPPETS, CAP_CONTACTS, CAP_DEVICES, CAP_LABELS, CAP_OUT_OF_OFFICE, CAP_PGP, CAP_PUSH, CAP_REMOTE_CONTENT, CAP_RULES, CAP_SAVED_SEARCHES, CAP_SEARCH, CAP_SERVER_FILTERS, CAP_TRIAGE, CAP_UNSUBSCRIBE, CAP_WEBHOOKS, MAILROOM_USING } from "./types";
+import { CAP_ACCOUNTS, CAP_ACTIVITY, CAP_APIKEYS, CAP_ASSIST, CAP_CATEGORY_TABS, CAP_COMPOSE_SNIPPETS, CAP_CONTACTS, CAP_DEVICES, CAP_DISPOSABLE, CAP_LABELS, CAP_OUT_OF_OFFICE, CAP_PGP, CAP_PUSH, CAP_REMOTE_CONTENT, CAP_RULES, CAP_SAVED_SEARCHES, CAP_SEARCH, CAP_SERVER_FILTERS, CAP_TRIAGE, CAP_UNSUBSCRIBE, CAP_WEBHOOKS, MAILROOM_USING } from "./types";
 import { ABOUT } from "../searchQuery";
 import type { OutOfOffice, OutOfOfficeUpdate, ServerFilter, ServerFilters, ServerFiltersCapability } from "./types";
 import type {
@@ -292,6 +296,8 @@ const METHOD_PREFIX_CAPABILITY: ReadonlyMap<string, string> = new Map([
   ["OAuthClient", CAP_APIKEYS],
   ["OAuthFamily", CAP_APIKEYS],
   ["Webhook", CAP_WEBHOOKS],
+  ["DisposableService", CAP_DISPOSABLE],
+  ["DisposableAddress", CAP_DISPOSABLE],
   ["SignedInDevice", CAP_DEVICES],
   ["AppDevice", CAP_DEVICES],
   ["Activity", CAP_ACTIVITY],
@@ -2075,6 +2081,82 @@ export class JmapClient {
       [...MAILROOM_USING, CAP_APIKEYS],
     );
     return r ?? null;
+  }
+
+  /** The `urn:mailroom:disposableaddresses` capability object, or null when this server has none. */
+  disposableCapability(): DisposableCapability | null {
+    if (!this.hasCapability(CAP_DISPOSABLE)) return null;
+    return (this.session?.capabilities[CAP_DISPOSABLE] as DisposableCapability | undefined) ?? {};
+  }
+
+  /** One call about disposable addresses: its answer, or why there is none. Never throws. */
+  private async disposableCall<T>(name: string, args: Record<string, unknown>): Promise<{ ok: true; value: T } | { ok: false; error: SetError }> {
+    if (!this.hasCapability(CAP_DISPOSABLE)) return { ok: false, error: { type: "unavailable" } };
+    try {
+      const [r] = await this.request([{ name, args: { accountId: this.accountId, ...args }, id: "d" }], [...MAILROOM_USING, CAP_DISPOSABLE]);
+      if (!r) return { ok: false, error: { type: "serverFail" } };
+      if (r.error) return { ok: false, error: { type: r.error.type, description: r.error.description ?? "" } };
+      return { ok: true, value: r.value as unknown as T };
+    } catch (err) {
+      return { ok: false, error: { type: "transport", description: String(err) } };
+    }
+  }
+
+  /** The connected services and the addresses, or null when they cannot be asked for. */
+  async disposables(): Promise<{ services: DisposableService[]; addresses: DisposableAddress[] } | null> {
+    const [s, a] = await Promise.all([
+      this.disposableCall<GetResult<DisposableService>>("DisposableService/get", { ids: null }),
+      this.disposableCall<GetResult<DisposableAddress>>("DisposableAddress/get", { ids: null }),
+    ]);
+    return s.ok && a.ok ? { services: s.value.list, addresses: a.value.list } : null;
+  }
+
+  /** One change of one object; null when it worked. */
+  private async disposableChange(name: string, args: Record<string, unknown>, done: "created" | "updated" | "destroyed", id: Id): Promise<SetError | null> {
+    const r = await this.disposableCall<Record<string, unknown>>(name, args);
+    if (!r.ok) return r.error;
+    const got = r.value[done];
+    if (Array.isArray(got) ? got.includes(id) : got !== null && typeof got === "object" && id in got) return null;
+    const no = { created: "notCreated", updated: "notUpdated", destroyed: "notDestroyed" }[done];
+    return (r.value[no] as Record<string, SetError> | null | undefined)?.[id] ?? { type: "serverFail" };
+  }
+
+  /** The server signs in to the service before it saves it. */
+  connectDisposableService(settings: DisposableServiceSettings): Promise<SetError | null> {
+    return this.disposableChange("DisposableService/set", { create: { s: settings } }, "created", "s");
+  }
+
+  updateDisposableService(id: Id, settings: DisposableServiceSettings): Promise<SetError | null> {
+    return this.disposableChange("DisposableService/set", { update: { [id]: settings } }, "updated", id);
+  }
+
+  disconnectDisposableService(id: Id): Promise<SetError | null> {
+    return this.disposableChange("DisposableService/set", { destroy: [id] }, "destroyed", id);
+  }
+
+  /** Makes an address: at a service, or with one of the person's own addresses or domains. */
+  async makeDisposableAddress(where: { serviceId: Id } | { identityId: Id }, note: string): Promise<{ ok: true; address: DisposableAddress } | { ok: false; error: SetError }> {
+    const r = await this.disposableCall<{ created?: Record<string, DisposableAddress> | null; notCreated?: Record<string, SetError> | null }>(
+      "DisposableAddress/set",
+      { create: { a: { ...where, note } } },
+    );
+    if (!r.ok) return r;
+    const address = r.value.created?.["a"];
+    return address ? { ok: true, address } : { ok: false, error: r.value.notCreated?.["a"] ?? { type: "serverFail" } };
+  }
+
+  updateDisposableAddress(id: Id, patch: { note?: string; enabled?: boolean }): Promise<SetError | null> {
+    return this.disposableChange("DisposableAddress/set", { update: { [id]: patch } }, "updated", id);
+  }
+
+  deleteDisposableAddress(id: Id): Promise<SetError | null> {
+    return this.disposableChange("DisposableAddress/set", { destroy: [id] }, "destroyed", id);
+  }
+
+  /** The address to write to, so that `recipient` gets the message from the disposable one. */
+  async disposableRelay(id: Id, recipient: string): Promise<{ ok: true; address: string } | { ok: false; error: SetError }> {
+    const r = await this.disposableCall<{ address: string }>("DisposableAddress/relay", { id, recipient });
+    return r.ok ? { ok: true, address: r.value.address } : r;
   }
 
   /** The `urn:mailroom:webhooks` capability object, or null when this server has none. */

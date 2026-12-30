@@ -307,6 +307,54 @@ export interface Webhook {
   createdAt: string;
 }
 
+/**
+ * Disposable addresses (ADR-084): session-only. Absent from `MAILROOM_USING` for
+ * CAP_APIKEYS's reason; the helpers in jmap/client.ts add it.
+ */
+export const CAP_DISPOSABLE = "urn:mailroom:disposableaddresses";
+
+export interface DisposableCapability {
+  /** The kinds of service the server knows. */
+  services?: string[];
+  /** Those that can also be the person's own server. */
+  selfHosted?: string[];
+  maxServices?: number;
+  maxAddresses?: number;
+}
+
+/** A connected service. Its API key is never returned. */
+export interface DisposableService {
+  id: Id;
+  kind: string;
+  url: string | null;
+  username: string | null;
+  /** The address its mail goes to. */
+  mailbox: string | null;
+  mailAccountId: Id;
+  createdAt: string;
+}
+
+export interface DisposableServiceSettings {
+  kind?: string;
+  url?: string;
+  username?: string;
+  key: string;
+  identityId?: Id;
+}
+
+export interface DisposableAddress {
+  id: Id;
+  email: string;
+  note: string;
+  enabled: boolean;
+  /** Null: at the person's own domain. */
+  serviceId: Id | null;
+  mailAccountId: Id;
+  /** "itself": use it as From. "relay": ask for the address to write to. "no": it only receives. */
+  writeFrom: string;
+  createdAt: string;
+}
+
 /** The writable part of a webhook. `apiKeyId` only in a create, the last two only in an update. */
 export interface WebhookSettings {
   apiKeyId?: Id;

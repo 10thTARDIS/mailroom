@@ -101,6 +101,8 @@ Use the **Term** column. Words in **Not** are retired from text people read; the
 | **account** | A mail account connected to Mailroom. | mailbox | |
 | **Address book** | A collection of contacts on another server that Mailroom syncs with. | CardDAV (except to name the server a provider's help pages describe), collection | New in 2.3. |
 | **address** | An address you send from. | identity | |
+| **Disposable address** | An address for one shop or site, which you can turn off. | alias, masked email (except as a service's own name) | New in 2.7. |
+| **service** | A program elsewhere that makes disposable addresses. | alias provider, integration | |
 | **sign in**, **sign out** | | log in, login, log out, logout | |
 | **app** | A Mailroom app on a phone or computer. | client (in app text) | |
 | **AI help** | Mailroom asking a language model about your mail when you press a button. | AI assistant (that is a tool with a key), T2, LLM | New in 2.4. |

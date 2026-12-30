@@ -1057,6 +1057,10 @@ func (in *Ingestor) ingestNew(ctx context.Context, tx *store.UserTx, userID ulid
 	blockDest := ""
 	if localMailbox == nil {
 		blockDest = in.blockedDestination(ctx, tx, proj.FromAddress)
+		// Mail to a disposable address that is turned off is treated the same (ADR-084).
+		if blockDest == "" && in.sentToDisposableOff(ctx, tx, proj, parsed) {
+			blockDest = store.BlockToTrash
+		}
 	}
 	if localMailbox == nil && blockDest == "" {
 		in.applyRules(ctx, tx, msgID, proj, parsed, addressed, prov)
@@ -1256,6 +1260,24 @@ func (in *Ingestor) blockedDestination(ctx context.Context, tx *store.UserTx, fr
 		return ""
 	}
 	return dest
+}
+
+// sentToDisposableOff reports whether the message came in through a disposable address the
+// person turned off. The addresses are what the sender wrote, and the worst a forged one can
+// do is send the sender's own message to Trash. FAIL-SOFT, like blockedDestination.
+func (in *Ingestor) sentToDisposableOff(ctx context.Context, tx *store.UserTx, proj projection, parsed *mime.Message) bool {
+	var visible []string
+	if parsed != nil {
+		for _, a := range append(parsed.Header.To(), parsed.Header.Cc()...) {
+			visible = append(visible, a.Address)
+		}
+	}
+	off, err := tx.SentToDisposableOff(ctx, alias.Addresses(proj.Candidates), visible)
+	if err != nil {
+		slog.WarnContext(ctx, "ingest: looking for a turned-off disposable address failed; the message stays where it arrived", "err", err)
+		return false
+	}
+	return off
 }
 
 // moveBlockedArrival moves a blocked sender's new message to Junk or Trash

@@ -122,6 +122,7 @@ func deviceOnlyMethod(why string) keyPolicy { return keyPolicy{deviceOnly: true,
 const (
 	whyUnsubscribe   = "an unsubscribe tells the sender the address is in use, and is for a person to confirm"
 	whyAIHelp        = "AI help is for a person in Mailroom: a key brings its own model"
+	whyDisposable    = "disposable addresses are made with the person's sign-in at another service, and are for the person"
 	whyKeyManagement = "key management is session-only: a key can never create, widen or approve keys"
 	whyPrivateKeys   = "operations with your private keys are session-only"
 	whyNotOpened     = "not available to API keys in this release"
@@ -203,6 +204,13 @@ var keyPolicies = map[string]keyPolicy{
 	"Webhook/set":         sessionOnly(whyKeyManagement),
 	"Webhook/test":        sessionOnly(whyKeyManagement),
 	"Webhook/getAttempts": sessionOnly(whyKeyManagement),
+	// Disposable addresses (ADR-084) use the person's sign-in at another service, and can
+	// give their mail account another address to send from.
+	"DisposableService/get":   sessionOnly(whyDisposable),
+	"DisposableService/set":   sessionOnly(whyDisposable),
+	"DisposableAddress/get":   sessionOnly(whyDisposable),
+	"DisposableAddress/set":   sessionOnly(whyDisposable),
+	"DisposableAddress/relay": sessionOnly(whyDisposable),
 
 	// The Activity list records what keys and other sessions did, including
 	// refusals and anomalies (ADR-053): a key must not read the record of its

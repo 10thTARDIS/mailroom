@@ -451,6 +451,12 @@ var plan = map[string]Entry{
 	"webhooks": {Withheld, "",
 		"holds signing secrets and the receivers' addresses (encrypted at rest) and belongs to this " +
 			"instance's API keys, which do not travel; the user makes them again"},
+	"disposable_services": {Withheld, "",
+		"holds the API keys of the user's disposable address services (encrypted at rest); the user " +
+			"connects them again on the importing side"},
+	"disposable_addresses": {Withheld, "",
+		"each belongs to a connected service or to an identity, and neither travels; the addresses " +
+			"themselves stay at the service"},
 	"webhook_attempts": {Withheld, "",
 		"the last requests this instance's webhooks made; the webhooks do not travel"},
 	"api_key_pending": {Withheld, "",
