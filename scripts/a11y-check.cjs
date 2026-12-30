@@ -1487,7 +1487,7 @@ const SURFACES = [
     async open(page) {
       await openCalendar(page, "agenda");
       await clickNamed(page, "button", "New event");
-      await waitForSelectorD(page, "form.cal-form, .cal-form form, .cal-form", { timeout: 30000 });
+      await waitForSelectorD(page, ".cal-form", { timeout: 30000 });
       await clickNamed(page, ".cal-form button", "Save");
       await untilPage(page, "the form says what is missing", () => /Give the event a title/.test(document.querySelector(".cal-form [role=alert]")?.textContent ?? ""));
     },
@@ -1530,7 +1530,7 @@ const SURFACES = [
     },
   },
   {
-    name: "settings-calendars",
+    name: "calendar-settings",
     async open(page) {
       await load(page, "#/settings/calendars");
       await waitForSelectorD(page, ".settings-page #setting-body-calendars", { timeout: 30000 });
@@ -13156,6 +13156,7 @@ async function main() {
 
     if (ONLY_SURFACES !== null) {
       console.log("A11Y_SURFACES=" + ONLY_SURFACES + ": stopping after " + tally.surfaces + " surfaces");
+      printContrastReport();
       process.exit(0);
     }
 

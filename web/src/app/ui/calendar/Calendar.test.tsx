@@ -113,7 +113,7 @@ describe("the calendar page", () => {
     expect(columns.map((c) => events(c).length)).toEqual([0, 4, 0, 0, 0, 0, 0]);
     expect(events(columns[1]!)).toEqual(["Review 10:00–12:00", "Dentist 10:30–11:30", "(no title) 16:00", "<b>Walk</b> 18:00–19:00"]);
     expect([...host.querySelectorAll(".cal-week-head")].map((h) => events(h).length)).toEqual([0, 0, 0, 1, 1, 0, 0]);
-    expect(host.querySelector("[aria-current=date]")?.getAttribute("aria-label")).toBe("Tuesday, March 24, 4 events");
+    expect(host.querySelector("[aria-current=date]")?.textContent).toBe("Tue 24, March, 4 events");
     // Those that overlap share the width.
     const [review, dentist] = [...columns[1]!.querySelectorAll("li")];
     expect([review!.style.inlineSize, dentist!.style.inlineSize, dentist!.style.insetInlineStart]).toEqual(["50%", "50%", "50%"]);
@@ -255,6 +255,8 @@ describe("writing events", () => {
   };
 
   it("adds an event on the chosen day, and remembers the calendar", async () => {
+    // As in a page without https.
+    vi.stubGlobal("crypto", { getRandomValues: crypto.getRandomValues.bind(crypto) });
     await show("#/calendar/week/2026-03-26");
     await click("New event");
     expect(document.activeElement).toBe(field("Title"));
@@ -268,12 +270,13 @@ describe("writing events", () => {
     type("Notes", "Bring cake");
     type("Calendar", "C2");
     await click("Save");
-    expect(writes.addCalendarEvent.mock.calls[0]).toEqual(["C2", expect.any(String), { title: "Lunch", location: "", notes: "Bring cake", start: "2026-03-26T11:00:00Z", end: "2026-03-26T12:00:00Z", isAllDay: false }]);
+    expect(writes.addCalendarEvent.mock.calls[0]).toEqual(["C2", expect.stringMatching(/^[0-9a-f]{32}$/), { title: "Lunch", location: "", notes: "Bring cake", start: "2026-03-26T11:00:00Z", end: "2026-03-26T12:00:00Z", isAllDay: false }]);
     expect(host.querySelector(".cal-form")).toBeNull();
     expect(document.activeElement).toBe(button("New event"));
     expect(client.calendarEvents).toHaveBeenCalledTimes(2);
     await click("New event");
     expect(field("Calendar").value).toBe("C2");
+    vi.unstubAllGlobals();
   });
 
   it("keeps what was typed when there was no answer, and sends it again as the same one", async () => {
