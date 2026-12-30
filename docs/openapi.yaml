@@ -1420,7 +1420,7 @@ components:
 
         **Area** — `{id, name, position, labelId, tabs, labelIds,
         autoArchive, autoArchiveDays, hiddenFromRail, presentation, notify,
-        members}`. An area OWNS a label
+        members, schedule, nextDeliveryAt}`. An area OWNS a label
         (`labelId`, immutable — placing a message in the area IS applying
         that label, "areas are labels") plus any number of ADDITIONAL feeds:
         `tabs` (category tabs whose mail lands here) and `labelIds` (other
@@ -1552,6 +1552,11 @@ components:
         address}` → `{accountId}`. Remembers the answer for 30 days
         (re-dismissing refreshes it). An unknown area is `invalidArguments`.
         Closed to API keys.
+
+        **Area/deliverNow** — `{areaId}` → `{areaId, delivered}`. A bundle can have
+        a `schedule` (`{at, days, timeZone}` or null): mail it takes in on arrival
+        waits, outside `onDesk` and the counts, until that local time. This brings
+        it in early. A summary row's `held` says how many wait (ADR-083).
 
         **Area/previewMemberMove** and **Area/moveMemberMail** — moving a bundle
         member's EXISTING mail into the bundle, report first: `{accountId, areaId,

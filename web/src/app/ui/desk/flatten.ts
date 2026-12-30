@@ -69,7 +69,10 @@ export type DeskItem =
   | ({ kind: "bundlePartial"; section: string } & BundlePartial)
   /** A bundle's own row, first in its section: how many of its messages are
    * unread, and "Read as digest" for all of them (ADR-065 section 5). */
-  | { kind: "bundleHead"; section: string; unread: number };
+  | { kind: "bundleHead"; section: string; unread: number }
+  /** How many of a bundle's messages wait for its time, with "Show now" (ADR-083).
+   * It is there also when nothing else is, or the mail would seem to be missing. */
+  | { kind: "bundleHeld"; section: string; held: number };
 
 /** What a bundle says when the Inbox has not loaded all of it. */
 export interface BundlePartial {
@@ -101,7 +104,14 @@ export interface SectionView {
     /** The section "Show more" should grow: the first of the two that is not
      * fully loaded and is under BUNDLE_LIMIT, or null when neither is. */
     moreKey: string | null;
+    /** How many messages wait for the bundle's time. */
+    held: number;
   };
+}
+
+/** Whether a section has something to draw. */
+function hasRows(s: SectionView): boolean {
+  return s.ids.length > 0 || s.error !== null || (s.bundle?.held ?? 0) > 0;
 }
 
 /** One area's drawer. Its rows are fetched when the tab that shows it is
@@ -151,7 +161,7 @@ export function expandedKey(section: string, group: string): string {
  * per-section errors are set).
  */
 function surfaceIsEmpty(model: DeskModel): boolean {
-  return model.sections.every((s) => s.ids.length === 0 && s.error === null);
+  return !model.sections.some(hasRows);
 }
 
 /**
@@ -178,8 +188,7 @@ export function flatten(model: DeskModel): DeskItem[] {
     items.push({ kind: "empty", view: model.view });
   } else {
     for (const section of model.sections) {
-      const has = section.ids.length > 0 || section.error !== null;
-      if (labelled && !has) continue;
+      if (labelled && !hasRows(section)) continue;
       if (labelled) {
         items.push({
           kind: "heading",
@@ -195,7 +204,8 @@ export function flatten(model: DeskModel): DeskItem[] {
       }
       if (section.bundle) {
         const unread = section.bundle.groups.reduce((n, g) => n + g.unreadIds.length, 0);
-        items.push({ kind: "bundleHead", section: section.key, unread });
+        if (section.ids.length > 0) items.push({ kind: "bundleHead", section: section.key, unread });
+        if (section.bundle.held > 0) items.push({ kind: "bundleHeld", section: section.key, held: section.bundle.held });
         for (const group of section.bundle.groups) {
           const expanded = model.expanded?.has(expandedKey(section.key, group.id)) ?? false;
           items.push({ kind: "member", section: section.key, group: group.id, expanded });

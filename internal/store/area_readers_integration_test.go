@@ -28,6 +28,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -396,6 +397,11 @@ func TestStoredAreaReadersAgreeWithTheResolver(t *testing.T) {
 	t.Logf("compared %d answers (%d non-empty) between the two modes", len(resolver.lines), resolver.nonEmpty)
 }
 
+// notWaitingRE is notWaitingSQL, the one reader that needs no readiness: it reads the column
+// only of a message a scheduled bundle took in (held_on_arrival), which is newer than the
+// triggers that keep the column. What the backfill still has to fill was never held.
+var notWaitingRE = regexp.MustCompile(`(?s)\(NOT m\.held_on_arrival OR .*?'infinity'::timestamptz\)\)`)
+
 // TestAreaReadersAreGatedOnReadiness: until a user is ready, no reader sends a
 // statement that reads the stored column; once ready, they do. The second half
 // is the positive control: without it the first half would pass for a reader
@@ -406,7 +412,7 @@ func TestAreaReadersAreGatedOnReadiness(t *testing.T) {
 	d.rec.stmts = nil
 	runAreaBattery(t, f)
 	for _, s := range d.rec.stmts {
-		if strings.Contains(s.sql, "m.area_id") && !strings.Contains(s.sql, "area_index_state") {
+		if strings.Contains(notWaitingRE.ReplaceAllString(s.sql, ""), "m.area_id") && !strings.Contains(s.sql, "area_index_state") {
 			t.Fatalf("a user who is not ready sent a statement that reads the stored column:\n%s", s.sql)
 		}
 	}

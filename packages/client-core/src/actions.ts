@@ -3064,6 +3064,20 @@ export class MailActions {
     }
   }
 
+  /** Brings a scheduled bundle's waiting mail in now (ADR-083). A failure toasts. */
+  async deliverBundleNow(areaId: Id): Promise<boolean> {
+    const accountId = this.store.getState().accountId;
+    try {
+      await this.client.areaDeliverNow({ accountId, areaId });
+      await this.refreshAreas();
+      void this.sync.refreshDesk();
+      return true;
+    } catch (err) {
+      this.events.onError?.(describeError(err, "Could not show the waiting mail"));
+      return false;
+    }
+  }
+
   /**
    * Learned placement's status for Settings (LearnedPlacement/getStatus).
    * Null on any failure: it is a status line, never an error toast.

@@ -1,7 +1,7 @@
 ---
 urn: urn:mailroom:desk
 stability: experimental
-revision: 9
+revision: 10
 ---
 # Inbox (`urn:mailroom:desk`)
 
@@ -30,6 +30,7 @@ without reading the compatibility rules (`compatibility.md`).
 | 7 | 2.3.0 | `DeskPreferences.shortcuts`: the keyboard shortcuts the user changed, and the switch for single-character shortcuts. |
 | 8 | 2.3.0 | `ClientPreferences.rowPhotos`: contact photos in the message list. |
 | 9 | 2.6.0 | `LearnedSender.kind`: what the user files teaches its own kind of mail only, and the answer says which kind it is about. The verdict and reason `other_kind`. |
+| 10 | 2.7.0 | Scheduled bundles: `Area.schedule` and `Area.nextDeliveryAt`, `schedule` in `Area/set`, `Area/deliverNow`, and `held` in a `SummaryRow`. |
 
 ## Capability object
 
@@ -50,7 +51,7 @@ without reading the compatibility rules (`compatibility.md`).
   "clientFamilies": ["web", "phone", "desktop"], "themes": ["system", "light", "dark"],
   "densities": ["compact", "normal", "relaxed"], "messageOpens": ["beside", "focused"],
   "textSizes": ["xs", "s", "m", "l", "xl"], "rowLayouts": ["oneLine", "multiLine"],
-  "getDesk": true, "revision": 9, "stability": "experimental"
+  "getDesk": true, "revision": 10, "stability": "experimental"
 }
 ```
 
@@ -95,7 +96,8 @@ Returns areas in Inbox order.
   "list": [ { "id": "01J0EXAMPLEAREA00000001", "name": "Family", "position": 0,
     "labelId": "01J0EXAMPLELABEL000000010", "tabs": [], "labelIds": [],
     "autoArchive": true, "autoArchiveDays": null, "hiddenFromRail": false,
-    "presentation": "list", "notify": false, "members": [] } ],
+    "presentation": "list", "notify": false, "members": [],
+    "schedule": null, "nextDeliveryAt": null } ],
   "notFound": [] }, "a1"]
 ```
 
@@ -123,8 +125,8 @@ Creates, updates and destroys areas. Creating an area also creates its own label
 |---|---|---|---|
 | `accountId` | Id | no | The caller's account id. |
 | `ifInState` | String | no | Fails the whole call with `stateMismatch` when it is not the current state. |
-| `create` | Id[object] | no | Creation id to an area. `name` is required; `position` defaults to after the last area; `labelId` reuses an existing label as the area's own label (absent: a new one named like the area is made); `tabs` and `labelIds` give extra feeds; `autoArchive` defaults to `true`; `autoArchiveDays` positive or `null`; `hiddenFromRail` defaults to `false`; `presentation` is `"list"` (default) or `"bundle"`; `notify` defaults to `false`; `members` is an array of `{ kind, key }` and needs `presentation: "bundle"`. |
-| `update` | Id[PatchObject] | no | Area id to a patch of `name`, `position`, `tabs`, `labelIds`, `autoArchive`, `autoArchiveDays` (positive integer or `null`), `hiddenFromRail`, `presentation`, `notify`, `members`. `tabs` and `labelIds` replace the whole set of that kind; the other kind is kept when only one is sent. `members` replaces the whole member set too (the same rule, so a client holds the set from `Area/get`, and `ifInState` guards a lost update); sending the set it already has changes nothing. `id` and `labelId` are immutable. |
+| `create` | Id[object] | no | Creation id to an area. `name` is required; `position` defaults to after the last area; `labelId` reuses an existing label as the area's own label (absent: a new one named like the area is made); `tabs` and `labelIds` give extra feeds; `autoArchive` defaults to `true`; `autoArchiveDays` positive or `null`; `hiddenFromRail` defaults to `false`; `presentation` is `"list"` (default) or `"bundle"`; `notify` defaults to `false`; `members` is an array of `{ kind, key }` and needs `presentation: "bundle"`; `schedule` defaults to `null` and needs a bundle too. |
+| `update` | Id[PatchObject] | no | Area id to a patch of `name`, `position`, `tabs`, `labelIds`, `autoArchive`, `autoArchiveDays` (positive integer or `null`), `hiddenFromRail`, `presentation`, `notify`, `members`, `schedule`. `tabs` and `labelIds` replace the whole set of that kind; the other kind is kept when only one is sent. `members` replaces the whole member set too (the same rule, so a client holds the set from `Area/get`, and `ifInState` guards a lost update); sending the set it already has changes nothing. `schedule: null` turns the schedule off, and what waited comes in at once; so does making the bundle a list. `id` and `labelId` are immutable. |
 | `destroy` | Id[] | no | Area ids to destroy. |
 
 **Response:** the `/set` shape described in Conventions; `created` maps creation ids to Area objects.
@@ -133,7 +135,7 @@ Creates, updates and destroys areas. Creating an area also creates its own label
 
 | Type | When |
 |---|---|
-| `invalidProperties` | A missing or empty `name`; a `name` over 64 characters or with disallowed characters, or already used (`properties: ["name"]`); a `labelId` that is not a valid id, names no label of the user (`properties: ["labelId"]`), or is already another area's own label; a `tabs` entry that is not a tab value (see Vocabularies); a `labelIds` entry that is invalid, unknown, or the area's own label; a tab or label already feeding another area (`properties` names `tabs` or `labelIds`); `autoArchiveDays` not a positive integer or `null`; a `presentation` that is neither `"list"` nor `"bundle"`, or a bundle that still holds members becoming a list (`properties: ["presentation"]`); a `members` value that is not an array of `{ kind, key }`, a `kind` other than `list` or `address`, a key that is empty, over 320 characters, contains whitespace, is not an address (kind `address`), more than 2000 members, members on an area whose `presentation` is not `"bundle"`, or a key already in another bundle (all `properties: ["members"]`); a value of the wrong type; an unknown property in a patch; `id` or `labelId` in a patch. |
+| `invalidProperties` | A missing or empty `name`; a `name` over 64 characters or with disallowed characters, or already used (`properties: ["name"]`); a `labelId` that is not a valid id, names no label of the user (`properties: ["labelId"]`), or is already another area's own label; a `tabs` entry that is not a tab value (see Vocabularies); a `labelIds` entry that is invalid, unknown, or the area's own label; a tab or label already feeding another area (`properties` names `tabs` or `labelIds`); `autoArchiveDays` not a positive integer or `null`; a `presentation` that is neither `"list"` nor `"bundle"`, or a bundle that still holds members becoming a list (`properties: ["presentation"]`); a `members` value that is not an array of `{ kind, key }`, a `kind` other than `list` or `address`, a key that is empty, over 320 characters, contains whitespace, is not an address (kind `address`), more than 2000 members, members on an area whose `presentation` is not `"bundle"`, or a key already in another bundle (all `properties: ["members"]`); a `schedule` that names no usable time, or one on an area that is a list (`properties: ["schedule"]`); a value of the wrong type; an unknown property in a patch; `id` or `labelId` in a patch. |
 | `invalidPatch` | A patch that is not a JSON object. |
 | `notFound` | An update or destroy target that does not exist. |
 | `forbidden` | The store refused for another reason; the description says why. The code does not enumerate these. |
@@ -150,7 +152,8 @@ Creates, updates and destroys areas. Creating an area also creates its own label
   "created": { "k1": { "id": "01J0EXAMPLEAREA00000003", "name": "Family", "position": 2,
     "labelId": "01J0EXAMPLELABEL000000011", "tabs": ["social"], "labelIds": [],
     "autoArchive": true, "autoArchiveDays": null, "hiddenFromRail": false,
-    "presentation": "list", "notify": false, "members": [] } },
+    "presentation": "list", "notify": false, "members": [],
+    "schedule": null, "nextDeliveryAt": null } },
   "updated": { "01J0EXAMPLEAREA00000002": null }, "destroyed": [],
   "notCreated": {}, "notUpdated": {}, "notDestroyed": {} }, "a3"]
 ```
@@ -185,8 +188,8 @@ The Important, drawer (Not important) and unscored counts of every area, plus a 
 ```
 ```json
 ["Area/getSummary", { "accountId": "01J0EXAMPLEUSER000000000A", "state": "s:30", "threshold": 0.7,
-  "list": [ { "areaId": "01J0EXAMPLEAREA00000001", "surface": 3, "drawer": 12, "unscored": 0, "archivedByDrawer": 40 },
-            { "areaId": null, "surface": 1, "drawer": 0, "unscored": 2, "archivedByDrawer": 0 } ] }, "a4"]
+  "list": [ { "areaId": "01J0EXAMPLEAREA00000001", "surface": 3, "drawer": 12, "unscored": 0, "archivedByDrawer": 40, "held": 0 },
+            { "areaId": null, "surface": 1, "drawer": 0, "unscored": 2, "archivedByDrawer": 0, "held": 0 } ] }, "a4"]
 ```
 
 ### Area/getDesk
@@ -227,7 +230,7 @@ A `SectionPage` is `{ "areaId": Id or null, "position": UnsignedInt, "total": Un
 ```
 ```json
 ["Area/getDesk", { "accountId": "01J0EXAMPLEUSER000000000A", "state": "s:30", "queryState": "s:812", "threshold": 0.7,
-  "list": [ { "areaId": "01J0EXAMPLEAREA00000001", "surface": 3, "drawer": 12, "unscored": 0, "archivedByDrawer": 40 } ],
+  "list": [ { "areaId": "01J0EXAMPLEAREA00000001", "surface": 3, "drawer": 12, "unscored": 0, "archivedByDrawer": 40, "held": 0 } ],
   "sections": [ { "areaId": "01J0EXAMPLEAREA00000001", "position": 0, "total": 3, "ids": ["01J0EXAMPLEMSG000000000001"] },
                 { "areaId": null, "position": 0, "total": 1, "ids": ["01J0EXAMPLEMSG000000000002"] } ],
   "notFound": [] }, "a5"]
@@ -356,6 +359,36 @@ The key must already be a member of the bundle; otherwise `invalidArguments`.
   "member": { "kind": "address", "key": "shop@example.com" }, "total": 40, "considered": 40, "capped": false,
   "move": 34, "alreadyThere": 0, "contestedByUser": 6, "contestedByRule": 0, "contestedOther": 0,
   "moved": 34, "alreadyDone": 0 }, "a9"]
+```
+
+### Area/deliverNow
+
+Brings the mail that waits in a scheduled bundle into the Inbox before its time. The schedule stays as it is. Nobody is notified.
+
+**Arguments**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `accountId` | Id | no | The caller's account id. |
+| `areaId` | Id | yes | The bundle. |
+
+**Response**
+
+| Name | Type | Description |
+|---|---|---|
+| `accountId` | Id | The account id. |
+| `areaId` | Id | The bundle. |
+| `delivered` | UnsignedInt | How many messages came in. |
+
+**Errors:** `accountNotFound`; `invalidArguments` when `areaId` is not a valid id (`areaId is not a valid id`), names no area (`no such area`), or the area has no schedule (`this area has no schedule`); `serverFail`.
+
+**Who may call it:** a person in a browser; a first-party app device. An API key is refused.
+
+```json
+["Area/deliverNow", { "accountId": "01J0EXAMPLEUSER000000000A", "areaId": "01J0EXAMPLEAREA00000001" }, "a9"]
+```
+```json
+["Area/deliverNow", { "accountId": "01J0EXAMPLEUSER000000000A", "areaId": "01J0EXAMPLEAREA00000001", "delivered": 12 }, "a9"]
 ```
 
 ### LearnedPlacement/getStatus
@@ -955,8 +988,20 @@ Starts undoing a finished setup run. The run's `status` becomes `undoing`, then 
 | `presentation` | String | no | How the area is shown: `"list"` (the default) or `"bundle"` (one row per member). Placement, counts and the resolved area are the same either way. A client that does not know a value shows the area as an ordinary one. |
 | `notify` | Boolean | no | A bundle's own notification setting, `false` by default. Stored and returned for every area; only a bundle uses it. |
 | `members` | AreaMember[] | no | The senders and lists a bundle holds, ordered by `kind` then `key`. Always present, empty unless `presentation` is `"bundle"`. |
+| `schedule` | AreaSchedule or null | no | When a bundle's mail comes into the Inbox. `null` (the default): as it arrives. |
+| `nextDeliveryAt` | UTCDate or null | server-set | The next time the schedule names. `null` without one. |
 
 A tab or label feeds at most one area. A key (an `AreaMember`) is in at most one bundle.
+
+### AreaSchedule
+
+A local time on some days of the week. Mail that a bundle with a schedule takes in on arrival waits until then: it is not in the Inbox (`Email/query` with `onDesk: true`), not in its counts, and nobody is notified. Search, folders and every other query have it at once. Mail from a VIP never waits, nor does mail that somebody files in the bundle. When the time comes the Area changes, and no Email does.
+
+| Property | Type | Description |
+|---|---|---|
+| `at` | UnsignedInt | Minutes after local midnight, 0 to 1439. |
+| `days` | UnsignedInt[] | 0 (Sunday) to 6 (Saturday), at least one. |
+| `timeZone` | String | An IANA time zone name such as `Europe/London`. The time follows the clock there, also across a daylight-saving change. |
 
 ### AreaMember
 
@@ -976,6 +1021,7 @@ Adding or removing members changes the Area, so it appears in `Area/changes` as 
 | `drawer` | Int | Messages below the line. |
 | `unscored` | Int | Messages with no score yet. |
 | `archivedByDrawer` | Int | All-time count the drawer auto-archive archived from this area; always `0` for the Needs-sorting row. |
+| `held` | Int | Messages that wait for a scheduled bundle's time. They are in none of the counts above. |
 
 ### LearnedSender
 

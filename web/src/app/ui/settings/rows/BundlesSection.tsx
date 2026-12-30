@@ -17,11 +17,12 @@
 import { useId, useState } from "react";
 import type { JSX } from "react";
 
-import type { Area, AreaMember } from "@mailroom/client-core/jmap";
+import type { Area, AreaMember, AreaSchedule } from "@mailroom/client-core/jmap";
 
 import { t } from "../../../i18n";
 import { useApp } from "../../../state";
 import { bundleRefusalText } from "../../bundleText";
+import { WEEK, browserTimeZone, minutesToTime, timeToMinutes, timeZoneChoices } from "../notifyPrefs";
 
 /** What a typed value is: an address when it looks like one, else a list ID. */
 export function memberFromInput(raw: string): AreaMember | null {
@@ -29,6 +30,129 @@ export function memberFromInput(raw: string): AreaMember | null {
   if (v === "") return null;
   const isAddress = /^[^\s<>@]+@[^\s<>@]+$/.test(v);
   return isAddress ? { kind: "address", key: v.toLowerCase() } : { kind: "list", key: v };
+}
+
+/** When a bundle's mail comes in (ADR-083): as it arrives, or at a set time on chosen
+ * days. "As it arrives" is saved at once, because it can lose nothing. A set time is
+ * saved with its button: half a time is not a time. */
+function BundleTime({
+  area,
+  busy,
+  save,
+}: {
+  area: Area;
+  busy: boolean;
+  save: (s: AreaSchedule | null) => void;
+}): JSX.Element {
+  const stored = area.schedule ?? null;
+  const [draft, setDraft] = useState<AreaSchedule | null>(stored);
+  const uid = useId();
+  // The server's answer takes the draft's place.
+  const storedKey = JSON.stringify(stored);
+  const [seen, setSeen] = useState(storedKey);
+  if (seen !== storedKey) {
+    setSeen(storedKey);
+    setDraft(stored);
+  }
+  const days = (d: AreaSchedule, day: number, on: boolean): number[] =>
+    on ? [...new Set([...d.days, day])].sort((a, b) => a - b) : d.days.filter((x) => x !== day);
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (draft && draft.days.length > 0) save(draft);
+      }}
+    >
+      <fieldset className="bundle-time" aria-describedby={`${uid}-explain`}>
+        <legend>{t("settings.bundles.when", { name: area.name })}</legend>
+        <div className="field-inline">
+          <label className="radio">
+            <input
+              type="radio"
+              name={`${uid}-when`}
+              checked={draft === null}
+              disabled={busy}
+              onChange={() => {
+                setDraft(null);
+                if (stored !== null) save(null);
+              }}
+            />
+            <span>{t("settings.bundles.when.arrives")}</span>
+          </label>
+          <label className="radio">
+            <input
+              type="radio"
+              name={`${uid}-when`}
+              checked={draft !== null}
+              disabled={busy}
+              onChange={() =>
+                setDraft(stored ?? { at: 18 * 60, days: [0, 1, 2, 3, 4, 5, 6], timeZone: browserTimeZone() })
+              }
+            />
+            <span>{t("settings.bundles.when.set")}</span>
+          </label>
+        </div>
+        <p className="field-hint" id={`${uid}-explain`}>
+          {t("settings.bundles.when.explain")}
+        </p>
+        {draft === null ? null : (
+          <>
+            <label className="field">
+              <span className="field-label">{t("settings.bundles.when.time")}</span>
+              <input
+                type="time"
+                className="text-input"
+                value={minutesToTime(draft.at)}
+                onChange={(e) => {
+                  const at = timeToMinutes(e.target.value);
+                  if (at !== null) setDraft({ ...draft, at });
+                }}
+              />
+            </label>
+            <fieldset className="quiet-hours-days">
+              <legend>{t("settings.bundles.when.days")}</legend>
+              {WEEK.map(({ day, key }) => (
+                <label key={day} className="checkbox">
+                  <input
+                    type="checkbox"
+                    checked={draft.days.includes(day)}
+                    onChange={(e) => setDraft({ ...draft, days: days(draft, day, e.target.checked) })}
+                  />
+                  {t(`settings.quiet.day.${key}`)}
+                </label>
+              ))}
+            </fieldset>
+            <label className="field">
+              <span className="field-label">{t("settings.quiet.zone")}</span>
+              <select
+                className="text-input"
+                value={draft.timeZone}
+                onChange={(e) => setDraft({ ...draft, timeZone: e.target.value })}
+              >
+                {timeZoneChoices(draft.timeZone, browserTimeZone()).map((z) => (
+                  <option key={z} value={z}>
+                    {z}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {draft.days.length === 0 ? (
+              <p className="field-hint field-error" role="alert">
+                {t("settings.bundles.when.noDays")}
+              </p>
+            ) : null}
+            <button
+              type="submit"
+              className="button button-quiet"
+              disabled={busy || draft.days.length === 0 || JSON.stringify(draft) === storedKey}
+            >
+              {t("settings.bundles.when.save")}
+            </button>
+          </>
+        )}
+      </fieldset>
+    </form>
+  );
 }
 
 function BundleCard({ area }: { area: Area }): JSX.Element {
@@ -123,6 +247,11 @@ function BundleCard({ area }: { area: Area }): JSX.Element {
           <p className="field-hint" id={`${uid}-notify`}>
             {t("settings.bundles.notify.explain")}
           </p>
+
+          {/* Not drawn against a server without it: the choice would save nothing. */}
+          {area.schedule === undefined ? null : (
+            <BundleTime area={area} busy={busy} save={(schedule) => write({ schedule })} />
+          )}
 
           <h5 className="areas-tool-heading">{t("settings.bundles.members", { name: area.name })}</h5>
           {members.length === 0 ? (

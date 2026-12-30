@@ -121,6 +121,7 @@ func (a *API) areaGetDesk(ctx context.Context, userID ulid.ULID, rawArgs json.Ra
 	var (
 		snap          store.DeskSnapshotResult
 		archivedCount map[ulid.ULID]int
+		held          map[ulid.ULID]int
 		areaState     int64
 		emailState    int64
 		notFound      []string
@@ -162,6 +163,9 @@ func (a *API) areaGetDesk(ctx context.Context, userID ulid.ULID, rawArgs json.Ra
 			return &MethodError{Type: errServerFail, Description: err.Error()}
 		}
 		if archivedCount, err = tx.DrawerArchiveCounts(ctx); err != nil {
+			return &MethodError{Type: errServerFail, Description: err.Error()}
+		}
+		if held, err = tx.HeldCounts(ctx, scope); err != nil {
 			return &MethodError{Type: errServerFail, Description: err.Error()}
 		}
 		if areaState, err = tx.ChangeState(ctx, store.ObjectArea); err != nil {
@@ -208,7 +212,7 @@ func (a *API) areaGetDesk(ctx context.Context, userID ulid.ULID, rawArgs json.Ra
 		"queryState": encodeState(emailState),
 		// float32, for the reason areaGetSummary gives.
 		"threshold": scope.Threshold,
-		"list":      summaryList(snap.Summary, archivedCount),
+		"list":      summaryList(snap.Summary, archivedCount, held),
 		"sections":  sections,
 		"notFound":  notFound,
 	}

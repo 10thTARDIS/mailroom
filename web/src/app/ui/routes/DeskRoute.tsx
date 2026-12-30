@@ -76,7 +76,7 @@ import { AreaLabel } from "../desk/AreaLabel";
 import { ArchiveAll, DrawerRow } from "../desk/DrawerRow";
 import { DeskStrip } from "../desk/DeskStrip";
 import { UNSORTED, expandedKey } from "../desk/flatten";
-import { BundleHeadRow, BundleMemberActions, BundleMemberRow, BundlePartialNote } from "../desk/BundleRows";
+import { BundleHeadRow, BundleHeldRow, BundleMemberActions, BundleMemberRow, BundlePartialNote } from "../desk/BundleRows";
 import { DigestView } from "../desk/DigestView";
 import { InboxBlocks } from "../desk/InboxBlocks";
 import { digestIds } from "../desk/digest";
@@ -350,7 +350,7 @@ export function DeskRoute(): JSX.Element {
           ids,
           total: ids.length + missing,
           error: base.error ?? drawerStored?.error ?? null,
-          bundle: { groups, moreKey },
+          bundle: { groups, moreKey, held: summaryRows.find((r) => r.areaId === area.id)?.held ?? 0 },
         };
       });
   }, [view, areas, scope, state, summaryRows]);
@@ -1404,6 +1404,18 @@ export function DeskRoute(): JSX.Element {
           />
         );
       }
+      case "bundleHeld": {
+        const areaId = sections.find((x) => x.key === item.section)?.areaId ?? null;
+        return (
+          <BundleHeldRow
+            sectionKey={item.section}
+            name={areaName(areaId)}
+            held={item.held}
+            until={areaId === null ? null : (state.areas[areaId]?.nextDeliveryAt ?? null)}
+            onShow={() => (areaId === null ? Promise.resolve(false) : actions.deliverBundleNow(areaId))}
+          />
+        );
+      }
       case "bundlePartial":
         return <BundlePartialNote loaded={item.loaded} total={item.total} atLimit={item.atLimit} />;
       case "empty":
@@ -1512,6 +1524,8 @@ export function DeskRoute(): JSX.Element {
         return `bp:${item.section}`;
       case "bundleHead":
         return `bh:${item.section}`;
+      case "bundleHeld":
+        return `bw:${item.section}`;
       case "empty":
         return `empty:${index}`;
     }

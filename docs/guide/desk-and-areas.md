@@ -131,7 +131,15 @@ To take a sender out, open one of its messages and choose **Stop bundling**.
 
 - choose whether it shows as a **List** or a **Bundle**. A bundle that still has senders in it cannot go back to a list. Remove its senders first;
 - turn **Notify me** on or off for a bundle. It is off by default, so a bundle does not buzz your phone. A sender you marked as VIP always notifies;
+- choose **When mail comes in**: **As it arrives**, or **At a set time** on the days you check;
 - see the senders and lists in a bundle, **Remove** one, or add one by typing its address or its mailing list ID.
+
+**Mail at a set time.** With a set time, new mail in the bundle waits and comes into the Inbox together, for example every day at 18:00. Until then the bundle says how many messages are waiting and until when. Choose **Show now** to see them sooner.
+
+- Waiting mail isn't counted in the Inbox and doesn't notify you. If **Notify me** is on, you get one notification when it comes in.
+- Search and folders have the mail right away, and so do other mail apps.
+- Mail from a VIP sender never waits, and neither does mail that you move into the bundle yourself.
+- If you go back to **As it arrives**, everything that is waiting comes in at once.
 
 A sender or list can be in only one bundle. Your block list and your own rules win over a bundle, so a blocked sender's mail never goes into one.
 

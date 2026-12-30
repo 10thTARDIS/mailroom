@@ -811,6 +811,7 @@ func New(st *store.Store, opts ...Option) *API {
 		"Area/dismissRuleSuggestion":    a.areaDismissRuleSuggestion,
 		"Area/previewMemberMove":        a.areaPreviewMemberMove,
 		"Area/moveMemberMail":           a.areaMoveMemberMail,
+		"Area/deliverNow":               a.areaDeliverNow,
 		"LearnedPlacement/getStatus":    a.learnedPlacementGetStatus,
 		"AttachmentSearch/getStatus":    a.attachmentSearchGetStatus,
 		"LearnedSender/get":             a.learnedSenderGet,

@@ -2824,6 +2824,27 @@ export interface Area {
    * empty unless `presentation` is `"bundle"`. A key belongs to at most one
    * bundle. */
   members?: AreaMember[];
+  /** When a bundle's mail comes into the Inbox (ADR-083); null is as it arrives.
+   * Absent from a server older than 2.7. */
+  schedule?: AreaSchedule | null;
+  /** The next time `schedule` names, or null. Set by the server. */
+  nextDeliveryAt?: string | null;
+}
+
+/** A local time on some days of the week. */
+export interface AreaSchedule {
+  /** Minutes after local midnight. */
+  at: number;
+  /** 0 (Sunday) to 6 (Saturday), at least one. */
+  days: number[];
+  timeZone: string;
+}
+
+/** `Area/deliverNow`: a scheduled bundle's waiting mail came in early. */
+export interface AreaDeliverResult {
+  accountId: AccountId;
+  areaId: Id;
+  delivered: number;
 }
 
 /** `Area.presentation` (ADR-065). */
@@ -2883,6 +2904,9 @@ export interface AreaSummaryRow {
    * TIME (#443) — independent of the threshold, and always 0 on the
    * Needs-sorting row. */
   archivedByDrawer: number;
+  /** How many messages wait for a scheduled bundle's time, in none of the counts
+   * above. Absent from a server older than 2.7. */
+  held?: number;
 }
 
 /** The `Area/getSummary` answer: the desk's counts for one scope. */

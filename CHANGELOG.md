@@ -10,6 +10,13 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### Bundles at a set time
+
+- **Have a bundle's mail come in together.** In Settings → **Sorting** → **Areas and drawers** → **Bundles**, choose **At a set time**, for example every evening at 18:00 or only on Saturday. New newsletters then stay out of your Inbox until that time.
+- **You always see what is waiting.** The bundle says how many messages wait and until when, and **Show now** brings them in sooner.
+- **One notification instead of many.** If the bundle notifies you, you get one when its mail comes in.
+- **Nothing is held back anywhere else.** Search, folders and your other mail apps have the mail as soon as it arrives. Mail from VIP senders never waits.
+
 ## [2.6.0] — 2026-12-29
 
 **Mailroom 2.6 is better at putting mail where you want it.** It learns the different kinds of mail one sender sends, so a newsletter no longer takes your sign-in codes along. It puts those codes where you can find them, and helps you sort old mail in one go. Search needs all of your words again, can look for everyone in a contact group, and you can bring in your Google contacts.

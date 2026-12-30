@@ -2783,6 +2783,19 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 		}
 	},
 
+	// Area/deliverNow (ADR-083): B's area is no area; A's own, which has no schedule, is
+	// refused for that (the control).
+	"Area/deliverNow": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		_, mErr := invokeAs(t, h, "Area/deliverNow", a.UserID, map[string]any{"areaId": b.AreaID.String()})
+		if mErr == nil || mErr.Type != errInvalidArguments || mErr.Description != "no such area" {
+			t.Fatalf("Area/deliverNow naming B's area: got %+v, want invalidArguments \"no such area\"", mErr)
+		}
+		_, mErr = invokeAs(t, h, "Area/deliverNow", a.UserID, map[string]any{"areaId": a.AreaID.String()})
+		if mErr == nil || mErr.Type != errInvalidArguments || mErr.Description != "this area has no schedule" {
+			t.Errorf("Area/deliverNow on A's own area: got %+v, want \"this area has no schedule\" (the control)", mErr)
+		}
+	},
+
 	// AttachmentSearch/getStatus (ADR-058 §9): counts of the caller's own
 	// attachments. B has an Office attachment; A's status must count none of it and
 	// B's own must count it (the control that proves the probe can see the row).

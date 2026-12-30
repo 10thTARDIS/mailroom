@@ -153,6 +153,16 @@ type sidecarArea struct {
 	Presentation string          `json:"presentation,omitempty"`
 	Notify       bool            `json:"notify,omitempty"`
 	Members      []sidecarMember `json:"members,omitempty"`
+	// Schedule is when a bundle's mail comes in (ADR-083): minutes after local midnight, a
+	// bitmask of days (bit 0 = Sunday) and an IANA time zone.
+	Schedule *sidecarSchedule `json:"schedule,omitempty"`
+}
+
+// sidecarSchedule is a bundle's schedule in areas.json.
+type sidecarSchedule struct {
+	Minute   int    `json:"minute"`
+	Days     uint8  `json:"days"`
+	TimeZone string `json:"time_zone"`
 }
 
 // sidecarMember is one bundle member in areas.json.
@@ -566,6 +576,9 @@ func writeConfig(ctx context.Context, st *store.Store, opt Options) (map[string]
 			Name: v.Name, Label: labelName[v.LabelID.String()], Position: v.Position,
 			AutoArchive: v.AutoArchive, AutoArchiveDays: v.AutoArchiveDays, HiddenFromRail: v.HiddenFromRail,
 			Presentation: v.Presentation, Notify: v.Notify,
+		}
+		if v.Schedule != nil {
+			e.Schedule = &sidecarSchedule{Minute: v.Schedule.Minute, Days: v.Schedule.Days, TimeZone: v.Schedule.Zone}
 		}
 		for _, m := range v.Members {
 			e.Members = append(e.Members, sidecarMember{Kind: string(m.Kind), Key: m.Key})

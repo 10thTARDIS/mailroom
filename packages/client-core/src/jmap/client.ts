@@ -95,6 +95,7 @@ import type {
   AreaMember,
   AreaMemberMovePreview,
   AreaMemberMoveResult,
+  AreaDeliverResult,
   AreaRuleSuggestion,
   LearnedSender,
   LearnedSortingStatus,
@@ -1052,6 +1053,10 @@ export class JmapClient {
     expectMove: number;
   }): Promise<AreaMemberMoveResult> {
     return this.call("Area/moveMemberMail", args as unknown as Record<string, unknown>) as Promise<AreaMemberMoveResult>;
+  }
+  /** urn:mailroom:desk: brings a scheduled bundle's waiting mail in before its time. */
+  areaDeliverNow(args: { accountId: string; areaId: string }): Promise<AreaDeliverResult> {
+    return this.call("Area/deliverNow", args as unknown as Record<string, unknown>) as Promise<AreaDeliverResult>;
   }
   /** urn:mailroom:desk: learned placement's 30-day status and unlearned senders. Read-only. */
   learnedPlacementGetStatus(args: { accountId: string }): Promise<LearningStatus> {

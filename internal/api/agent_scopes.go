@@ -357,6 +357,7 @@ var keyPolicies = map[string]keyPolicy{
 	"Area/dismissRuleSuggestion": notForKeys(whyNotOpened),
 	"Area/previewMemberMove":     notForKeys(whyNotOpened),
 	"Area/moveMemberMail":        notForKeys(whyNotOpened),
+	"Area/deliverNow":            notForKeys(whyNotOpened),
 	"LearnedPlacement/getStatus": notForKeys(whyNotOpened),
 	"AttachmentSearch/getStatus": notForKeys(whyNotOpened),
 	"LearnedSender/get":          notForKeys(whyNotOpened),

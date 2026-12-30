@@ -17,10 +17,12 @@
 // its member's name instead of changing its own name: the name stays equal to the
 // visible label, and the description says whose it is.
 
+import { useState } from "react";
 import type { JSX } from "react";
 
 import type { BundleGroup } from "@mailroom/client-core/mail";
 
+import { formatDate } from "../../format";
 import { t, tCount } from "../../i18n";
 import type { BundlePartial } from "./flatten";
 import { rowTime } from "./format";
@@ -134,6 +136,50 @@ export function BundleHeadRow({
       </span>
       <button type="button" className="button" aria-describedby={id} disabled={unread === 0} onClick={onDigest}>
         {t("digest.open")}
+      </button>
+    </div>
+  );
+}
+
+/** What waits for the bundle's time (ADR-083), and the button that doesn't wait. */
+export function BundleHeldRow({
+  sectionKey,
+  name,
+  held,
+  until,
+  onShow,
+}: {
+  sectionKey: string;
+  name: string;
+  held: number;
+  until: string | null;
+  onShow: () => Promise<boolean>;
+}): JSX.Element {
+  const [busy, setBusy] = useState(false);
+  const id = `bundle-held-${sectionKey.replace(/[^A-Za-z0-9_-]+/g, "-")}`;
+  const at = until === null ? null : new Date(until);
+  return (
+    <div className="bundle-head bundle-held">
+      <span className="bundle-held-text" id={id}>
+        {/* On screen the tab or the heading above says which bundle. */}
+        <span className="visually-hidden">{name}: </span>
+        {at === null
+          ? tCount("bundle.held", held)
+          : tCount("bundle.heldUntil", held, {
+              when: formatDate(at, { weekday: "long", hour: "numeric", minute: "2-digit" }),
+            })}
+      </span>
+      <button
+        type="button"
+        className="button"
+        aria-describedby={id}
+        disabled={busy}
+        onClick={() => {
+          setBusy(true);
+          void onShow().finally(() => setBusy(false));
+        }}
+      >
+        {t("bundle.showNow")}
       </button>
     </div>
   );
