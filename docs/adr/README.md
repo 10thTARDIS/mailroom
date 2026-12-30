@@ -95,3 +95,4 @@ ADR-NNN, Open.
 | [ADR-079](ADR-079-search-by-contact-group.md) | Searching by contact group: `from:group:NAME`, looked up when the search runs; a group that is not there is an error, not an empty result; at most 1,000 addresses; not for API keys | Accepted |
 | [ADR-081](ADR-081-google-contacts.md) | Google contacts: over CardDAV with the sign-in of a connected Gmail account, asked for only when the person adds them; Mailroom reads and never writes; the token goes to one host; off until the operator turns it on | Accepted |
 | [ADR-083](ADR-083-scheduled-bundles.md) | Scheduled bundles: a local time on chosen days; waiting is about the Inbox and nothing else; worked out from one time for each bundle and not written on messages; VIP mail never waits | Accepted |
+| [ADR-082](ADR-082-the-apps-have-their-own-version-numbers.md) | The apps have their own version numbers and schedule; what 2.x and 3.x hold now; no separate trainer | Accepted |
