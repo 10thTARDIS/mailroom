@@ -233,10 +233,14 @@ func TestWhatIsRefusedIsNotWritten(t *testing.T) {
 	}
 	event("guests", "ATTENDEE:mailto:bob@example.com")
 	event("repeats", "RRULE:FREQ=YEARLY")
+	event("hidden", `ATTENDEE;CN="A "B" C":mailto:x@example.org`)
 	event("plain", "X-A:b")
-	w.want("start", 3, 0, "guests plain repeats")
-	for title, want := range map[string]error{"guests": ErrNotHere(WhyGuests), "repeats": ErrNotHere(WhyRepeats)} {
+	w.want("start", 4, 0, "guests hidden plain repeats")
+	for title, want := range map[string]error{"guests": ErrNotHere(WhyGuests), "repeats": ErrNotHere(WhyRepeats), "hidden": ErrNotHere(WhyUnreadable)} {
 		id := w.idOf(title)
+		if d := w.mustRead(id); ErrNotHere(d.NoChange) != want || ErrNotHere(d.NoDelete) != want {
+			t.Errorf("%s: %q, %q", title, d.NoChange, d.NoDelete)
+		}
 		if err := w.c.ChangeEvent(w.ctx, w.st, w.user, id, w.mustRead(id).Version, Patch{Title: ptr("x")}, time.UTC); !errors.Is(err, want) {
 			t.Errorf("change %s: %v", title, err)
 		}
@@ -246,7 +250,7 @@ func TestWhatIsRefusedIsNotWritten(t *testing.T) {
 	}
 	id := w.idOf("plain")
 	w.s.refuse = &carddav.StatusError{Method: http.MethodPut, Status: http.StatusForbidden}
-	if err := w.c.ChangeEvent(w.ctx, w.st, w.user, id, w.mustRead(id).Version, Patch{Title: ptr("x")}, time.UTC); !carddav.Refused(err) || w.january() != "guests plain repeats" {
+	if err := w.c.ChangeEvent(w.ctx, w.st, w.user, id, w.mustRead(id).Version, Patch{Title: ptr("x")}, time.UTC); !carddav.Refused(err) || w.january() != "guests hidden plain repeats" {
 		t.Errorf("%v, %q", err, w.january())
 	}
 	if _, err := w.c.AddEvent(w.ctx, w.st, w.user, w.calendar().ID, "", Draft{}); err != ErrDraft("title") {
