@@ -23,7 +23,7 @@ func TestParseLink(t *testing.T) {
 		"https://ada:pw@cal.example.com/x.ics":                   "",
 		"file:///etc/passwd":                                     "",
 		"":                                                       "",
-		"https://cal.example.com/" + strings.Repeat("a", 2000): "",
+		"https://cal.example.com/" + strings.Repeat("a", 2000):   "",
 	} {
 		got := ""
 		if u, err := ParseLink(in); err == nil {
