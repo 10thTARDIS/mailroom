@@ -218,60 +218,102 @@ func (p *StorePushNotifier) NotifyNewMail(ctx context.Context, userID ulid.ULID,
 		if prefs.Language != nil {
 			lang = servertext.Negotiate(*prefs.Language, "")
 		}
-		topic := "account-" + acct.ID.String()
-		summaries := map[int][]byte{}
-		each := map[notify.Category][]note{}
-		for i, sub := range subs {
-			category := notify.Choose(modes[i], quietNow, quiet.AllowVIP)
-			n := counts.Of(category)
-			if n == 0 {
-				continue
-			}
-			var notes []note
-			if sub.ShowMessage && n <= maxMessagesNamed {
-				list, ok := each[category]
-				if !ok {
-					if list, err = messagePayloads(ctx, tx, lang, ids, prefs.LineThreshold, category, n); err != nil {
-						return err
-					}
-					each[category] = list
-				}
-				notes = list
-			}
-			if notes == nil && sub.Collects {
-				// It has not been told about the last ones yet: one count for all of them.
-				waiting, err := tx.PushWaitingCount(ctx, sub.ID, topic)
-				if err != nil {
+		topic, name, about := "account-"+acct.ID.String(), acct.Name, []any{"account_id", acct.ID.String()}
+		return p.tellAbout(ctx, tx, subs, modes, counts, ids, prefs, quietNow, lang, topic, name, false, about)
+	})
+}
+
+// NotifyBundle tells the user's devices about the mail of a scheduled bundle that just came
+// in (ADR-083): one notification with the count and the bundle's name, whatever the device
+// shows for a single message. Each device's own choice and quiet hours hold, as for new
+// mail. ids are messages whose account notifies.
+func (p *StorePushNotifier) NotifyBundle(ctx context.Context, userID, areaID ulid.ULID, name string, ids []ulid.ULID) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	return p.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
+		subs, err := tx.ListActivePushSubscriptions(ctx)
+		if err != nil || len(subs) == 0 {
+			return err
+		}
+		prefs, err := tx.GetDeskPreferences(ctx)
+		if err != nil {
+			return err
+		}
+		pc, err := tx.PushCounts(ctx, ids, prefs.LineThreshold)
+		if err != nil {
+			return err
+		}
+		modes := make([]notify.Mode, len(subs))
+		for i, s := range subs {
+			modes[i] = notify.Mode(s.NotifyMode)
+		}
+		counts := notify.Counts{All: pc.Found, AboveLine: pc.AboveLine, VIP: pc.VIP, AboveLineOrVIP: pc.AboveLineOrVIP}
+		return p.tellAbout(ctx, tx, subs, modes, counts, ids, prefs, quietHoursOf(prefs.QuietHours).Active(p.now()),
+			servertext.EnglishLocale, "bundle-"+areaID.String(), name, true, []any{"area_id", areaID.String()})
+	})
+}
+
+// tellAbout tells each device about one batch of new mail, by its mode and quiet hours.
+// together says it is one notification however few messages there are.
+func (p *StorePushNotifier) tellAbout(ctx context.Context, tx *store.UserTx, subs []store.PushSubscription, modes []notify.Mode,
+	counts notify.Counts, ids []ulid.ULID, prefs store.DeskPreferences, quietNow bool, lang servertext.Locale,
+	topic, name string, together bool, about []any) error {
+	quiet := quietHoursOf(prefs.QuietHours)
+	summaries := map[int][]byte{}
+	each := map[notify.Category][]note{}
+	for i, sub := range subs {
+		category := notify.Choose(modes[i], quietNow, quiet.AllowVIP)
+		n := counts.Of(category)
+		if n == 0 {
+			continue
+		}
+		var notes []note
+		if !together && sub.ShowMessage && n <= maxMessagesNamed {
+			list, ok := each[category]
+			if !ok {
+				var err error
+				if list, err = messagePayloads(ctx, tx, lang, ids, prefs.LineThreshold, category, n); err != nil {
 					return err
 				}
-				payload, err := newMailPayload(acct.Name, n+waiting)
-				if err != nil {
+				each[category] = list
+			}
+			notes = list
+		}
+		if notes == nil && sub.Collects {
+			// It has not been told about the last ones yet: one count for all of them.
+			waiting, err := tx.PushWaitingCount(ctx, sub.ID, topic)
+			if err != nil {
+				return err
+			}
+			payload, err := newMailPayload(name, n+waiting)
+			if err != nil {
+				return err
+			}
+			notes = []note{{payload: payload, topic: topic, class: store.PushClassMail, messages: n + waiting}}
+		}
+		if notes == nil {
+			summary, ok := summaries[n]
+			if !ok {
+				var err error
+				if summary, err = newMailPayload(name, n); err != nil {
 					return err
 				}
-				notes = []note{{payload: payload, topic: topic, class: store.PushClassMail, messages: n + waiting}}
+				summaries[n] = summary
 			}
-			if notes == nil {
-				summary, ok := summaries[n]
-				if !ok {
-					if summary, err = newMailPayload(acct.Name, n); err != nil {
-						return err
-					}
-					summaries[n] = summary
-				}
-				notes = []note{{payload: summary, topic: topic, class: store.PushClassMail}}
+			notes = []note{{payload: summary, topic: topic, class: store.PushClassMail}}
+		}
+		for _, one := range notes {
+			sent, err := p.deliver(ctx, tx, sub, one, about...)
+			if err != nil {
+				return err
 			}
-			for _, one := range notes {
-				sent, err := p.deliver(ctx, tx, sub, one, "account_id", acct.ID.String())
-				if err != nil {
-					return err
-				}
-				if !sent {
-					break // the same endpoint would fail for the others too
-				}
+			if !sent {
+				break // the same endpoint would fail for the others too
 			}
 		}
-		return nil
-	})
+	}
+	return nil
 }
 
 // note is one notification, and what a device that fetches needs to know about it

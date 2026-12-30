@@ -1987,6 +1987,14 @@ html[data-row-layout="multiLine"] .desk-preview {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.bundle-held-text {
+  color: var(--fg-muted);
+  font-size: 0.9286rem;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 .bundle-head .button {
   min-height: 44px;
   white-space: nowrap;

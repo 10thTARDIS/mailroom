@@ -150,7 +150,7 @@ func (tx *UserTx) DrawerCandidates(ctx context.Context, now time.Time, limit int
 		   AND ` + deskLive + `
 		   AND ` + cond + `
 		   AND ` + hasArchiveMailboxSQL() + `
-		   AND m.received_at < ` + nowPH + `::timestamptz - (COALESCE(a.auto_archive_days, ` + defaultPH + `) * interval '1 day')
+		   AND m.received_at < ` + nowPH + `::timestamptz - (COALESCE(a.auto_archive_days, ` + defaultPH + `) * interval '1 day') - ` + heldSlackSQL + `
 		 ORDER BY m.received_at ASC
 		 LIMIT ` + limitPH
 
@@ -466,7 +466,7 @@ func (tx *UserTx) DrawerReport(ctx context.Context, now time.Time) (DrawerReport
 	query := `
 		WITH base AS (
 			SELECT m.id, ` + areaResolved + ` AS area_id, m.is_flagged, m.pinned_at,
-			       m.snoozed_until, ` + lineSideSQL("t.score", thresholdPH) + ` AS side, m.received_at,
+			       m.snoozed_until, ` + lineSideSQL("t.score", thresholdPH) + ` AS side, m.received_at, ` + heldSlackSQL + ` AS slack,
 			       EXISTS (SELECT 1 FROM app.drawer_archives da
 			                WHERE da.user_id = m.user_id AND da.message_id = m.id) AS already_swept,
 			       NOT ` + hasArchive + ` AS no_archive
@@ -491,7 +491,7 @@ func (tx *UserTx) DrawerReport(ctx context.Context, now time.Time) (DrawerReport
 		  FROM app.areas a
 		  LEFT JOIN base b
 		    ON b.area_id = a.id
-		   AND b.received_at < $2::timestamptz - (COALESCE(a.auto_archive_days, $3) * interval '1 day')
+		   AND b.received_at < $2::timestamptz - (COALESCE(a.auto_archive_days, $3) * interval '1 day') - b.slack
 		 WHERE a.user_id = $1
 		 GROUP BY a.id, a.name, a.position, a.auto_archive, a.auto_archive_days
 		 ORDER BY a.position, a.id`

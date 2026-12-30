@@ -11,7 +11,7 @@ import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
 import type { BundleGroup } from "@mailroom/client-core/mail";
-import { BundleHeadRow, BundleMemberActions, BundleMemberRow, BundlePartialNote } from "./BundleRows";
+import { BundleHeadRow, BundleHeldRow, BundleMemberActions, BundleMemberRow, BundlePartialNote } from "./BundleRows";
 
 const group: BundleGroup = {
   id: "address:news@example.com",
@@ -135,5 +135,30 @@ describe("BundlePartialNote", () => {
     flushSync(() => root.render(<BundlePartialNote loaded={500} total={620} atLimit />));
     expect(host.textContent).toContain("Showing 500 of 620 conversations");
     expect(host.textContent).not.toContain("Show more");
+  });
+});
+
+describe("BundleHeldRow", () => {
+  it("says how many wait and until when, and Show now asks once", async () => {
+    let done: (v: boolean) => void = () => {};
+    const onShow = vi.fn(() => new Promise<boolean>((r) => (done = r)));
+    flushSync(() =>
+      root.render(<BundleHeldRow sectionKey="s/B" name="Letters" held={12} until="2026-12-04T17:00:00Z" onShow={onShow} />),
+    );
+    expect(host.textContent).toContain("12 messages in Letters wait until Friday");
+    const b = host.querySelector("button") as HTMLButtonElement;
+    expect(b.textContent).toBe("Show now");
+    expect(host.querySelector(`#${b.getAttribute("aria-describedby")}`)?.textContent).toContain("Letters");
+    flushSync(() => b.click());
+    expect(b.disabled).toBe(true);
+    b.click();
+    expect(onShow).toHaveBeenCalledOnce();
+    done(true);
+    await vi.waitFor(() => expect(b.disabled).toBe(false));
+  });
+
+  it("doesn't name a time it doesn't have", () => {
+    flushSync(() => root.render(<BundleHeldRow sectionKey="s/B" name="Letters" held={1} until={null} onShow={async () => true} />));
+    expect(host.textContent).toContain("1 message in Letters is waiting");
   });
 });

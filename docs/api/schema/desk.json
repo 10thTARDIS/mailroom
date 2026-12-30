@@ -111,6 +111,46 @@
                     ],
                     "additionalProperties": true
                   }
+                },
+                "schedule": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "at": {
+                          "type": "integer"
+                        },
+                        "days": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer"
+                          }
+                        },
+                        "timeZone": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "days",
+                        "timeZone"
+                      ],
+                      "additionalProperties": true
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "nextDeliveryAt": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -300,6 +340,36 @@
                     ],
                     "additionalProperties": true
                   }
+                },
+                "schedule": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "at": {
+                          "type": "integer"
+                        },
+                        "days": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer"
+                          }
+                        },
+                        "timeZone": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "days",
+                        "timeZone"
+                      ],
+                      "additionalProperties": true
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -379,6 +449,36 @@
                     ],
                     "additionalProperties": true
                   }
+                },
+                "schedule": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "at": {
+                          "type": "integer"
+                        },
+                        "days": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer"
+                          }
+                        },
+                        "timeZone": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "days",
+                        "timeZone"
+                      ],
+                      "additionalProperties": true
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "additionalProperties": true
@@ -568,6 +668,9 @@
                 },
                 "archivedByDrawer": {
                   "type": "integer"
+                },
+                "held": {
+                  "type": "integer"
                 }
               },
               "required": [
@@ -679,6 +782,9 @@
                   "type": "integer"
                 },
                 "archivedByDrawer": {
+                  "type": "integer"
+                },
+                "held": {
                   "type": "integer"
                 }
               },
@@ -1047,6 +1153,43 @@
           "contestedOther",
           "moved",
           "alreadyDone"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Area/deliverNow": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "areaId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "areaId"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "areaId": {
+            "type": "string"
+          },
+          "delivered": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accountId",
+          "areaId",
+          "delivered"
         ],
         "additionalProperties": true
       }

@@ -6148,3 +6148,19 @@ ALTER TABLE app.address_book_accounts
 CREATE INDEX address_book_accounts_by_mail_account ON app.address_book_accounts (mail_account_id) WHERE mail_account_id IS NOT NULL;
 ALTER TABLE app.oauth_flows
   ADD COLUMN contacts boolean NOT NULL DEFAULT false;
+
+-- SCHEDULED BUNDLES (#336, ADR-083; migration 00137): a bundle's mail can wait until a set
+-- local time on chosen days. NULL deliver_minute: no schedule. What came in after
+-- delivered_through still waits; delivering moves it forward and writes no message row.
+-- held_on_arrival: a bundle with a schedule took the message in when it arrived.
+ALTER TABLE app.areas
+  ADD COLUMN deliver_minute    smallint,
+  ADD COLUMN deliver_days      smallint NOT NULL DEFAULT 127,
+  ADD COLUMN deliver_timezone  text NOT NULL DEFAULT 'UTC',
+  ADD COLUMN delivered_through timestamptz,
+  ADD CONSTRAINT areas_delivery CHECK (
+    (deliver_minute IS NULL) = (delivered_through IS NULL)
+    AND (deliver_minute IS NULL OR (deliver_minute BETWEEN 0 AND 1439 AND presentation = 'bundle'))
+    AND deliver_days BETWEEN 1 AND 127);
+ALTER TABLE app.messages
+  ADD COLUMN held_on_arrival boolean NOT NULL DEFAULT false;

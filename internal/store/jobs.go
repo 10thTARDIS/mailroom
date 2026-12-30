@@ -67,6 +67,8 @@ var jobPayloadKeys = map[string]map[string]bool{
 	"purge_trash":  {},
 	"ml_train":     {},
 	"drawer_sweep": {},
+	// A scheduled bundle's delivery (ADR-083): the worker works out which are due.
+	BundleDeliverJobKind: {},
 	// Day-one setup (#446): the run id, and nothing else. The worker re-reads
 	// the run (and its plan) under the target user's identity, which is the only
 	// context RLS can check — see the contract above.

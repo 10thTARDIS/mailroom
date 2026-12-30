@@ -131,7 +131,8 @@ var capabilityRevision = map[string]int{
 	// 6: DeskPreferences.language, the synced language (2.3.0).
 	// 7: DeskPreferences.shortcuts, the user's keyboard shortcuts (2.3.0).
 	// 9: LearnedSender.kind (2.6.0).
-	capDesk: 9,
+	// 10: Area.schedule and Area.nextDeliveryAt, Area/deliverNow, and held in a SummaryRow (2.7.0).
+	capDesk: 10,
 	// 2: read receipts (v2.1): Email.receiptRequest, Email.receipts and the
 	// requestReceipt option on an Email create.
 	// 3: quoteOf (v2.1): the server builds a reply's or forward's quoted original
@@ -450,6 +451,7 @@ var methodCapabilities = map[string]string{
 	// Moving a bundle member's EXISTING mail into it, report first (ADR-065 section 3).
 	"Area/previewMemberMove":     capDesk,
 	"Area/moveMemberMail":        capDesk,
+	"Area/deliverNow":            capDesk,
 	"LearnedPlacement/getStatus": capDesk,
 	// Search inside attachments: the progress line (ADR-058 §9).
 	"AttachmentSearch/getStatus": capDesk,

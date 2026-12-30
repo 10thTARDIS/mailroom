@@ -378,7 +378,7 @@ describe("flatten: a bundle (ADR-065)", () => {
       ids: ["1", "2", "3"],
       total: 3,
       count: 3,
-      bundle: { groups: [group("a@example.com", ["1", "2"]), group("b@example.com", ["3"])], moreKey: null },
+      bundle: { groups: [group("a@example.com", ["1", "2"]), group("b@example.com", ["3"])], moreKey: null, held: 0 },
       ...over,
     });
 
@@ -404,10 +404,18 @@ describe("flatten: a bundle (ADR-065)", () => {
 
   it("says when the pages are not all loaded, and offers to load more (a bound is reported)", () => {
     const items = flatten(
-      model({ view: "B", sections: [bundle({ total: 10, bundle: { groups: [group("a@example.com", ["1"])], moreKey: "s/B" } })] }),
+      model({ view: "B", sections: [bundle({ total: 10, bundle: { groups: [group("a@example.com", ["1"])], moreKey: "s/B", held: 0 } })] }),
     );
     expect(items.some((i) => i.kind === "bundlePartial" && i.loaded === 3 && i.total === 10)).toBe(true);
     expect(items.some((i) => i.kind === "more" && i.remaining === 7)).toBe(true);
+  });
+
+  it("says how many messages wait, also when nothing else is there (ADR-083)", () => {
+    const waiting = (ids: string[]): SectionView =>
+      bundle({ ids, total: ids.length, count: ids.length, bundle: { groups: ids.length > 0 ? [group("a@example.com", ids)] : [], moreKey: null, held: 4 } });
+    expect(kinds(flatten(model({ view: "B", sections: [waiting(["1"])] })))).toEqual(["bundleHead", "bundleHeld", "member", "memberActions"]);
+    expect(kinds(flatten(model({ view: "B", sections: [waiting([])] })))).toEqual(["bundleHeld"]);
+    expect(kinds(flatten(model({ sections: [waiting([])] })))).toEqual(["heading", "bundleHeld", "line"]);
   });
 
   it("says nothing about coverage when every message is loaded (negative control)", () => {

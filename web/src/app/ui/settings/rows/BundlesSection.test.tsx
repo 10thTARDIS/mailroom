@@ -144,3 +144,52 @@ describe("BundlesSection", () => {
     expect(setBundleMember).toHaveBeenCalledWith("A1", { kind: "address", key: "new@example.com" }, true);
   });
 });
+
+describe("when a bundle's mail comes in (ADR-083)", () => {
+  const radio = (label: string): HTMLInputElement => {
+    const l = [...host.querySelectorAll("label")].find((x) => x.textContent === label);
+    return l?.querySelector("input") as HTMLInputElement;
+  };
+  const save = (): HTMLButtonElement | undefined => [...host.querySelectorAll("button")].find((b) => b.textContent === "Save time");
+  const evening = { at: 1080, days: [1, 5], timeZone: "Europe/Berlin" };
+
+  it("is not drawn for a list, nor against a server without it", () => {
+    mount([area({ schedule: null })]);
+    expect(host.textContent).not.toContain("As it arrives");
+    mount([area({ presentation: "bundle" })]);
+    expect(host.textContent).not.toContain("As it arrives");
+  });
+
+  it("saves a set time with its button, and not before", async () => {
+    updateArea.mockResolvedValue({ ok: true, refusal: null });
+    mount([area({ presentation: "bundle", schedule: null })]);
+    expect(radio("As it arrives").checked).toBe(true);
+    click(radio("At a set time"));
+    expect(updateArea).not.toHaveBeenCalled();
+    click(radio("Sunday"));
+    click(save());
+    await tick();
+    expect(updateArea).toHaveBeenCalledWith("A1", {
+      schedule: { at: 1080, days: [1, 2, 3, 4, 5, 6], timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+    });
+  });
+
+  it("shows the saved time and turns it off at once", async () => {
+    updateArea.mockResolvedValue({ ok: true, refusal: null });
+    mount([area({ presentation: "bundle", schedule: evening })]);
+    expect(host.querySelector<HTMLInputElement>("input[type=time]")?.value).toBe("18:00");
+    expect(radio("Friday").checked).toBe(true);
+    expect(radio("Tuesday").checked).toBe(false);
+    expect(save()?.disabled).toBe(true);
+    click(radio("As it arrives"));
+    await tick();
+    expect(updateArea).toHaveBeenCalledWith("A1", { schedule: null });
+  });
+
+  it("can't be saved without a day, and says why", () => {
+    mount([area({ presentation: "bundle", schedule: { ...evening, days: [1] } })]);
+    click(radio("Monday"));
+    expect(save()?.disabled).toBe(true);
+    expect(host.querySelector("[role=alert]")?.textContent).toBe("Choose at least one day.");
+  });
+});

@@ -3359,6 +3359,12 @@ export const en = {
   "bundle.unread.one": "1 unread",
   "bundle.unread.other": "{count} unread",
   "bundle.allRead": "All read",
+  // ADR-083: mail in a bundle with a schedule, before its time. {when} is a weekday and a time.
+  "bundle.held.one": "1 message in {name} is waiting",
+  "bundle.held.other": "{count} messages in {name} are waiting",
+  "bundle.heldUntil.one": "1 message in {name} waits until {when}",
+  "bundle.heldUntil.other": "{count} messages in {name} wait until {when}",
+  "bundle.showNow": "Show now",
   "bundle.markAllRead": "Mark all read",
   "bundle.archiveAll": "Archive all",
   "bundle.partial":
@@ -3422,7 +3428,16 @@ export const en = {
   "settings.bundles.asBundle": "Bundle",
   "settings.bundles.notify": "Notify me",
   "settings.bundles.notify.explain":
-    "Off by default, because a bundle holds mail that can wait. Turn it on to be notified about new mail here; VIP senders always notify.",
+    "Off by default, because a bundle holds mail that can wait. Turn it on to be notified about new mail here. With a set time, you get one notification for all of it. VIP senders always notify.",
+  "settings.bundles.when": "When mail in {name} comes in",
+  "settings.bundles.when.arrives": "As it arrives",
+  "settings.bundles.when.set": "At a set time",
+  "settings.bundles.when.explain":
+    "New mail waits until then and comes into the Inbox together. Search and folders have it right away, and mail from VIP senders never waits.",
+  "settings.bundles.when.time": "Time",
+  "settings.bundles.when.days": "Days",
+  "settings.bundles.when.noDays": "Choose at least one day.",
+  "settings.bundles.when.save": "Save time",
   "settings.bundles.members": "Senders and lists in {name}",
   "settings.bundles.none": "Nothing is bundled here yet. Add a sender or list below, or open a message and choose Bundle mail like this.",
   "settings.bundles.kind.address": "sender",

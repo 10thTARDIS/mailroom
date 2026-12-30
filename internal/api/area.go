@@ -63,6 +63,7 @@ func areaObject(v store.AreaView) map[string]any {
 	for _, m := range v.Members {
 		members = append(members, map[string]string{"kind": string(m.Kind), "key": m.Key})
 	}
+	schedule, next := areaScheduleObject(v)
 	return map[string]any{
 		"id":       v.ID.String(),
 		"name":     v.Name,
@@ -83,6 +84,9 @@ func areaObject(v store.AreaView) map[string]any {
 		"presentation": v.Presentation,
 		"notify":       v.Notify,
 		"members":      members,
+		// A bundle's mail can wait for a time of its own (ADR-083).
+		"schedule":       schedule,
+		"nextDeliveryAt": next,
 	}
 }
 
@@ -204,6 +208,7 @@ type areaCreate struct {
 	Presentation *string         `json:"presentation"`
 	Notify       *bool           `json:"notify"`
 	Members      json.RawMessage `json:"members"`
+	Schedule     json.RawMessage `json:"schedule"`
 }
 
 // validateAreaFeeds parses and validates a create/update's `tabs` and
@@ -306,6 +311,9 @@ func areaStoreSetError(err error) *SetError {
 	if errors.Is(err, store.ErrAreaMemberTaken) || errors.Is(err, store.ErrAreaMemberInvalid) ||
 		errors.Is(err, store.ErrAreaMembersNeedBundle) {
 		return &SetError{Type: setInvalidProps, Description: err.Error(), Properties: []string{"members"}}
+	}
+	if errors.Is(err, store.ErrAreaScheduleInvalid) || errors.Is(err, store.ErrAreaScheduleNeedsBundle) {
+		return &SetError{Type: setInvalidProps, Description: err.Error(), Properties: []string{"schedule"}}
 	}
 	if errors.Is(err, store.ErrAreaPresentationInvalid) || errors.Is(err, store.ErrAreaBundleHasMembers) {
 		return &SetError{Type: setInvalidProps, Description: err.Error(), Properties: []string{"presentation"}}
@@ -415,6 +423,12 @@ func createArea(ctx context.Context, tx *store.UserTx, raw json.RawMessage, next
 			return nil, ulid.ULID{}, serr
 		}
 		row.Members = members
+	}
+	if len(c.Schedule) > 0 {
+		var serr *SetError
+		if row.Schedule, serr = parseAreaSchedule(c.Schedule); serr != nil {
+			return nil, ulid.ULID{}, serr
+		}
 	}
 
 	feeds, serr := validateAreaFeeds(ctx, tx, c.Tabs, c.LabelIDs, ownLabel)
@@ -548,6 +562,12 @@ func updateArea(ctx context.Context, tx *store.UserTx, id ulid.ULID, raw json.Ra
 			}
 			p.SetMembers = true
 			p.Members = members
+		case "schedule":
+			sched, serr := parseAreaSchedule(val)
+			if serr != nil {
+				return serr
+			}
+			p.SetSchedule, p.Schedule = true, sched
 		case "id", "labelId":
 			return &SetError{Type: setInvalidProps,
 				Description: key + " is immutable: an area's own label is its identity; " +
@@ -756,6 +776,7 @@ func (a *API) areaGetSummary(ctx context.Context, userID ulid.ULID, rawArgs json
 		state         int64
 		counts        []store.AreaCounts
 		archivedCount map[ulid.ULID]int
+		held          map[ulid.ULID]int
 	)
 	mErr := a.withUserTx(ctx, userID, func(tx *store.UserTx) *MethodError {
 		// Materialize first: a first-contact summary is over the materialized
@@ -781,6 +802,9 @@ func (a *API) areaGetSummary(ctx context.Context, userID ulid.ULID, rawArgs json
 		if archivedCount, err = tx.DrawerArchiveCounts(ctx); err != nil {
 			return &MethodError{Type: errServerFail, Description: err.Error()}
 		}
+		if held, err = tx.HeldCounts(ctx, scope); err != nil {
+			return &MethodError{Type: errServerFail, Description: err.Error()}
+		}
 		state, err = tx.ChangeState(ctx, store.ObjectArea)
 		if err != nil {
 			return &MethodError{Type: errServerFail, Description: err.Error()}
@@ -791,7 +815,7 @@ func (a *API) areaGetSummary(ctx context.Context, userID ulid.ULID, rawArgs json
 		return nil, mErr
 	}
 
-	list := summaryList(counts, archivedCount)
+	list := summaryList(counts, archivedCount, held)
 
 	return mustMarshal(map[string]any{
 		"accountId": userID.String(),
@@ -814,7 +838,7 @@ func (a *API) areaGetSummary(ctx context.Context, userID ulid.ULID, rawArgs json
 // summaryList renders Area/getSummary's `list` — one row per area in the
 // store's order plus the Needs-sorting row — shared with Area/getDesk so the
 // two methods' summary rows are one shape.
-func summaryList(counts []store.AreaCounts, archivedCount map[ulid.ULID]int) []map[string]any {
+func summaryList(counts []store.AreaCounts, archivedCount, held map[ulid.ULID]int) []map[string]any {
 	list := make([]map[string]any, 0, len(counts))
 	for _, c := range counts {
 		var areaID any
@@ -822,10 +846,10 @@ func summaryList(counts []store.AreaCounts, archivedCount map[ulid.ULID]int) []m
 		// sweeps unsorted mail — the drawer sweep only ever resolves a message
 		// through the SAME area resolver AreaSummary itself uses, and Needs
 		// sorting has no area id to key app.drawer_archives on.
-		archived := 0
+		archived, waiting := 0, 0
 		if c.AreaID != nil {
 			areaID = c.AreaID.String()
-			archived = archivedCount[*c.AreaID]
+			archived, waiting = archivedCount[*c.AreaID], held[*c.AreaID]
 		}
 		list = append(list, map[string]any{
 			"areaId":           areaID,
@@ -833,6 +857,8 @@ func summaryList(counts []store.AreaCounts, archivedCount map[ulid.ULID]int) []m
 			"drawer":           c.Drawer,
 			"unscored":         c.Unscored,
 			"archivedByDrawer": archived,
+			// Mail that waits for a scheduled bundle's time; in none of the counts above.
+			"held": waiting,
 		})
 	}
 	return list

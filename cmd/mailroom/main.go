@@ -68,6 +68,7 @@ import (
 	"mailroom/internal/attachtext"
 	"mailroom/internal/auth"
 	"mailroom/internal/blob"
+	"mailroom/internal/bundledelivery"
 	"mailroom/internal/changelog"
 	"mailroom/internal/clamd"
 	"mailroom/internal/compose"
@@ -2280,6 +2281,18 @@ func startUserFanout(ctx context.Context, st *store.Store, blobs blob.BlobStore,
 				logger.Info("snooze wake scheduled", "user_id", userID.String())
 			}
 		},
+		// SCHEDULED BUNDLES, the same repair: without its job, a bundle's mail would wait for
+		// ever.
+		func(ctx context.Context, userID ulid.ULID) {
+			if scheduled, err := bundledelivery.EnsureScheduled(ctx, st, userID); err != nil {
+				if ctx.Err() == nil {
+					logger.Error("could not seed the bundle delivery job; mail in a scheduled bundle may not come in on time",
+						"user_id", userID.String(), "err", err)
+				}
+			} else if scheduled {
+				logger.Info("bundle delivery scheduled", "user_id", userID.String())
+			}
+		},
 		// ML TRAINING SEED — one-shot per user appearance; idempotent across
 		// restarts. Seeds the user's first recurring priority-model training pass
 		// (spec §8, #33) so a fresh user starts learning without waiting a full
@@ -2513,6 +2526,17 @@ func submissionSender(cfg *config.Config) provider.Sender {
 	return provider.SMTPSender{AllowPrivateHosts: cfg.AllowPrivateAccountHosts}
 }
 
+// bundleNotifier is the push half of a bundle's delivery (ADR-083), nil when there is no push
+// key: the mail comes in all the same.
+func bundleNotifier(ctx context.Context, st *store.Store, keys crypto.KeyProvider, logger *slog.Logger) bundledelivery.Notifier {
+	vk, err := deriveVAPID(ctx, keys)
+	if err != nil {
+		return nil // said once already, where new-mail push is set up
+	}
+	sender := webpush.NewSender(vk, egress.New(egress.Policy{Timeout: 30 * time.Second}), "")
+	return syncrunner.NewStorePushNotifier(st, sender, logger)
+}
+
 func startDispatcher(ctx context.Context, st *store.Store, blobs blob.BlobStore, keys crypto.KeyProvider, composer *compose.Composer, sender provider.Sender, scanner *clamd.Client, haveBlobs bool, purgeInterval, changeLogRetention time.Duration, sentNudge *writebackNudgeHook, oof *outofoffice.Manager, oa oauthWiring, apiSvc *api.API, searchOn bool, m *metrics.Metrics, logger *slog.Logger) <-chan struct{} {
 	done := make(chan struct{})
 	if !haveBlobs {
@@ -2597,6 +2621,7 @@ func startDispatcher(ctx context.Context, st *store.Store, blobs blob.BlobStore,
 	d.Register(ml.TrainJobKind, trainWorker.Handle)
 	d.Register(store.SnoozeJobKind, snoozeWorker.Handle)
 	d.Register(drawer.JobKind, drawerWorker.Handle)
+	d.Register(store.BundleDeliverJobKind, bundledelivery.NewWorker(st, bundleNotifier(ctx, st, keys, logger), logger).Handle)
 	d.Register(setup.JobKind, setupWorker.Handle)
 	d.Register(changelog.JobKind, changelogWorker.Handle)
 	// Out of office (#50): one-shot timers at the window's start and end, plus

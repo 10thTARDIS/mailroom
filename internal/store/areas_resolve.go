@@ -522,6 +522,12 @@ type DeskScope struct {
 // live provenance row must be that account's, and so must the mailbox a
 // canonical placement names.
 func deskLiveSQL(bind func(any) string, userID ulid.ULID, accountID *ulid.ULID) string {
+	return deskPlacedSQL(bind, userID, accountID) + ` AND ` + notWaitingSQL(bind(userID.String()))
+}
+
+// deskPlacedSQL is deskLiveSQL without the wait for a scheduled bundle's time
+// (bundle_delivery.go): where the message is, not whether its time has come.
+func deskPlacedSQL(bind func(any) string, userID ulid.ULID, accountID *ulid.ULID) string {
 	user := bind(userID.String())
 	movedAcct, provAcct := "", ""
 	if accountID != nil {

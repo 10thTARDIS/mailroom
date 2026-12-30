@@ -56,16 +56,18 @@ type BundlePlacement struct {
 	// Notify is the bundle's own setting, set when Placed.
 	Notify bool
 	// VIP is true when the message is from a VIP. Read only when the bundle does
-	// not notify (a VIP always notifies, so it is the only case that matters).
+	// not notify or has a schedule: a VIP always notifies and never waits.
 	VIP bool
+	// Held is true when the message waits for the bundle's time (ADR-083).
+	Held bool
 }
 
 // Placed reports whether the message went into a bundle.
 func (p BundlePlacement) Placed() bool { return p.Reason == BundlePlaced }
 
-// Quiet reports whether the message went into a bundle that does not notify and
-// is not from a VIP: the one case that must stay out of the new-mail push.
-func (p BundlePlacement) Quiet() bool { return p.Placed() && !p.Notify && !p.VIP }
+// Quiet reports whether the message must stay out of the new-mail push: it is not from a
+// VIP, and it went into a bundle that does not notify or that has it wait.
+func (p BundlePlacement) Quiet() bool { return p.Placed() && !p.VIP && (!p.Notify || p.Held) }
 
 // BundleMembershipForNewMessage files msgID in its bundle when its sender or
 // list is a member, unless a label already decides its area. All or nothing: the
@@ -99,9 +101,9 @@ func (tx *UserTx) bundleMembership(ctx context.Context, msgID ulid.ULID) (Bundle
 		return BundlePlacement{}, err
 	}
 	var areaStr string
-	var notify bool
+	var notify, scheduled bool
 	err = tx.tx.QueryRow(ctx, `
-		SELECT am.area_id::text, a.notify
+		SELECT am.area_id::text, a.notify, a.delivered_through IS NOT NULL
 		  FROM app.messages m
 		  JOIN app.area_members am
 		    ON am.user_id = m.user_id
@@ -112,7 +114,7 @@ func (tx *UserTx) bundleMembership(ctx context.Context, msgID ulid.ULID) (Bundle
 		 WHERE m.user_id = $1 AND m.id = $2
 		 ORDER BY (am.key_kind = 'list') DESC
 		 LIMIT 1`,
-		tx.userID.String(), msgID.String()).Scan(&areaStr, &notify)
+		tx.userID.String(), msgID.String()).Scan(&areaStr, &notify, &scheduled)
 	if err != nil {
 		if isNoRows(err) {
 			return BundlePlacement{Reason: BundleNotMember}, nil
@@ -135,12 +137,20 @@ func (tx *UserTx) bundleMembership(ctx context.Context, msgID ulid.ULID) (Bundle
 		return BundlePlacement{}, fmt.Errorf("store: bundle membership: area %s label already on message %s", areaID, msgID)
 	}
 	out := BundlePlacement{Reason: BundlePlaced, AreaID: &areaID, Notify: notify}
-	if !notify {
+	if !notify || scheduled {
 		if err := tx.tx.QueryRow(ctx,
 			`SELECT `+fromVIPSQL+` FROM app.messages m WHERE m.user_id = $1 AND m.id = $2`,
 			tx.userID.String(), msgID.String()).Scan(&out.VIP); err != nil {
 			return BundlePlacement{}, fmt.Errorf("store: bundle membership (vip): %w", err)
 		}
+	}
+	if scheduled && !out.VIP {
+		if _, err := tx.tx.Exec(ctx,
+			`UPDATE app.messages SET held_on_arrival = true WHERE user_id = $1 AND id = $2`,
+			tx.userID.String(), msgID.String()); err != nil {
+			return BundlePlacement{}, fmt.Errorf("store: bundle membership (hold): %w", err)
+		}
+		out.Held = true
 	}
 	return out, nil
 }

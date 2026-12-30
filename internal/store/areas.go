@@ -13,6 +13,7 @@ import (
 
 	"mailroom/internal/areas"
 	"mailroom/internal/tabs"
+	"mailroom/internal/weekly"
 )
 
 // THE DESK'S AREAS — the persistent object half of #442 increment 1 (migration
@@ -63,9 +64,13 @@ type AreaView struct {
 	Presentation string
 	Notify       bool
 	Members      []AreaMember
-	Feeds        []AreaFeed
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// Schedule is when the bundle's mail comes in; nil is as it arrives (ADR-083).
+	// DeliveredThrough is set with it: what came in later still waits.
+	Schedule         *weekly.Time
+	DeliveredThrough *time.Time
+	Feeds            []AreaFeed
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
 }
 
 // AreaRow is the input to CreateArea. LabelID nil means "mint a new label
@@ -87,6 +92,7 @@ type AreaRow struct {
 	Presentation string
 	Notify       bool
 	Members      []AreaMember
+	Schedule     *weekly.Time
 }
 
 // AreaPatch is a partial update for UpdateArea. A nil pointer means "leave
@@ -115,6 +121,9 @@ type AreaPatch struct {
 	Notify       *bool
 	SetMembers   bool
 	Members      []AreaMember
+	// SetSchedule distinguishes "leave it" from "set it to Schedule", nil included.
+	SetSchedule bool
+	Schedule    *weekly.Time
 }
 
 // ErrFeedTaken is returned when a feed (a tab or a label) already belongs to
@@ -247,7 +256,8 @@ const areaListSQL = `
 	       COALESCE((SELECT array_agg(m.key_kind ORDER BY m.key_kind, m.key)
 	                   FROM app.area_members m WHERE m.user_id = a.user_id AND m.area_id = a.id), '{}') AS member_kinds,
 	       COALESCE((SELECT array_agg(m.key ORDER BY m.key_kind, m.key)
-	                   FROM app.area_members m WHERE m.user_id = a.user_id AND m.area_id = a.id), '{}') AS member_keys
+	                   FROM app.area_members m WHERE m.user_id = a.user_id AND m.area_id = a.id), '{}') AS member_keys,
+	       a.deliver_minute, a.deliver_days, a.deliver_timezone, a.delivered_through
 	  FROM app.areas a
 	  LEFT JOIN app.area_feeds f ON f.user_id = a.user_id AND f.area_id = a.id`
 
@@ -264,16 +274,23 @@ func scanAreas(rows interface {
 			id, labelID        string
 			tabsRaw, labelsRaw []string
 			kindsRaw, keysRaw  []string
+			minute             *int
+			days               int
+			zone               string
 		)
 		if err := rows.Scan(&id, &v.Name, &v.Position, &labelID, &v.AutoArchive, &v.AutoArchiveDays,
 			&v.HiddenFromRail, &v.CreatedAt, &v.UpdatedAt, &tabsRaw, &labelsRaw,
-			&v.Presentation, &v.Notify, &kindsRaw, &keysRaw); err != nil {
+			&v.Presentation, &v.Notify, &kindsRaw, &keysRaw,
+			&minute, &days, &zone, &v.DeliveredThrough); err != nil {
 			return nil, fmt.Errorf("store: scan area: %w", err)
 		}
 		for i, k := range kindsRaw {
 			if i < len(keysRaw) {
 				v.Members = append(v.Members, AreaMember{Kind: AreaMemberKind(k), Key: keysRaw[i]})
 			}
+		}
+		if minute != nil {
+			v.Schedule = &weekly.Time{Minute: *minute, Days: uint8(days), Zone: zone} // #nosec G115 -- 1 to 127 by the table's check
 		}
 		parsed, err := ulid.Parse(id)
 		if err != nil {
@@ -338,6 +355,17 @@ func (tx *UserTx) CreateArea(ctx context.Context, row AreaRow) (ulid.ULID, error
 	if len(members) > 0 && row.Presentation != AreaPresentationBundle {
 		return ulid.ULID{}, ErrAreaMembersNeedBundle
 	}
+	var minute *int
+	days, zone := int(weekly.AllDays), "UTC"
+	if row.Schedule != nil {
+		if row.Presentation != AreaPresentationBundle {
+			return ulid.ULID{}, ErrAreaScheduleNeedsBundle
+		}
+		if err := row.Schedule.Validate(); err != nil {
+			return ulid.ULID{}, fmt.Errorf("%w: %s", ErrAreaScheduleInvalid, err.Error())
+		}
+		minute, days, zone = &row.Schedule.Minute, int(row.Schedule.Days), row.Schedule.Zone
+	}
 
 	areaID := NewULID()
 	var autoArchiveDaysArg any
@@ -384,10 +412,12 @@ func (tx *UserTx) CreateArea(ctx context.Context, row AreaRow) (ulid.ULID, error
 
 	if _, err := sp.Exec(ctx, `
 		INSERT INTO app.areas (id, user_id, name, position, label_id, auto_archive, auto_archive_days, hidden_from_rail,
-		                       presentation, notify)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+		                       presentation, notify, deliver_minute, deliver_days, deliver_timezone, delivered_through)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::smallint, $12, $13,
+		        CASE WHEN $11::smallint IS NULL THEN NULL ELSE now() END)`,
 		areaID.String(), tx.userID.String(), row.Name, row.Position, labelID.String(),
-		autoArchive, autoArchiveDaysArg, row.HiddenFromRail, row.Presentation, row.Notify); err != nil {
+		autoArchive, autoArchiveDaysArg, row.HiddenFromRail, row.Presentation, row.Notify,
+		minute, days, zone); err != nil {
 		_ = sp.Rollback(ctx) // ROLLBACK TO SAVEPOINT — the outer tx stays usable
 		// #442 increment 3: the constraint NAME tells the two collisions apart,
 		// where the old isUniqueViolation(err) check could only say "one of them
@@ -553,14 +583,19 @@ func (tx *UserTx) UpdateArea(ctx context.Context, id ulid.ULID, patch AreaPatch)
 		hidden          bool
 		presentation    string
 		notify          bool
+		minute          *int
+		days            int
+		zone            string
+		through         *time.Time
 	)
 	err = tx.tx.QueryRow(ctx, `
-		SELECT name, position, label_id, auto_archive, auto_archive_days, hidden_from_rail, presentation, notify
+		SELECT name, position, label_id, auto_archive, auto_archive_days, hidden_from_rail, presentation, notify,
+		       deliver_minute, deliver_days, deliver_timezone, delivered_through
 		  FROM app.areas
 		 WHERE user_id = $1 AND id = $2
 		 FOR UPDATE`,
 		tx.userID.String(), id.String()).Scan(&name, &position, &labelID, &autoArchive, &autoArchiveDays, &hidden,
-		&presentation, &notify)
+		&presentation, &notify, &minute, &days, &zone, &through)
 	if err != nil {
 		if isNoRows(err) {
 			return false, nil
@@ -622,6 +657,32 @@ func (tx *UserTx) UpdateArea(ctx context.Context, id ulid.ULID, patch AreaPatch)
 		}
 	}
 
+	// A schedule needs a bundle, and goes when the bundle becomes a list. A new one starts
+	// now: mail that is in the Inbox stays there.
+	if patch.SetSchedule {
+		if patch.Schedule == nil {
+			minute, through = nil, nil
+		} else {
+			if nPresentation != AreaPresentationBundle {
+				return true, ErrAreaScheduleNeedsBundle
+			}
+			if err := patch.Schedule.Validate(); err != nil {
+				return true, fmt.Errorf("%w: %s", ErrAreaScheduleInvalid, err.Error())
+			}
+			minute, days, zone = &patch.Schedule.Minute, int(patch.Schedule.Days), patch.Schedule.Zone
+			if through == nil {
+				var at time.Time
+				if err := tx.tx.QueryRow(ctx, `SELECT now()`).Scan(&at); err != nil {
+					return false, fmt.Errorf("store: update area (now): %w", err)
+				}
+				through = &at
+			}
+		}
+	}
+	if nPresentation != AreaPresentationBundle {
+		minute, through = nil, nil
+	}
+
 	// ONE outer SAVEPOINT for the whole mutation — the scalar UPDATE and (if
 	// requested) the feed replacement both run against it, so either can be
 	// undone by the other's failure without touching the surrounding UserTx.
@@ -634,13 +695,15 @@ func (tx *UserTx) UpdateArea(ctx context.Context, id ulid.ULID, patch AreaPatch)
 	err = sp.QueryRow(ctx, `
 		UPDATE app.areas
 		   SET name = $3, position = $4, auto_archive = $5, auto_archive_days = $6,
-		       hidden_from_rail = $7, presentation = $8, notify = $9, updated_at = now()
+		       hidden_from_rail = $7, presentation = $8, notify = $9, deliver_minute = $10, deliver_days = $11,
+		       deliver_timezone = $12, delivered_through = $13, updated_at = now()
 		 WHERE user_id = $1 AND id = $2
-		   AND (name, position, auto_archive, auto_archive_days, hidden_from_rail, presentation, notify)
-		       IS DISTINCT FROM ($3, $4, $5, $6, $7, $8, $9)
+		   AND (name, position, auto_archive, auto_archive_days, hidden_from_rail, presentation, notify,
+		        deliver_minute, deliver_days, deliver_timezone, delivered_through)
+		       IS DISTINCT FROM ($3, $4, $5, $6, $7, $8, $9, $10::smallint, $11::smallint, $12, $13::timestamptz)
 		RETURNING id`,
 		tx.userID.String(), id.String(), nName, nPosition, nAutoArchive, autoArchiveDaysArg, nHidden,
-		nPresentation, nNotify).Scan(&touched)
+		nPresentation, nNotify, minute, days, zone, through).Scan(&touched)
 	scalarChanged := true
 	if err != nil {
 		if isNoRows(err) {
@@ -682,6 +745,11 @@ func (tx *UserTx) UpdateArea(ctx context.Context, id ulid.ULID, patch AreaPatch)
 	}
 
 	// ONE Area change row however many of the three parts changed.
+	if patch.SetSchedule && patch.Schedule != nil {
+		if _, err := tx.EnsureBundleDeliverJob(ctx); err != nil {
+			return false, err
+		}
+	}
 	if scalarChanged || feedsChanged || membersChanged {
 		if _, err := tx.AppendChange(ctx, ObjectArea, id, OpUpdated); err != nil {
 			return false, err
