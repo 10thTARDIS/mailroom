@@ -119,6 +119,10 @@ type yearlyRule struct {
 // vtimezoneOffset is the UTC offset in force at wall-clock time t under this
 // VTIMEZONE: the observance whose most recent onset is at or before t.
 func vtimezoneOffset(vtz *Component, t time.Time) (time.Duration, bool) {
+	return offsetAt(observances(vtz), t)
+}
+
+func observances(vtz *Component) []observance {
 	var obs []observance
 	for _, ch := range vtz.Children {
 		if ch.Name != "STANDARD" && ch.Name != "DAYLIGHT" {
@@ -129,6 +133,10 @@ func vtimezoneOffset(vtz *Component, t time.Time) (time.Duration, bool) {
 			obs = append(obs, o)
 		}
 	}
+	return obs
+}
+
+func offsetAt(obs []observance, t time.Time) (time.Duration, bool) {
 	if len(obs) == 0 {
 		return 0, false
 	}

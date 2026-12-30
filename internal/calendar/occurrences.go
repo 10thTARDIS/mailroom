@@ -50,17 +50,18 @@ type event struct {
 // included). reader is the zone for times that have none.
 func Occurrences(cal *ical.Component, from, to time.Time, reader *time.Location) Result {
 	var res Result
-	budget := maxDays
+	budget := maxWork
+	zones := ical.NewZones(cal)
 	masters := map[string]event{}
 	changed := map[string][]event{}
 	var order []string
 	for _, c := range cal.ChildrenNamed("VEVENT") {
-		start, ok := ical.ReadWall(c.Prop("DTSTART"), cal)
+		start, ok := zones.Read(c.Prop("DTSTART"))
 		if !ok {
 			continue
 		}
 		uid := ical.Text(c.Prop("UID"), maxText)
-		e := event{c, start, length(c, start, cal, reader)}
+		e := event{c, start, length(c, start, zones, reader)}
 		if !slices.Contains(order, uid) {
 			order = append(order, uid)
 		}
@@ -84,7 +85,7 @@ func Occurrences(cal *ical.Component, from, to time.Time, reader *time.Location)
 	for _, uid := range order {
 		moved := map[time.Time]bool{}
 		for _, e := range changed[uid] {
-			id, ok := ical.ReadWall(e.component.Prop("RECURRENCE-ID"), cal)
+			id, ok := zones.Read(e.component.Prop("RECURRENCE-ID"))
 			if !ok {
 				continue
 			}
@@ -93,7 +94,7 @@ func Occurrences(cal *ical.Component, from, to time.Time, reader *time.Location)
 			add(e, instant(e.start, e.start.Time, reader), at, true)
 		}
 		if m, ok := masters[uid]; ok && !cancelled(m.component) {
-			starts, recurring, whole := times(&budget, m, cal, from, to, reader)
+			starts, recurring, whole := times(&budget, m, zones, from, to, reader)
 			res.Incomplete = res.Incomplete || !whole
 			for _, s := range starts {
 				if !moved[s] {
@@ -122,9 +123,9 @@ func touches(start, end, from, to time.Time) bool {
 	return start.Before(to) && (end.After(from) || start.Equal(from))
 }
 
-func length(c *ical.Component, start ical.Wall, cal *ical.Component, reader *time.Location) time.Duration {
+func length(c *ical.Component, start ical.Wall, zones *ical.Zones, reader *time.Location) time.Duration {
 	var d time.Duration
-	if end, ok := ical.ReadWall(c.Prop("DTEND"), cal); ok && end.IsDate == start.IsDate {
+	if end, ok := zones.Read(c.Prop("DTEND")); ok && end.IsDate == start.IsDate {
 		d = instant(end, end.Time, reader).Sub(instant(start, start.Time, reader))
 	} else if p := c.Prop("DURATION"); p != nil {
 		d, _ = ical.ParseDuration(p.Value)
@@ -136,7 +137,7 @@ func length(c *ical.Component, start ical.Wall, cal *ical.Component, reader *tim
 }
 
 // times gives the starts of an event that can touch the window, and maybe some around it.
-func times(budget *int, e event, cal *ical.Component, from, to time.Time, reader *time.Location) (starts []time.Time, recurring, whole bool) {
+func times(budget *int, e event, zones *ical.Zones, from, to time.Time, reader *time.Location) (starts []time.Time, recurring, whole bool) {
 	c, wall := e.component, e.start.Time
 	whole = true
 	rules, dates := c.Props("RRULE"), c.Props("RDATE")
@@ -144,7 +145,23 @@ func times(budget *int, e event, cal *ical.Component, from, to time.Time, reader
 		return []time.Time{instant(e.start, wall, reader)}, false, true
 	}
 	seen := map[time.Time]bool{}
-	left, leftDays := exceptions(c, cal, reader)
+	// room pays for one instant of w.
+	room := func(w ical.Wall) bool {
+		if *budget -= w.Cost(); *budget < 0 {
+			whole = false
+		}
+		return *budget >= 0
+	}
+	left, leftDays := map[time.Time]bool{}, map[time.Time]bool{}
+	for _, p := range c.Props("EXDATE") {
+		for _, w := range zones.List(p) {
+			if w.IsDate {
+				leftDays[w.Time] = true
+			} else if room(w) {
+				left[instant(w, w.Time, reader)] = true
+			}
+		}
+	}
 	add := func(at time.Time, day time.Time) bool {
 		if seen[at] || left[at] || leftDays[day] || !touches(at, at.Add(e.length), from, to) {
 			return true
@@ -167,12 +184,18 @@ func times(budget *int, e event, cal *ical.Component, from, to time.Time, reader
 			whole = false
 			continue
 		}
-		until, dateOnly, err := e.until(r, cal, reader)
+		until, dateOnly, err := e.until(r, zones, reader)
 		if err != nil {
 			whole = false
 			continue
 		}
 		if !r.each(budget, wall, low, high, func(day time.Time) bool {
+			if day.Before(midnight(low)) {
+				return true // only counted
+			}
+			if !room(e.start) {
+				return false
+			}
 			at := instant(e.start, day.Add(clock), reader)
 			if !until.IsZero() && ((dateOnly && day.After(until)) || (!dateOnly && at.After(until))) {
 				return false
@@ -182,20 +205,25 @@ func times(budget *int, e event, cal *ical.Component, from, to time.Time, reader
 			whole = false
 		}
 	}
-	for _, w := range list(dates, cal) {
-		if w.IsDate == e.start.IsDate && !add(instant(w, w.Time, reader), midnight(w.Time)) {
-			break
+	for _, p := range dates {
+		for _, w := range zones.List(p) {
+			if w.IsDate != e.start.IsDate || w.Time.Before(low) || w.Time.After(high) {
+				continue
+			}
+			if !room(w) || !add(instant(w, w.Time, reader), midnight(w.Time)) {
+				return starts, true, whole
+			}
 		}
 	}
 	return starts, true, whole
 }
 
 // until reads a rule's end: a day, or an instant.
-func (e event) until(r *rule, cal *ical.Component, reader *time.Location) (at time.Time, dateOnly bool, err error) {
+func (e event) until(r *rule, zones *ical.Zones, reader *time.Location) (at time.Time, dateOnly bool, err error) {
 	if r.until == "" {
 		return at, false, nil
 	}
-	w, ok := ical.ReadWall(&ical.Property{Name: "UNTIL", Value: r.until}, cal)
+	w, ok := zones.Read(&ical.Property{Name: "UNTIL", Value: r.until})
 	if !ok {
 		return at, false, ErrRule
 	}
@@ -206,35 +234,4 @@ func (e event) until(r *rule, cal *ical.Component, reader *time.Location) (at ti
 		return instant(e.start, w.Time, reader), false, nil
 	}
 	return instant(w, w.Time, reader), false, nil
-}
-
-// exceptions are the occurrences that were taken out, by their instant or by their day.
-func exceptions(c *ical.Component, cal *ical.Component, reader *time.Location) (at, days map[time.Time]bool) {
-	at, days = map[time.Time]bool{}, map[time.Time]bool{}
-	for _, w := range list(c.Props("EXDATE"), cal) {
-		if w.IsDate {
-			days[w.Time] = true
-		} else {
-			at[instant(w, w.Time, reader)] = true
-		}
-	}
-	return at, days
-}
-
-// list reads properties that hold several times. Of a period, it is the start.
-func list(props []ical.Property, cal *ical.Component) []ical.Wall {
-	var out []ical.Wall
-	for _, p := range props {
-		for _, v := range strings.Split(p.Value, ",") {
-			v, _, _ = strings.Cut(v, "/")
-			one := ical.Property{Name: p.Name, Params: p.Params, Value: v}
-			if strings.EqualFold(p.Param("VALUE"), "PERIOD") {
-				one.Params = map[string][]string{"TZID": p.Params["TZID"]}
-			}
-			if w, ok := ical.ReadWall(&one, cal); ok {
-				out = append(out, w)
-			}
-		}
-	}
-	return out
 }

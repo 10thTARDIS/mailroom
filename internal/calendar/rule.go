@@ -16,9 +16,10 @@ import (
 	"time"
 )
 
-// maxDays is how many days all rules of one calendar object may look at together, about 540
-// years of them.
-const maxDays = 200_000
+// maxWork is how many days all rules of one calendar object may look at together, about 540
+// years of them. Turning a time into an instant counts, too, and more in a zone that the
+// calendar describes itself.
+const maxWork = 200_000
 
 var (
 	// ErrRule is a rule that can't be read.

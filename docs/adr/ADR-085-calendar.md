@@ -28,7 +28,7 @@ The first draft had only the agenda. The grids were chosen as well. They show th
 
 `internal/calendar` turns an event into its occurrences in a window. `internal/ical`, which reads invitations from anybody, still expands nothing. That part of ADR-033 stays.
 
-- All rules of one calendar object share one ceiling of days they may look at, and an event has at most 1,000 occurrences in a window.
+- All rules of one calendar object share one ceiling of work: the days they look at, and the times turned into instants, which cost more in a zone the file describes itself. Such a zone is read once, and an event has at most 1,000 occurrences in a window.
 - Rules that repeat within a day, or by week number or day of the year, are not followed. The first occurrence is shown.
 - Whatever a ceiling or an unknown rule leaves out makes the result **incomplete**, and that is passed on, never dropped.
 - Occurrences follow the clock on the wall in the event's own zone. A time the clocks skip is read with the offset from before the change, and one that comes twice is the first (RFC 5545 section 3.3.5).

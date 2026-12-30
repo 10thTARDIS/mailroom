@@ -17,59 +17,102 @@ type Wall struct {
 	// Floating has no zone, or one nothing here knows: it is the reader's own time.
 	Floating bool
 
-	loc *time.Location
-	vtz *Component
+	zone zone
 }
 
-// ReadWall reads a DTSTART-shaped property. Zones are resolved as in resolveTime.
-func ReadWall(p *Property, cal *Component) (Wall, bool) {
+type zone struct {
+	loc *time.Location
+	obs []observance
+}
+
+// Zones reads the times of one calendar. It looks up each zone once: a calendar can have
+// thousands of times, and a zone of its own with hundreds of rules.
+type Zones struct {
+	cal   *Component
+	known map[string]zone
+}
+
+// NewZones is for one use of cal, by one goroutine.
+func NewZones(cal *Component) *Zones { return &Zones{cal: cal, known: map[string]zone{}} }
+
+// Read reads a DTSTART-shaped property. Zones are resolved as in resolveTime.
+func (z *Zones) Read(p *Property) (Wall, bool) {
 	if p == nil {
 		return Wall{}, false
 	}
-	t, isDate, isUTC, err := parseDateOrDateTime(p.Value, p.Param("VALUE"))
+	return z.read(p.Value, p.Param("VALUE"), p.Param("TZID"))
+}
+
+// List reads a property that holds several times. Of a period, it is the start.
+func (z *Zones) List(p Property) []Wall {
+	kind := p.Param("VALUE")
+	if strings.EqualFold(kind, "PERIOD") {
+		kind = ""
+	}
+	var out []Wall
+	for v := range strings.SplitSeq(p.Value, ",") {
+		v, _, _ = strings.Cut(v, "/")
+		if w, ok := z.read(v, kind, p.Param("TZID")); ok {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+func (z *Zones) read(value, kind, tzid string) (Wall, bool) {
+	t, isDate, isUTC, err := parseDateOrDateTime(value, kind)
 	if err != nil {
 		return Wall{}, false
 	}
 	w := Wall{Time: time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), 0, time.UTC), IsDate: isDate}
-	tzid := strings.TrimSpace(p.Param("TZID"))
 	switch {
 	case isDate:
-		return w, true
 	case isUTC:
-		w.loc = time.UTC
-		return w, true
-	case tzid == "" || len(tzid) > maxTZIDLen || hasControl(tzid):
-		w.Floating = true
-		return w, true
+		w.zone.loc = time.UTC
+	default:
+		w.zone = z.find(strings.TrimSpace(tzid))
+		w.Floating = w.zone.loc == nil && w.zone.obs == nil
 	}
-	if w.loc, _ = ianaZone(tzid); w.loc != nil {
-		return w, true
+	return w, true
+}
+
+func (z *Zones) find(tzid string) zone {
+	if tzid == "" || len(tzid) > maxTZIDLen || hasControl(tzid) {
+		return zone{}
 	}
-	if cal != nil {
-		for _, vtz := range cal.ChildrenNamed("VTIMEZONE") {
+	found, ok := z.known[tzid]
+	if ok {
+		return found
+	}
+	if found.loc, _ = ianaZone(tzid); found.loc == nil && z.cal != nil {
+		for _, vtz := range z.cal.ChildrenNamed("VTIMEZONE") {
 			if id := vtz.Prop("TZID"); id == nil || strings.TrimSpace(id.Value) != tzid {
 				continue
 			}
-			if _, ok := vtimezoneOffset(vtz, w.Time); ok {
-				w.vtz = vtz
-				return w, true
+			obs := observances(vtz)
+			if _, ok := offsetAt(obs, time.Now()); ok {
+				found.obs = obs
+				break
 			}
 		}
 	}
-	w.Floating = true
-	return w, true
+	z.known[tzid] = found
+	return found
 }
+
+// Cost is how much work Instant is, against 1 for a zone Mailroom knows.
+func (w Wall) Cost() int { return 1 + len(w.zone.obs) }
 
 // Instant is wall as an instant under w's zone. reader is the zone of a floating time.
 //
 // A time that the clocks skip is read with the offset from before the change, and one that
 // comes twice is the first of the two (RFC 5545 section 3.3.5).
 func (w Wall) Instant(wall time.Time, reader *time.Location) time.Time {
-	if w.vtz != nil {
-		off, _ := vtimezoneOffset(w.vtz, wall)
+	if w.zone.obs != nil {
+		off, _ := offsetAt(w.zone.obs, wall)
 		return wall.Add(-off)
 	}
-	loc := w.loc
+	loc := w.zone.loc
 	if loc == nil {
 		loc = reader
 	}

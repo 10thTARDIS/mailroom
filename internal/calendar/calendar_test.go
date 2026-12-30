@@ -215,19 +215,28 @@ func TestWhatCannotBeFollowedIsSaid(t *testing.T) {
 func TestHostileCalendarsCostLittle(t *testing.T) {
 	never := "RRULE:FREQ=MONTHLY;BYMONTH=2;BYMONTHDAY=30;COUNT=5\n"
 	for name, lines := range map[string]string{
-		"many rules that give nothing": "DTSTART:00010101T000000Z\n" + strings.Repeat(never, 4000),
-		"counting from long ago":       "DTSTART:00010101T000000Z\nRRULE:FREQ=DAILY;COUNT=2000000000\n",
-		"far steps":                    "DTSTART:00010101T000000Z\n" + strings.Repeat("RRULE:FREQ=DAILY;INTERVAL=2;BYMONTH=2;BYMONTHDAY=30;COUNT=9\n", 3000),
-		"a year of many dates":         "DTSTART:20260101T000000Z\nRDATE:" + strings.TrimSuffix(strings.Repeat("20260101T000000Z,", 14000), ",") + "\n",
+		"many rules that give nothing":                "DTSTART:00010101T000000Z\n" + strings.Repeat(never, 3000),
+		"counting from long ago":                      "DTSTART:00010101T000000Z\nRRULE:FREQ=DAILY;COUNT=2000000000\n",
+		"far steps":                                   "DTSTART:00010101T000000Z\n" + strings.Repeat("RRULE:FREQ=DAILY;INTERVAL=2;BYMONTH=2;BYMONTHDAY=30;COUNT=9\n", 2800),
+		"a zone of many rules, counted from long ago": "DTSTART;TZID=Own:00010101T000000\nRRULE:FREQ=DAILY;COUNT=2000000000\n",
+		"a zone of many rules, many dates":            "DTSTART;TZID=Own:20260101T000000\nRDATE;TZID=Own:" + strings.TrimSuffix(strings.Repeat("20260101T000001,", 12000), ",") + "\n",
+		"a zone of many rules, many exceptions":       "DTSTART;TZID=Own:20260101T000000\nRRULE:FREQ=DAILY\nEXDATE;TZID=Own:" + strings.TrimSuffix(strings.Repeat("20270101T000001,", 12000), ",") + "\n",
+		"a zone of many rules, many properties":       "DTSTART;TZID=Own:20260101T000000\n" + strings.Repeat("EXDATE;TZID=Own:20260101T000001\n", 2800),
+		"a year of many dates":                        "DTSTART:20260101T000000Z\nRDATE:" + strings.TrimSuffix(strings.Repeat("20260101T000000Z,", 12000), ",") + "\n",
 	} {
 		t.Run(name, func(t *testing.T) {
-			cal := parsed(t, eventOf(lines))
+			// 250 rules is about what the limits of a calendar leave room for.
+			var own strings.Builder
+			for i := range 250 {
+				fmt.Fprintf(&own, "BEGIN:STANDARD\nDTSTART:16010101T%06d\nTZOFFSETFROM:-0400\nTZOFFSETTO:-0500\nRRULE:FREQ=YEARLY;BYDAY=1SU;BYMONTH=11\nEND:STANDARD\n", i%60)
+			}
+			cal := parsed(t, "BEGIN:VTIMEZONE\nTZID:Own\n"+own.String()+"END:VTIMEZONE\n"+eventOf(lines))
 			begun := time.Now()
 			_, res := in(t, cal, "2026-01-01", "2027-01-01")
-			if took := time.Since(begun); took > 2*time.Second {
+			if took := time.Since(begun); took > time.Second {
 				t.Errorf("took %v", took)
 			}
-			if name != "a year of many dates" && !res.Incomplete {
+			if name != "a year of many dates" && !strings.HasSuffix(name, "many properties") && !res.Incomplete {
 				t.Error("what was cut off was not reported")
 			}
 		})
@@ -240,6 +249,15 @@ func TestHostileCalendarsCostLittle(t *testing.T) {
 	_, res := in(t, parsed(t, eventOf("DTSTART:20260101T000000Z\n"+b.String())), "2026-01-01", "2027-01-01")
 	if len(res.Occurrences) != MaxOccurrences || !res.Incomplete {
 		t.Errorf("%d, %v", len(res.Occurrences), res.Incomplete)
+	}
+}
+
+// Days that only have to be counted cost no more than that, so an old event is still whole.
+func TestAnOldEventIsWhole(t *testing.T) {
+	rule := "BEGIN:STANDARD\nDTSTART:16010101T020000\nTZOFFSETFROM:-0400\nTZOFFSETTO:-0500\nRRULE:FREQ=YEARLY;BYDAY=1SU;BYMONTH=11\nEND:STANDARD\n"
+	cal := parsed(t, "BEGIN:VTIMEZONE\nTZID:Own\n"+strings.Repeat(rule, 40)+"END:VTIMEZONE\n"+eventOf("DTSTART;TZID=Own:19900101T090000\nRRULE:FREQ=DAILY;COUNT=20000"))
+	if got, res := in(t, cal, "2026-03-01", "2026-03-03"); got != "2026-03-01T14:00 2026-03-02T14:00" || res.Incomplete {
+		t.Error(got, res.Incomplete)
 	}
 }
 
