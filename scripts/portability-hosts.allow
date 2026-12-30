@@ -153,3 +153,13 @@ www.standardwebhooks.com
 # Apple's push service, which the notification relay sends to (ADR-075).
 api.push.apple.com
 api.sandbox.push.apple.com
+
+# Services that make disposable addresses (ADR-084): the public API of each, which a person
+# connects with their own key, and the documentation the code was written from.
+addy.io
+app.addy.io
+app.simplelogin.io
+api.fastmail.com
+www.fastmail.com
+api.migadu.com
+www.migadu.com

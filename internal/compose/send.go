@@ -51,6 +51,12 @@ var errIngestOnlyCannotSend = errors.New(
 		"This message was not sent, and it will not be sent automatically if ingest-only mode is turned off: " +
 		"open it from Drafts and send it again if you still want it")
 
+// errFromNoLongerVerified is the permanent failure of a submission whose right to send from
+// its address ended after it was made (#17, ADR-084).
+var errFromNoLongerVerified = errors.New(
+	"you can no longer send from this address, so this message was not sent: " +
+		"open it from Drafts and send it from another address if you still want to")
+
 // AwaitingReconnectReason is what a held submission's stored response says
 // while its account needs the user to sign in again (#52, ADR-046 §11): its
 // grant is needs_reauth, or it was disconnected. The submission is still
@@ -224,6 +230,7 @@ func (w *SendWorker) send(ctx context.Context, userID, subID ulid.ULID, attempts
 		acct    store.Account
 		raw     []byte
 		blocked string
+		mayFrom bool
 	)
 	err := w.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
 		var err error
@@ -234,6 +241,14 @@ func (w *SendWorker) send(ctx context.Context, userID, subID ulid.ULID, attempts
 		if acct, err = tx.GetAccount(ctx, sub.AccountID); err != nil {
 			return err
 		}
+		// THE FROM CHECK AGAIN: a send can wait for days, and the right can end meanwhile.
+		// After the account is read, because a change of its SMTP server ends rights in the
+		// same transaction: a new server is then never paired with an old right.
+		si, err := tx.ResolveSendIdentity(ctx, sub.FromAddress)
+		if err != nil && !errors.Is(err, store.ErrFromNotVerified) {
+			return err
+		}
+		mayFrom = err == nil && si.AccountID == sub.AccountID
 		if blocked, err = tx.SendBlocked(ctx, sub.AccountID); err != nil {
 			return err
 		}
@@ -277,6 +292,10 @@ func (w *SendWorker) send(ctx context.Context, userID, subID ulid.ULID, attempts
 	// reserved quota and records a cause the user can read.
 	if !acct.WritebackEnabled || w.store.WritebackDisabled() {
 		return w.failSubmission(ctx, userID, sub, errIngestOnlyCannotSend, log)
+	}
+
+	if !mayFrom {
+		return w.failSubmission(ctx, userID, sub, errFromNoLongerVerified, log)
 	}
 
 	// RECEIVE-ONLY (ADR-046 §12): the provider has already refused this

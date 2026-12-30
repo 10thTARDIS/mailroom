@@ -499,6 +499,13 @@ func (tx *UserTx) UpdateAccount(ctx context.Context, id ulid.ULID, patch Account
 	if err := sp.Commit(ctx); err != nil { // RELEASE SAVEPOINT
 		return false, fmt.Errorf("store: update account (release): %w", err)
 	}
+	if n.SMTPHost != cur.SMTPHost {
+		// A disposable address was one to send from only because the account sent through
+		// the provider that made it (ADR-084 section 4).
+		if err := tx.retireAccountDisposables(ctx, id); err != nil {
+			return false, err
+		}
+	}
 	if patch.Connection != nil {
 		// New server or credentials: a receive-only verdict about the old ones
 		// (ADR-046 §12) says nothing about these. The next send finds out.

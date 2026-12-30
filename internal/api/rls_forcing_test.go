@@ -226,8 +226,14 @@ var crossUserProbedMethods = map[string]bool{
 	"Webhook/set":         true,
 	"Webhook/test":        true,
 	"Webhook/getAttempts": true,
-	"ApiKey/set":          true,
-	"ApiKey/getEvents":    true,
+	// Disposable addresses (#17): another user's sign-in at a service, and the addresses.
+	"DisposableService/get":   true,
+	"DisposableService/set":   true,
+	"DisposableAddress/get":   true,
+	"DisposableAddress/set":   true,
+	"DisposableAddress/relay": true,
+	"ApiKey/set":              true,
+	"ApiKey/getEvents":        true,
 	// The merged Activity list (ADR-053): every source it reads, for another user.
 	"Activity/list": true,
 	// One-click unsubscribe (ADR-070): another user's message, and what they

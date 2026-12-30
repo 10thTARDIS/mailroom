@@ -325,6 +325,16 @@ func createIdentity(ctx context.Context, tx *store.UserTx, raw json.RawMessage) 
 		return nil, ulid.ULID{}, &SetError{Type: setInvalidProps,
 			Description: "this sending address already exists", Properties: []string{"email"}}
 	}
+	if si.ViaSubaddress {
+		held, err := tx.HoldIdentity(ctx, si.IdentityID)
+		if err != nil {
+			return nil, ulid.ULID{}, &SetError{Type: setForbidden, Description: err.Error()}
+		}
+		if !held {
+			return nil, ulid.ULID{}, &SetError{Type: setForbidden,
+				Description: "you can no longer send from the address this one belongs to", Properties: []string{"email"}}
+		}
+	}
 
 	row := store.IdentityRow{
 		AccountID: si.AccountID,
@@ -408,6 +418,10 @@ func updateIdentity(ctx context.Context, tx *store.UserTx, id ulid.ULID, patch j
 		}
 	}
 	found, err := tx.UpdateIdentity(ctx, id, p)
+	if errors.Is(err, store.ErrIdentityRevoked) {
+		return &SetError{Type: setForbidden, Properties: []string{"enabled"},
+			Description: "mail can no longer be sent from this address, so it can't be turned on"}
+	}
 	if err != nil {
 		return &SetError{Type: setForbidden, Description: err.Error()}
 	}

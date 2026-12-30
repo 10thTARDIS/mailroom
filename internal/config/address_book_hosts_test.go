@@ -25,3 +25,19 @@ func TestLoadPrivateAddressBookHosts(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadPrivateDisposableHosts(t *testing.T) {
+	clearAuthEnv(t)
+	t.Setenv(EnvDatabaseURL, "postgres://mailroom_app@localhost/mailroom")
+	t.Setenv(EnvDevAuthSubject, "dev-operator")
+	t.Setenv(EnvDevAuthAck, DevAuthAckPhrase)
+	t.Setenv(EnvPrivateDisposableHosts, "alias.example.com, simplelogin")
+	cfg, err := Load()
+	if err != nil || !slices.Equal(cfg.PrivateDisposableHosts, []string{"alias.example.com", "simplelogin"}) || cfg.PrivateAddressBookHosts != nil {
+		t.Fatalf("%v, %v", cfg, err)
+	}
+	t.Setenv(EnvPrivateDisposableHosts, "https://alias.example.com")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), EnvPrivateDisposableHosts) {
+		t.Errorf("%v, want a startup error naming the setting", err)
+	}
+}

@@ -17,6 +17,19 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 - **One notification instead of many.** If the bundle notifies you, you get one when its mail comes in.
 - **Nothing is held back anywhere else.** Search, folders and your other mail apps have the mail as soon as it arrives. Mail from VIP senders never waits.
 
+### Disposable addresses
+
+- **Give each shop or site its own address.** In Settings → **Accounts** → **Disposable addresses**, say what an address is for and Mailroom makes one. When it gets unwanted mail, turn it off, and your real address stays private.
+- **It works with your own domain,** if your mail provider takes in mail for every name there. You need no other service. Without a domain, you can use your address with a + in it.
+- **Or connect a service:** SimpleLogin (which belongs to Proton), addy.io, Fastmail's Masked Email or Migadu. SimpleLogin and addy.io work with any mail provider, and you can use your own server.
+- **You can write from them too.** Replies come from the address the mail was sent to.
+- **A message that waits is checked again before it goes.** If you can no longer send from its address by then, Mailroom doesn't send it and tells you in the Outbox. This holds for every address, not only disposable ones.
+- **What to know first.** We tested the four services against stand-ins made from their documentation, not with real accounts. If yours doesn't work, tell us and we'll fix it.
+
+### For people who run a server
+
+- `MAILROOM_PRIVATE_DISPOSABLE_ADDRESS_HOSTS` lists self-hosted SimpleLogin or addy.io servers on your own network. Without it, Mailroom connects only to public ones.
+
 ## [2.6.0] — 2026-12-29
 
 **Mailroom 2.6 is better at putting mail where you want it.** It learns the different kinds of mail one sender sends, so a newsletter no longer takes your sign-in codes along. It puts those codes where you can find them, and helps you sort old mail in one go. Search needs all of your words again, can look for everyone in a contact group, and you can bring in your Google contacts.

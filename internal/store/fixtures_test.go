@@ -68,7 +68,7 @@ var appTables = []string{
 	"saved_searches", "superseded_content",
 	"proxy_image_cache", "proxy_image_refs",
 	"contacts", "contact_addresses", "contact_keys",
-	"user_keys", "api_keys", "api_key_events", "api_key_pending", "api_key_drafts", "api_key_suppressed_refusals", "push_subscriptions", "push_waiting", "webhooks", "webhook_attempts",
+	"user_keys", "api_keys", "api_key_events", "api_key_pending", "api_key_drafts", "api_key_suppressed_refusals", "push_subscriptions", "push_waiting", "webhooks", "webhook_attempts", "disposable_services", "disposable_addresses",
 	"audit_log", "ai_providers", "ai_consents", "ai_usage",
 	"oauth_grants", "oauth_flows",
 	"sessions", "device_tokens", "dpop_proofs",
@@ -598,6 +598,13 @@ func seedUser(t *testing.T, super *pgxpool.Pool, tag string) fixtureUser {
 		hookID, u.ID, apiKeyID)
 	exec(`INSERT INTO app.webhook_attempts (id, user_id, webhook_id, delivery_id, event) VALUES ($1, $2, $3, $4, 'webhook.test')`,
 		NewULID().String(), u.ID, hookID, NewULID().String())
+
+	// A connected service with its key, and an address it made (#17).
+	dispID := NewULID().String()
+	exec(`INSERT INTO app.disposable_services (id, user_id, account_id, kind, key_ct) VALUES ($1, $2, $3, 'fastmail', '\x01')`,
+		dispID, u.ID, u.AccountID)
+	exec(`INSERT INTO app.disposable_addresses (id, user_id, account_id, service_id, address) VALUES ($1, $2, $3, $4, $5)`,
+		NewULID().String(), u.ID, u.AccountID, dispID, "seed."+tag+"@masked.example.com")
 
 	pushID := NewULID().String()
 	exec(`INSERT INTO app.push_subscriptions (id, user_id, endpoint, keys_p256dh, keys_auth)

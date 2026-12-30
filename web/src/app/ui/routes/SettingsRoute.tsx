@@ -110,6 +110,7 @@ import { useApiKeysApi } from "../settings/apikeys/api";
 import { DevicesBody, devicesFacts, useDevices } from "../settings/rows/DevicesRow";
 import { useDevicesApi } from "../settings/devices/api";
 import { AddressBooksBody, addressBooksFacts, useAddressBooks, useGoogleContactsReturn } from "../settings/rows/AddressBooksRow";
+import { DisposableBody, disposableFacts, useDisposables } from "../settings/rows/DisposableRow";
 import { ActivityBody, NO_FILTERS, activityFacts, useActivity } from "../settings/rows/ActivityRow";
 import type { ActivityFilters } from "../settings/rows/ActivityRow";
 import { useActivityApi } from "../settings/activity/api";
@@ -464,6 +465,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
   const devices = useDevices(devicesApi, Boolean(accountId));
   const aiHelp = useAIHelp(client, Boolean(accountId));
   const addressBooks = useAddressBooks(client, Boolean(accountId));
+  const disposables = useDisposables(client, Boolean(accountId));
   useGoogleContactsReturn(client, Boolean(accountId), addressBooks.reload, pushToast);
   // Read only while its row is open: the list is a page of five tables' worth of
   // records, not a count the state line needs.
@@ -621,6 +623,20 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
         t("addressBooks.searchWords"),
       ],
       body: <AddressBooksBody reading={addressBooks.reading} reload={addressBooks.reload} api={client} notify={pushToast} mailAccounts={accounts.accounts.flatMap((a) => a.record ?? [])} />,
+    }),
+    // Disposable addresses (#17, ADR-084).
+    "disposable-addresses": row({
+      id: "disposable-addresses",
+      title: t("settings.panel.disposable"),
+      wide: true,
+      name: t("settings.disposable"),
+      scopes: ["login"],
+      facts: disposableFacts(disposables.reading),
+      values: [
+        ...(disposables.reading.kind === "loaded" ? disposables.reading.addresses.flatMap((a) => [a.email, a.note]) : []),
+        t("disposable.searchWords"),
+      ],
+      body: <DisposableBody reading={disposables.reading} reload={disposables.reload} api={client} notify={pushToast} identities={identities} />,
     }),
     identities: row({
       id: "identities",

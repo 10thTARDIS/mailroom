@@ -62,6 +62,7 @@ export const SETTINGS_GROUPS: readonly SettingsGroupDef[] = [
       { id: "accounts", name: "settings.accounts", rows: ["accounts"] },
       { id: "address-books", name: "settings.addressBooks", rows: ["address-books"] },
       { id: "identities", name: "settings.identities", rows: ["identities"] },
+      { id: "disposable-addresses", name: "settings.disposable", rows: ["disposable-addresses"] },
       { id: "out-of-office", name: "settings.outOfOffice", rows: ["out-of-office"] },
       { id: "notifications", name: "settings.notifications", rows: ["notifications"] },
     ],

@@ -744,6 +744,8 @@ services:
       # Address book servers, by host name, that may have a private address
       # (ADR-066). Empty allows none. See deploy/.env.example.
       MAILROOM_PRIVATE_ADDRESS_BOOK_HOSTS: ${MAILROOM_PRIVATE_ADDRESS_BOOK_HOSTS:-}
+      # Self-hosted disposable address services on this network (ADR-084), the same way.
+      MAILROOM_PRIVATE_DISPOSABLE_ADDRESS_HOSTS: ${MAILROOM_PRIVATE_DISPOSABLE_ADDRESS_HOSTS:-}
       MAILROOM_GOOGLE_CONTACTS: ${MAILROOM_GOOGLE_CONTACTS:-}
       # Webhooks (ADR-076): hosts on this network they may be sent to, and the
       # switch that turns them off. See deploy/.env.example.

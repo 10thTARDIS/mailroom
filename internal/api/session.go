@@ -262,6 +262,10 @@ func (a *API) SessionHandler(w http.ResponseWriter, r *http.Request) {
 		delete(capabilities, capWebhooks)
 		delete(acctCaps, capWebhooks)
 	}
+	if a.disposable == nil || principalFrom(r.Context()) != nil {
+		delete(capabilities, capDisposable)
+		delete(acctCaps, capDisposable)
+	}
 	capabilities[capServer] = map[string]any{"version": a.serverVersion}
 	// Revision and stability on every Mailroom capability (ADR-060 section
 	// 3.2-3.3), after the live values above, in both maps.

@@ -74,6 +74,7 @@ import (
 	"mailroom/internal/compose"
 	"mailroom/internal/config"
 	"mailroom/internal/crypto"
+	"mailroom/internal/disposable"
 	"mailroom/internal/dkimverify"
 	"mailroom/internal/drawer"
 	"mailroom/internal/egress"
@@ -973,6 +974,7 @@ func buildAppHandler(ctx context.Context, st *store.Store, cfg *config.Config, o
 	opts = append(opts, api.WithAllowPrivateAccountHosts(cfg.AllowPrivateAccountHosts))
 	// Address books on other servers (#339, ADR-066).
 	opts = append(opts, api.WithAddressBooks(addressBookConnector(keys, cfg, oa.tokens)))
+	opts = append(opts, api.WithDisposableAddresses(disposable.Sealer{Keys: keys}, disposable.NewConnector(cfg.PrivateDisposableHosts).Open))
 	if !cfg.WebhooksDisabled {
 		opts = append(opts, api.WithWebhooks(webhook.Sealer{Keys: keys}, webhook.NewSender(cfg.WebhookPrivateHosts)))
 	}

@@ -242,7 +242,7 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 | Send-and-archive | Beside Send, and on Ctrl/⌘+Shift+Enter, for a reply or forward | **shipped (v1.80.0)** |
 | Multiple signatures | Same row as per-identity signatures (§3) — see ADR-017 for why not an identities column | shipped |
 | Plus-addressing / catch-all awareness | Ties to alias logic. Sending *from* a derived catchall alias works only if the mail provider permits sending as any address on the domain, otherwise it refuses at `MAIL FROM` — now a documented deployment prerequisite; refusing such a From at compose time is still an undecided option | shipped |
-| Disposable-alias generation | Through the API of a mail provider or alias service, each behind the same interface | v2.7 — #17 |
+| Disposable addresses | At the person's own domain, or through SimpleLogin, addy.io, Fastmail or Migadu, each behind the same interface (ADR-084) | v2.7 — #17 |
 | Split inbox / multiple inboxes | A tab for each area, with the line and its drawer inside it, categories, and saved searches as sections of the Inbox | shipped (v2.5.0) — #41 |
 | Message pinning | | shipped |
 | Vacation / out-of-office responder | One Mailroom-owned ManageSieve script per account (`internal/outofoffice`), refused while another script is active, drift shown in Settings; the replies are sent by the provider and are outside the outbound ledger (ADR-034) | **shipped (v1.90.0)** |

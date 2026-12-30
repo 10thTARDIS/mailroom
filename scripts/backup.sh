@@ -598,7 +598,7 @@ cat > "$PAYLOAD/manifest.json" <<MANIFEST
   },
   "wrapped_key_store": {
     "location": "inside postgres.dump",
-    "columns": ["app.accounts.credentials_ct", "app.user_keys.private_key_ct", "app.api_keys.api_key_ct", "app.address_book_accounts.credentials_ct", "app.address_book_cards.raw_ct", "app.webhooks.secret_ct", "app.webhooks.old_secret_ct", "app.webhooks.address_ct"]
+    "columns": ["app.accounts.credentials_ct", "app.user_keys.private_key_ct", "app.api_keys.api_key_ct", "app.address_book_accounts.credentials_ct", "app.address_book_cards.raw_ct", "app.webhooks.secret_ct", "app.webhooks.old_secret_ct", "app.webhooks.address_ct", "app.disposable_services.key_ct"]
   },
   "search_index": {
     "included": false,

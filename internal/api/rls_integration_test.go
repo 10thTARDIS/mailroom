@@ -2419,6 +2419,15 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 	"Webhook/test":        func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeWebhook(t, h, a, b, "test") },
 	"Webhook/getAttempts": func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeWebhook(t, h, a, b, "getAttempts") },
 
+	// ---- Disposable* (#17): B's service, its key and B's addresses --------------
+	"DisposableService/get": func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeDisposable(t, h, a, b, "DisposableService/get") },
+	"DisposableService/set": func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeDisposable(t, h, a, b, "DisposableService/set") },
+	"DisposableAddress/get": func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeDisposable(t, h, a, b, "DisposableAddress/get") },
+	"DisposableAddress/set": func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeDisposable(t, h, a, b, "DisposableAddress/set") },
+	"DisposableAddress/relay": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		probeDisposable(t, h, a, b, "DisposableAddress/relay")
+	},
+
 	// ---- AppDevice/setPush (#293): only the calling device's own registration ---
 	"AppDevice/setPush": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
 		h.api.vapidPublicKey = "BTestKey"
