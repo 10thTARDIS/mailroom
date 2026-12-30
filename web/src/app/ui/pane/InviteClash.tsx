@@ -54,7 +54,7 @@ export function InviteClash({ invite }: { invite: CalendarInvite }): JSX.Element
   }, [client, accountId, from, to, calendarsMoved]);
   if (span === null || got === null) return null;
   const shown = new Set(got.calendars.map((c) => c.id));
-  const { itself, busy } = atThatTime(span, invite.uid, shownEvents(got.window.list, got.calendars).filter((e) => shown.has(e.calendarId)));
+  const { itself, busy } = atThatTime(span, invite, shownEvents(got.window.list, got.calendars).filter((e) => shown.has(e.calendarId)));
   const home = itself === null ? undefined : got.calendars.find((c) => c.id === itself.calendarId);
   const partial = got.calendars.some((c) => c.state !== "ok" || got.window.incompleteCalendarIds.includes(c.id));
   return (

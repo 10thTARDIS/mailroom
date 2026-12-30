@@ -163,11 +163,17 @@ describe("an invitation and the calendar", () => {
       event("2026-03-24", "2026-03-25", { title: "free", isFree: true }),
       event("2026-03-25", "2026-03-26", { title: "tomorrow" }),
     ];
-    const got = atThatTime(span, "u1", all);
+    const got = atThatTime(span, { uid: "u1", verified: true }, all);
     expect(got.itself?.title).toBe("itself");
     expect(got.busy.map((e) => e.title)).toEqual(["over", "a moment", "day"]);
-    expect(atThatTime(span, null, all).busy.map((e) => e.title)).toContain("itself");
+    // The same identifier from somebody else, or at another time, hides nothing.
+    const later = { from: new Date("2026-03-24T09:30:00Z"), to: span.to };
+    for (const [when, inv] of [[span, { uid: "u1", verified: false }], [span, { uid: "u1" }], [span, { uid: null, verified: true }], [later, { uid: "u1", verified: true }]] as const) {
+      const other = atThatTime(when, inv, all);
+      expect(other.itself).toBeNull();
+      expect(other.busy.map((e) => e.title)).toContain("itself");
+    }
     // A meeting without an end still falls into what is going on.
-    expect(atThatTime({ from: span.from, to: span.from }, "u1", [event("2026-03-24T08:30:00Z", "2026-03-24T09:30:00Z", { title: "on" }), all[0]!]).busy.map((e) => e.title)).toEqual(["on"]);
+    expect(atThatTime({ from: span.from, to: span.from }, { uid: "u1", verified: true }, [event("2026-03-24T08:30:00Z", "2026-03-24T09:30:00Z", { title: "on" }), all[0]!]).busy.map((e) => e.title)).toEqual(["on"]);
   });
 });

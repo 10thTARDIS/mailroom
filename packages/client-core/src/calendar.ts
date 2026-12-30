@@ -200,8 +200,10 @@ export function inviteSpan(inv: CalendarInvite, now: Date): { from: Date; to: Da
 }
 
 /** What the reader's calendars say about an invitation: the event itself, when it is in one
- * of them, and what they are busy with at that time. */
-export function atThatTime(span: { from: Date; to: Date }, uid: string | null | undefined, events: readonly CalendarEvent[]): { itself: CalendarEvent | null; busy: CalendarEvent[] } {
+ * of them, and what they are busy with at that time. Anybody can put the identifier of a real
+ * event into an invitation, so it counts only from a verified sender and for the same start.
+ * Otherwise the event stays among what they are busy with. */
+export function atThatTime(span: { from: Date; to: Date }, inv: Pick<CalendarInvite, "uid" | "verified">, events: readonly CalendarEvent[]): { itself: CalendarEvent | null; busy: CalendarEvent[] } {
   const touches = (e: CalendarEvent): boolean => {
     const from = e.isAllDay ? startOf(e.start) : new Date(e.start);
     const to = e.isAllDay ? startOf(e.end > e.start ? e.end : addDays(e.start, 1)) : new Date(e.end);
@@ -209,6 +211,7 @@ export function atThatTime(span: { from: Date; to: Date }, uid: string | null | 
     return (from < span.to && to > span.from) || (from >= span.from && from < span.to) || (span.from >= from && span.from < to);
   };
   const there = events.filter(touches);
-  const itself = uid ? (there.find((e) => e.uid === uid) ?? null) : null;
-  return { itself, busy: there.filter((e) => !e.isFree && !(uid && e.uid === uid)) };
+  const startOfEvent = (e: CalendarEvent): number => (e.isAllDay ? startOf(e.start) : new Date(e.start)).getTime();
+  const itself = inv.uid && inv.verified === true ? (there.find((e) => e.uid === inv.uid && startOfEvent(e) === span.from.getTime()) ?? null) : null;
+  return { itself, busy: there.filter((e) => !e.isFree && e !== itself) };
 }

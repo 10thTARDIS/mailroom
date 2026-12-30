@@ -308,7 +308,10 @@ describe("the reader's own calendar on the card (#15)", () => {
   it("knows the meeting itself, and says what it compared", async () => {
     calendars = [home];
     events = [busy("u1@example.com", "Weekly sync", 0, 1)];
-    const text = await said(upcoming({ recurrence: { freq: "WEEKLY", interval: 1, count: null, until: null, byDay: [], text: "" } }));
+    expect(await said(upcoming({ verified: false }))).toContain("At that time you have:Weekly sync");
+    flushSync(() => root.unmount());
+    root = createRoot(host);
+    const text = await said(upcoming({ verified: true, recurrence: { freq: "WEEKLY", interval: 1, count: null, until: null, byDay: [], text: "" } }));
     expect(text).toContain("It is in your calendar Home.");
     expect(text).not.toContain("you have");
     expect(text).toContain("Only the first of the repeating dates");
