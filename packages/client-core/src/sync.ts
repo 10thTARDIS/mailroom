@@ -63,7 +63,7 @@ import {
 } from "./jmap/types";
 import type { MailState, MailStore, SectionState, SyncErrorKind } from "./store";
 import type { ChangeType, JmapSession, SyncCursor } from "./session";
-import { CHANGE_TYPES, hasDeskSnapshot, maxCallsInRequest, maxObjectsInGet, pushTypesFor } from "./session";
+import { CALENDAR_SIGNALS, CHANGE_TYPES, hasDeskSnapshot, maxCallsInRequest, maxObjectsInGet, pushTypesFor } from "./session";
 import { BLOCK_WINDOW, SearchBlockRunner, behindWait } from "./searchBlocks";
 import type { BlockRun, WantedBlock } from "./searchBlocks";
 import type { OfflineMirror } from "./offlineMirror";
@@ -740,6 +740,7 @@ export class SyncEngine {
     const st = this.store.getState();
     const states = changed[st.accountId];
     if (!states) return;
+    if (CALENDAR_SIGNALS.some((t) => states[t])) this.store.calendarsChanged();
     const moved = CHANGE_TYPES.some((t) => {
       const seen = st.cursor[t];
       const now = states[t];
