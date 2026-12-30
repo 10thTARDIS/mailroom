@@ -12,7 +12,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### Fixes
 
-- **Invitations show the right time in more zones.** An invitation from a place that never changes its clocks, such as India or Japan, could show the time over there and not yours. The same went for places that have given up summer time.
+- **Invitations show the right time in more zones.** An invitation from a place that never changes its clocks, such as India or Japan, could show the time over there and not yours. The same went for places that have given up summer time, and for calendars that list each change of the clocks by its date.
 
 ## [2.7.0-beta.1] — 2026-12-30
 
