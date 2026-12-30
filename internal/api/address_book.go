@@ -185,6 +185,8 @@ type addressBookWrite struct {
 	AllowedHosts []string `json:"allowedHosts"`
 	// MailAccountID takes the place of the server, the user name and the password.
 	MailAccountID *string `json:"mailAccountId"`
+	// Link takes their place too, for a calendar (calendars.go).
+	Link *string `json:"link"`
 }
 
 // addressBookReady is one create or update after its sign-in, ready to store.

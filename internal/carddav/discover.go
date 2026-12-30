@@ -23,6 +23,8 @@ type Book struct {
 	// ReadOnly: the server said the user may not write to it. A server that
 	// says nothing is taken to allow it, and a refused write says so later.
 	ReadOnly bool
+	// Color is "#rrggbb", or "". Only calendars have one.
+	Color string
 }
 
 // Discovery is what a server offers a user.
@@ -94,17 +96,17 @@ func (c *Client) at(path string) *url.URL {
 	return &url.URL{Scheme: "https", Host: c.server.Host, Path: path}
 }
 
-func (c *Client) wellKnown(context.Context) *url.URL { return c.at("/.well-known/carddav") }
+func (c *Client) wellKnown(context.Context) *url.URL { return c.at(c.kind.wellKnown) }
 func (c *Client) root(context.Context) *url.URL      { return c.at("/") }
 
-// fromDNS reads the domain's _carddavs records. A typed port means the user
+// fromDNS reads the domain's _carddavs or _caldavs records. A typed port means the user
 // named the service itself. No record is the ordinary case.
 func (c *Client) fromDNS(ctx context.Context) *url.URL {
 	host := c.server.Hostname()
 	if c.server.Port() != "" || net.ParseIP(host) != nil {
 		return nil
 	}
-	_, srvs, err := c.t.dns.LookupSRV(ctx, "carddavs", "tcp", host)
+	_, srvs, err := c.t.dns.LookupSRV(ctx, c.kind.service, "tcp", host)
 	if err != nil || len(srvs) == 0 {
 		return nil
 	}
@@ -112,11 +114,11 @@ func (c *Client) fromDNS(ctx context.Context) *url.URL {
 	if target == "" {
 		return nil // "." means the service is not offered (RFC 2782)
 	}
-	u := &url.URL{Scheme: "https", Host: target, Path: "/.well-known/carddav"}
+	u := &url.URL{Scheme: "https", Host: target, Path: c.kind.wellKnown}
 	if srvs[0].Port != 443 {
 		u.Host = net.JoinHostPort(target, strconv.Itoa(int(srvs[0].Port)))
 	}
-	txts, _ := c.t.dns.LookupTXT(ctx, "_carddavs._tcp."+host)
+	txts, _ := c.t.dns.LookupTXT(ctx, "_"+c.kind.service+"._tcp."+host)
 	for _, txt := range txts {
 		if p, ok := strings.CutPrefix(txt, "path="); ok && strings.HasPrefix(p, "/") {
 			u.Path = p
@@ -125,29 +127,23 @@ func (c *Client) fromDNS(ctx context.Context) *url.URL {
 	return u
 }
 
-const findBody = `<?xml version="1.0" encoding="utf-8"?>
-<propfind xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:carddav"><prop><resourcetype/><current-user-principal/><C:addressbook-home-set/></prop></propfind>`
-
-const listBody = `<?xml version="1.0" encoding="utf-8"?>
-<propfind xmlns="DAV:"><prop><resourcetype/><displayname/><current-user-privilege-set/></prop></propfind>`
-
 // discoverAt looks for the home set at u, through the user's principal when u
 // itself does not name it. u may also be an address book.
 func (c *Client) discoverAt(ctx context.Context, u *url.URL) (Discovery, error) {
-	ms, at, err := c.propfind(ctx, u, "0", findBody)
+	ms, at, err := c.propfind(ctx, u, "0", c.kind.find)
 	if err != nil {
 		return Discovery{}, err
 	}
-	homes, principal, isBook := places(ms)
+	homes, principal, isBook := c.places(ms)
 	if len(homes) == 0 && !isBook && principal != "" {
 		p, err := at.Parse(principal)
 		if err != nil {
 			return Discovery{}, fmt.Errorf("%w: a principal that is not an address", ErrResponse)
 		}
-		if ms, at, err = c.propfind(ctx, p, "0", findBody); err != nil {
+		if ms, at, err = c.propfind(ctx, p, "0", c.kind.find); err != nil {
 			return Discovery{}, err
 		}
-		homes, _, _ = places(ms)
+		homes, _, _ = c.places(ms)
 	}
 	if isBook && len(homes) == 0 {
 		books, err := c.books(ctx, at, "0")
@@ -184,10 +180,10 @@ func (c *Client) discoverAt(ctx context.Context, u *url.URL) (Discovery, error) 
 	return d, nil
 }
 
-func places(ms *multistatus) (homes []string, principal string, isBook bool) {
+func (c *Client) places(ms *multistatus) (homes []string, principal string, isBook bool) {
 	for _, r := range ms.Responses {
 		p := r.ok()
-		for _, h := range p.HomeSet.List {
+		for _, h := range c.kind.homes(p) {
 			if h = strings.TrimSpace(h); h != "" {
 				homes = append(homes, h)
 			}
@@ -195,21 +191,21 @@ func places(ms *multistatus) (homes []string, principal string, isBook bool) {
 		if principal == "" && len(p.Principal.List) > 0 {
 			principal = strings.TrimSpace(p.Principal.List[0])
 		}
-		isBook = isBook || p.Type.AddressBook != nil
+		isBook = isBook || c.kind.is(p)
 	}
 	return homes, principal, isBook
 }
 
 // books lists the address books at u: itself at depth 0, inside it at depth 1.
 func (c *Client) books(ctx context.Context, u *url.URL, depth string) ([]Book, error) {
-	ms, at, err := c.propfind(ctx, u, depth, listBody)
+	ms, at, err := c.propfind(ctx, u, depth, c.kind.list)
 	if err != nil {
 		return nil, err
 	}
 	var out []Book
 	for _, r := range ms.Responses {
 		p := r.ok()
-		if p.Type.AddressBook == nil {
+		if !c.kind.is(p) {
 			continue
 		}
 		b, err := at.Parse(strings.TrimSpace(r.Href))
@@ -223,7 +219,7 @@ func (c *Client) books(ctx context.Context, u *url.URL, depth string) ([]Book, e
 		if len(out) == maxBooks {
 			return nil, errTooManyBooks
 		}
-		out = append(out, Book{URL: b.String(), Name: strings.TrimSpace(p.DisplayName), ReadOnly: p.readOnly()})
+		out = append(out, Book{URL: b.String(), Name: strings.TrimSpace(p.DisplayName), ReadOnly: p.readOnly(), Color: p.color()})
 	}
 	return out, nil
 }
@@ -242,7 +238,7 @@ func (c *Client) multistatus(ctx context.Context, method string, u *url.URL, dep
 	switch resp.status {
 	case http.StatusMultiStatus:
 	case http.StatusNotFound, http.StatusGone, http.StatusMethodNotAllowed, http.StatusNotImplemented, http.StatusOK:
-		// 200 is a web page: not a CardDAV address.
+		// 200 is a web page: not an address of this protocol.
 		return nil, nil, ErrNotFound
 	default:
 		return nil, nil, &StatusError{Method: method, Status: resp.status}
@@ -298,14 +294,24 @@ type davProp struct {
 	DisplayName string `xml:"DAV: displayname"`
 	// Nested rather than "a>b": that form gives both elements one namespace,
 	// and a home set's href is in another.
-	Principal hrefs  `xml:"DAV: current-user-principal"`
-	HomeSet   hrefs  `xml:"urn:ietf:params:xml:ns:carddav addressbook-home-set"`
-	ETag      string `xml:"DAV: getetag"`
+	Principal       hrefs  `xml:"DAV: current-user-principal"`
+	HomeSet         hrefs  `xml:"urn:ietf:params:xml:ns:carddav addressbook-home-set"`
+	CalendarHomeSet hrefs  `xml:"urn:ietf:params:xml:ns:caldav calendar-home-set"`
+	ETag            string `xml:"DAV: getetag"`
 	// AddressData is a card, with its line ends as XML leaves them.
 	AddressData string `xml:"urn:ietf:params:xml:ns:carddav address-data"`
-	Type        struct {
+	// CalendarData is the same for an event.
+	CalendarData string `xml:"urn:ietf:params:xml:ns:caldav calendar-data"`
+	Color        string `xml:"http://apple.com/ns/ical/ calendar-color"`
+	Components   *struct {
+		List []struct {
+			Name string `xml:"name,attr"`
+		} `xml:"urn:ietf:params:xml:ns:caldav comp"`
+	} `xml:"urn:ietf:params:xml:ns:caldav supported-calendar-component-set"`
+	Type struct {
 		Collection  *struct{} `xml:"DAV: collection"`
 		AddressBook *struct{} `xml:"urn:ietf:params:xml:ns:carddav addressbook"`
+		Calendar    *struct{} `xml:"urn:ietf:params:xml:ns:caldav calendar"`
 	} `xml:"DAV: resourcetype"`
 	Privileges *struct {
 		List []struct {

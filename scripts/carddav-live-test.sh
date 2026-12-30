@@ -59,7 +59,8 @@ mkdir "$WORK/ca"
 start_radicale() {
 
 # The server's whole setup, run inside its container: a certificate for its
-# name, one user, two address books (one it may only read) and a calendar.
+# name, one user, address books (one it may only read), a calendar and a
+# list of tasks.
 cat > "$WORK/start.py" <<'PY'
 import json, os, subprocess, sys
 
@@ -70,7 +71,9 @@ for name, props in {
     "groups": {"tag": "VADDRESSBOOK", "D:displayname": "Groups"},
     "phone": {"tag": "VADDRESSBOOK", "D:displayname": "Phone"},
     "company": {"tag": "VADDRESSBOOK", "D:displayname": "Company"},
-    "calendar": {"tag": "VCALENDAR", "D:displayname": "Calendar"},
+    "calendar": {"tag": "VCALENDAR", "D:displayname": "Calendar", "ICAL:calendar-color": "#ff8800ff",
+                 "C:supported-calendar-component-set": "VEVENT,VTODO"},
+    "tasks": {"tag": "VCALENDAR", "D:displayname": "Tasks", "C:supported-calendar-component-set": "VTODO"},
 }.items():
     os.makedirs(f"{root}/{name}")
     with open(f"{root}/{name}/.Radicale.props", "w") as f:
@@ -115,7 +118,7 @@ while [ "$i" -lt 30 ]; do
 done
 [ "$ready" -eq 1 ] || { echo "radicale never listened" >&2; docker logs "$RADID" 2>&1 | tail -20 >&2; exit 1; }
 docker cp "$RADID:/tmp/carddav/cert.pem" "$WORK/ca/cert.pem"
-SERVER=radicale:5232 HOME_PATH=/ada/ PASSWORD=right-password RUN='^TestLive' PKGS="./internal/carddav/ ./internal/api/"
+SERVER=radicale:5232 HOME_PATH=/ada/ PASSWORD=right-password RUN='^TestLive' PKGS="./internal/carddav/ ./internal/calendar/ ./internal/api/"
 }
 
 # Nextcloud with SQLite, its own Apache with a certificate for its name, and one
@@ -182,7 +185,7 @@ GOCID=$(docker create --network "$NET" -w /src \
   -e SSL_CERT_DIR=/carddav-ca \
   -e MAILROOM_TEST_SUPER_URL="postgres://postgres:$PW@pg:5432/mailroom?sslmode=disable" \
   -e MAILROOM_TEST_APP_URL="postgres://mailroom_app:$PW@pg:5432/mailroom?sslmode=disable" \
-  "$GO_IMAGE" go test -tags integration,carddavlive -count=1 -timeout 10m -run "$RUN" -v $PKGS)
+  "$GO_IMAGE" go test -tags integration,carddavlive -count=1 -p 1 -timeout 10m -run "$RUN" -v $PKGS)
 docker cp "$HOSTDIR/." "$GOCID:/src"
 docker cp "$WORK/ca" "$GOCID:/carddav-ca"
 docker start -a "$GOCID" || { docker logs "$RADID" 2>&1 | tail -20 >&2; exit 1; }

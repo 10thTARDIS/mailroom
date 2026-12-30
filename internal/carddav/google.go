@@ -26,7 +26,7 @@ var ErrNotAllowed = errors.New("carddav: the server does not allow this sign-in 
 // also read and send the person's mail.
 func NewGoogleClient(t *Transport, tokens xoauth2.TokenSource) *Client {
 	u, _ := url.Parse(GoogleServer)
-	return &Client{t: t, server: u, tokens: tokens}
+	return &Client{kind: cards, t: t, server: u, tokens: tokens}
 }
 
 // googleBooks finds the address books when the ordinary way has not. Google's guide
@@ -36,7 +36,7 @@ func NewGoogleClient(t *Transport, tokens xoauth2.TokenSource) *Client {
 // is taken for one when its path says so. If Google sends us to the principal instead, the
 // address book is looked for where the guide puts it.
 func (c *Client) googleBooks(ctx context.Context) (Discovery, error) {
-	ms, at, err := c.propfind(ctx, c.server, "0", listBody)
+	ms, at, err := c.propfind(ctx, c.server, "0", c.kind.list)
 	if err != nil {
 		return Discovery{}, err
 	}
@@ -47,7 +47,7 @@ func (c *Client) googleBooks(ctx context.Context) (Discovery, error) {
 	case len(parts) == 4 && parts[2] == "principals":
 		book := *at
 		book.Path, book.RawPath = path+"/lists/default/", ""
-		if ms, at, err = c.propfind(ctx, &book, "0", listBody); err != nil {
+		if ms, at, err = c.propfind(ctx, &book, "0", c.kind.list); err != nil {
 			return Discovery{}, err
 		}
 	default:

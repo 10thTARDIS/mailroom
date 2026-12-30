@@ -296,6 +296,13 @@ var keyPolicies = map[string]keyPolicy{
 	"AddressBook/lostEdits":        sessionOnly(whyCredentials),
 	"AddressBook/applyLostEdit":    sessionOnly(whyCredentials),
 	"AddressBook/dismissLostEdit":  sessionOnly(whyCredentials),
+	"CalendarAccount/get":          sessionOnly(whyCredentials),
+	"CalendarAccount/changes":      sessionOnly(whyCredentials),
+	"CalendarAccount/set":          sessionOnly(whyCredentials),
+	"Calendar/get":                 sessionOnly(whyNotOpened),
+	"Calendar/changes":             sessionOnly(whyNotOpened),
+	"Calendar/set":                 sessionOnly(whyNotOpened),
+	"CalendarEvent/between":        sessionOnly(whyNotOpened),
 
 	"Email/replyToInvite": sessionOnly(whySendsOutside),
 	// A read receipt is a tracking signal sent only because a person pressed Send.

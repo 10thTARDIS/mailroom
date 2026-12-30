@@ -182,7 +182,7 @@ func TestRedirectsKeepTheRequest(t *testing.T) {
 			inner(w, r)
 		}
 		f.routes["dav.example.com/b/"] = booksAt("/b/")
-		if _, err := f.client(tr, "dav.example.com").Discover(context.Background()); err != nil || body != findBody {
+		if _, err := f.client(tr, "dav.example.com").Discover(context.Background()); err != nil || body != cards.find {
 			t.Errorf("%d: %v, body %q", status, err, body)
 		}
 	}

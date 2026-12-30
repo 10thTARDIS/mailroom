@@ -12,6 +12,7 @@ import (
 	"mailroom/internal/addressbook"
 	"mailroom/internal/api"
 	"mailroom/internal/auth"
+	"mailroom/internal/calendar"
 	"mailroom/internal/carddav"
 	"mailroom/internal/config"
 	"mailroom/internal/crypto"
@@ -134,6 +135,12 @@ func addressBookConnector(keys crypto.KeyProvider, cfg *config.Config, tokens sy
 		c.GoogleTokens = tokens.TokenSource
 	}
 	return c
+}
+
+// calendarConnector reads calendars (ADR-085). A server that keeps address books often keeps
+// calendars too, so both go by the same list of private hosts.
+func calendarConnector(keys crypto.KeyProvider, cfg *config.Config) *calendar.Connector {
+	return &calendar.Connector{Keys: keys, Transport: carddav.NewTransport(cfg.PrivateAddressBookHosts)}
 }
 
 // oauthCallbackHandler serves GET /oauth/callback/{provider} behind the

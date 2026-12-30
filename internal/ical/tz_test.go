@@ -5,6 +5,7 @@ package ical
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // Zones that a calendar describes itself, under names nobody knows.
@@ -26,6 +27,10 @@ func TestTheCalendarsOwnZones(t *testing.T) {
 		{"before all of them", block("STANDARD", "20200101T000000", "+0100", "+0200", ""), "20190705T090000", "2019-07-05T08:00"},
 		{"between two single changes", block("STANDARD", "20200101T000000", "+0100", "+0200", "") + block("STANDARD", "20220101T000000", "+0200", "+0500", ""),
 			"20210705T090000", "2021-07-05T07:00"},
+		{"changes listed one by one, summer", strings.ReplaceAll(block("DAYLIGHT", "20260329T020000", "+0100", "+0200", "")+block("STANDARD", "20261025T030000", "+0200", "+0100", ""),
+			"END:DAYLIGHT", "RDATE:20270328T020000,20280326T020000\nEND:DAYLIGHT"), "20280701T120000", "2028-07-01T10:00"},
+		{"changes listed one by one, winter", strings.ReplaceAll(block("DAYLIGHT", "20260329T020000", "+0100", "+0200", "")+block("STANDARD", "20261025T030000", "+0200", "+0100", ""),
+			"END:STANDARD", "RDATE:20271031T030000\nRDATE:20281029T030000\nEND:STANDARD"), "20281201T120000", "2028-12-01T11:00"},
 		{"summer", twoRules(block), "20260705T090000", "2026-07-05T07:00"},
 		{"winter", twoRules(block), "20260105T090000", "2026-01-05T08:00"},
 	} {
@@ -35,8 +40,17 @@ func TestTheCalendarsOwnZones(t *testing.T) {
 			t.Fatal(err)
 		}
 		start := cal.ChildrenNamed("VEVENT")[0].Prop("DTSTART")
+		w, ok := NewZones(cal).Read(start)
+		if !ok || w.Floating {
+			t.Errorf("%s: %+v, %v", c.name, w, ok)
+			continue
+		}
+		if got := w.Instant(w.Time, time.UTC).UTC().Format("2006-01-02T15:04"); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+		// An invitation says the same.
 		if at, ok := resolveTime(start, cal); !ok || at.Kind != TimeUTC || at.UTC.Format("2006-01-02T15:04") != c.want {
-			t.Errorf("%s: %+v", c.name, at)
+			t.Errorf("%s, in an invitation: %+v", c.name, at)
 		}
 	}
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Package carddav is Mailroom's own small CardDAV client (ADR-066 §7, §8). The
+// Package carddav is Mailroom's own small CardDAV client (ADR-066 §7, §8), which also reads
+// and writes calendars (kind.go, ADR-085). The
 // libraries we tested lose the host of a redirected home set and follow a 301
 // by turning PROPFIND into GET, so requests, redirects and hrefs are handled
 // here, whole and as sent.
@@ -98,6 +99,7 @@ type Doer interface {
 // Transport reaches address book servers. One serves every user.
 type Transport struct {
 	public, private Doer
+	feeds           func(host string) Doer
 	privateHosts    map[string]bool
 	dns             DNS
 }
@@ -118,6 +120,15 @@ func NewTransport(privateHosts []string) *Transport {
 	private.Exempt = func(a netip.Addr) bool { return a.IsPrivate() || a.IsLoopback() }
 	t := &Transport{public: egress.New(policy), private: egress.New(private),
 		privateHosts: map[string]bool{}, dns: net.DefaultResolver}
+	policy.MaxBytes, policy.Timeout = maxFeed, feedTimeout
+	private.MaxBytes, private.Timeout = maxFeed, feedTimeout
+	publicFeeds, privateFeeds := egress.New(policy), egress.New(private)
+	t.feeds = func(host string) Doer {
+		if t.privateHosts[canonicalHost(host)] {
+			return privateFeeds
+		}
+		return publicFeeds
+	}
 	for _, h := range privateHosts {
 		if u, err := url.Parse("https://" + strings.TrimSpace(h)); err == nil && asciiHost(u) {
 			t.privateHosts[canonicalHost(u.Hostname())] = true
@@ -135,6 +146,7 @@ func (t *Transport) doer(host string) Doer {
 
 // Client is one user's connection to one server.
 type Client struct {
+	kind               *kind
 	t                  *Transport
 	server             *url.URL
 	username, password string
@@ -150,7 +162,7 @@ func NewClient(t *Transport, server, username, password string, allowedHosts []s
 	if err != nil {
 		return nil, err
 	}
-	c := &Client{t: t, server: u, username: username, password: password, allowed: map[string]bool{}}
+	c := &Client{kind: cards, t: t, server: u, username: username, password: password, allowed: map[string]bool{}}
 	for _, h := range allowedHosts {
 		if u, err := url.Parse("https://" + strings.TrimSpace(h)); err == nil && asciiHost(u) {
 			c.allowed[hostLabel(u)] = true

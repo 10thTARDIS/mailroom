@@ -1,0 +1,601 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "capability": "urn:mailroom:calendars",
+ "$defs": {
+  "CalendarAccount": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "enum": [
+      "server",
+      "link"
+     ]
+    },
+    "name": {
+     "type": "string"
+    },
+    "serverUrl": {
+     "type": "string"
+    },
+    "username": {
+     "type": "string"
+    },
+    "allowedHosts": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "state": {
+     "enum": [
+      "ok",
+      "needsPassword",
+      "needsHost",
+      "error"
+     ]
+    },
+    "stateDetail": {
+     "type": "string"
+    },
+    "checkedAt": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "additionalProperties": true,
+   "required": [
+    "id",
+    "kind",
+    "name",
+    "serverUrl",
+    "username",
+    "allowedHosts",
+    "state",
+    "stateDetail",
+    "checkedAt"
+   ]
+  },
+  "Calendar": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "calendarAccountId": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "color": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "syncEnabled": {
+     "type": "boolean"
+    },
+    "isShown": {
+     "type": "boolean"
+    },
+    "isReadOnly": {
+     "type": "boolean"
+    },
+    "state": {
+     "enum": [
+      "idle",
+      "ok",
+      "error"
+     ]
+    },
+    "stateDetail": {
+     "type": "string"
+    },
+    "unreadableEvents": {
+     "type": "integer"
+    },
+    "lastSyncedAt": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "additionalProperties": true,
+   "required": [
+    "id",
+    "calendarAccountId",
+    "name",
+    "color",
+    "syncEnabled",
+    "isShown",
+    "isReadOnly",
+    "state",
+    "stateDetail",
+    "unreadableEvents",
+    "lastSyncedAt"
+   ]
+  },
+  "CalendarEvent": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "calendarId": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "location": {
+     "type": "string"
+    },
+    "start": {
+     "type": "string"
+    },
+    "end": {
+     "type": "string"
+    },
+    "isAllDay": {
+     "type": "boolean"
+    },
+    "isRecurring": {
+     "type": "boolean"
+    },
+    "isFree": {
+     "type": "boolean"
+    }
+   },
+   "additionalProperties": true,
+   "required": [
+    "id",
+    "calendarId",
+    "title",
+    "location",
+    "start",
+    "end",
+    "isAllDay",
+    "isRecurring",
+    "isFree"
+   ]
+  }
+ },
+ "methods": {
+  "CalendarAccount/get": {
+   "arguments": {
+    "type": "object",
+    "properties": {
+     "accountId": {
+      "type": "string"
+     },
+     "ids": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "response": {
+    "type": "object",
+    "properties": {
+     "accountId": {
+      "type": "string"
+     },
+     "state": {
+      "type": "string"
+     },
+     "list": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/CalendarAccount"
+      }
+     },
+     "notFound": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "additionalProperties": true,
+    "required": [
+     "accountId",
+     "state",
+     "list",
+     "notFound"
+    ]
+   }
+  },
+  "CalendarAccount/changes": {
+   "arguments": {
+    "type": "object",
+    "properties": {
+     "accountId": {
+      "type": "string"
+     },
+     "sinceState": {
+      "type": "string"
+     },
+     "maxChanges": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "sinceState"
+    ]
+   },
+   "response": {
+    "type": "object",
+    "properties": {
+     "accountId": {
+      "type": "string"
+     },
+     "oldState": {
+      "type": "string"
+     },
+     "newState": {
+      "type": "string"
+     },
+     "hasMoreChanges": {
+      "type": "boolean"
+     },
+     "created": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "updated": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "destroyed": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "additionalProperties": true,
+    "required": [
+     "accountId",
+     "oldState",
+     "newState",
+     "hasMoreChanges",
+     "created",
+     "updated",
+     "destroyed"
+    ]
+   }
+  },
+  "CalendarAccount/set": {
+   "arguments": {
+    "type": "object",
+    "properties": {
+     "accountId": {
+      "type": "string"
+     },
+     "ifInState": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "update": {
+      "type": "object"
+     },
+     "create": {
+      "type": "object"
+     },
+     "destroy": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "response": {
+    "type": "object",
+    "properties": {
+     "accountId": {
+      "type": "string"
+     },
+     "oldState": {
+      "type": "string"
+     },
+     "newState": {
+      "type": "string"
+     },
+     "created": {
+      "type": "object"
+     },
+     "updated": {
+      "type": "object"
+     },
+     "destroyed": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "notCreated": {
+      "type": "object"
+     },
+     "notUpdated": {
+      "type": "object"
+     },
+     "notDestroyed": {
+      "type": "object"
+     }
+    },
+    "additionalProperties": true,
+    "required": [
+     "accountId",
+     "oldState",
+     "newState",
+     "created",
+     "updated",
+     "destroyed",
+     "notCreated",
+     "notUpdated",
+     "notDestroyed"
+    ]
+   }
+  },
+  "Calendar/get": {
+   "arguments": {
+    "type": "object",
+    "properties": {
+     "accountId": {
+      "type": "string"
+     },
+     "ids": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "response": {
+    "type": "object",
+    "properties": {
+     "accountId": {
+      "type": "string"
+     },
+     "state": {
+      "type": "string"
+     },
+     "list": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/Calendar"
+      }
+     },
+     "notFound": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "additionalProperties": true,
+    "required": [
+     "accountId",
+     "state",
+     "list",
+     "notFound"
+    ]
+   }
+  },
+  "Calendar/changes": {
+   "arguments": {
+    "type": "object",
+    "properties": {
+     "accountId": {
+      "type": "string"
+     },
+     "sinceState": {
+      "type": "string"
+     },
+     "maxChanges": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "sinceState"
+    ]
+   },
+   "response": {
+    "type": "object",
+    "properties": {
+     "accountId": {
+      "type": "string"
+     },
+     "oldState": {
+      "type": "string"
+     },
+     "newState": {
+      "type": "string"
+     },
+     "hasMoreChanges": {
+      "type": "boolean"
+     },
+     "created": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "updated": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "destroyed": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "additionalProperties": true,
+    "required": [
+     "accountId",
+     "oldState",
+     "newState",
+     "hasMoreChanges",
+     "created",
+     "updated",
+     "destroyed"
+    ]
+   }
+  },
+  "Calendar/set": {
+   "arguments": {
+    "type": "object",
+    "properties": {
+     "accountId": {
+      "type": "string"
+     },
+     "ifInState": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "update": {
+      "type": "object"
+     }
+    }
+   },
+   "response": {
+    "type": "object",
+    "properties": {
+     "accountId": {
+      "type": "string"
+     },
+     "oldState": {
+      "type": "string"
+     },
+     "newState": {
+      "type": "string"
+     },
+     "created": {
+      "type": "object"
+     },
+     "updated": {
+      "type": "object"
+     },
+     "destroyed": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "notCreated": {
+      "type": "object"
+     },
+     "notUpdated": {
+      "type": "object"
+     },
+     "notDestroyed": {
+      "type": "object"
+     }
+    },
+    "additionalProperties": true,
+    "required": [
+     "accountId",
+     "oldState",
+     "newState",
+     "created",
+     "updated",
+     "destroyed",
+     "notCreated",
+     "notUpdated",
+     "notDestroyed"
+    ]
+   }
+  },
+  "CalendarEvent/between": {
+   "arguments": {
+    "type": "object",
+    "properties": {
+     "accountId": {
+      "type": "string"
+     },
+     "after": {
+      "type": "string"
+     },
+     "before": {
+      "type": "string"
+     },
+     "timeZone": {
+      "type": "string"
+     },
+     "calendarIds": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "after",
+     "before"
+    ]
+   },
+   "response": {
+    "type": "object",
+    "properties": {
+     "accountId": {
+      "type": "string"
+     },
+     "calendarState": {
+      "type": "string"
+     },
+     "list": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/CalendarEvent"
+      }
+     },
+     "incompleteCalendarIds": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "additionalProperties": true,
+    "required": [
+     "accountId",
+     "calendarState",
+     "list",
+     "incompleteCalendarIds"
+    ]
+   }
+  }
+ }
+}

@@ -26,6 +26,11 @@ const (
 	// ObjectAddressBookAccount is a server the user signs in to for contacts
 	// (#339, app.address_book_accounts), as of migration 00125.
 	ObjectAddressBookAccount ObjectType = "AddressBookAccount"
+	// ObjectCalendarAccount is a server or a link the user's calendars come from, and
+	// ObjectCalendar one calendar there (ADR-085). An event has no type of its own: whatever
+	// changes one appends a row for its calendar.
+	ObjectCalendarAccount ObjectType = "CalendarAccount"
+	ObjectCalendar        ObjectType = "Calendar"
 	// ObjectContactGroup is a named list of contacts (#342, app.contact_groups), as
 	// of migration 00128.
 	ObjectContactGroup ObjectType = "ContactGroup"

@@ -27,8 +27,6 @@ var (
 	ErrNoVersion = errors.New("carddav: a write needs the version it changes")
 )
 
-const contentTypeCard = "text/vcard; charset=utf-8"
-
 // Refused reports whether the server turned down a write for good: trying again
 // would not help. Being locked, busy or broken is not that.
 func Refused(err error) bool {
@@ -52,7 +50,7 @@ func (c *Client) Save(ctx context.Context, was Card, raw []byte) (Card, error) {
 	if err != nil {
 		return Card{}, err
 	}
-	header["Content-Type"] = contentTypeCard
+	header["Content-Type"] = c.kind.contentType
 	if _, err := c.write(ctx, http.MethodPut, u, header, raw); err != nil {
 		return Card{}, err
 	}
@@ -71,7 +69,7 @@ func (c *Client) Create(ctx context.Context, book, name string, raw []byte) (Car
 		return Card{}, errors.New("carddav: not a file name")
 	}
 	u := b.JoinPath(url.PathEscape(name))
-	resp, err := c.write(ctx, http.MethodPut, u, map[string]string{"If-None-Match": "*", "Content-Type": contentTypeCard}, raw)
+	resp, err := c.write(ctx, http.MethodPut, u, map[string]string{"If-None-Match": "*", "Content-Type": c.kind.contentType}, raw)
 	if errors.Is(err, ErrChanged) {
 		return Card{URL: u.String()}, err
 	}

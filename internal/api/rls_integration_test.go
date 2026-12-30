@@ -2419,6 +2419,15 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 	"Webhook/test":        func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeWebhook(t, h, a, b, "test") },
 	"Webhook/getAttempts": func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeWebhook(t, h, a, b, "getAttempts") },
 
+	// ---- Calendar* (#15): B's servers, calendars and events ----------------------
+	"CalendarAccount/get":     func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeCalendar(t, h, a, b, "CalendarAccount/get") },
+	"CalendarAccount/changes": func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeCalendar(t, h, a, b, "CalendarAccount/changes") },
+	"CalendarAccount/set":     func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeCalendar(t, h, a, b, "CalendarAccount/set") },
+	"Calendar/get":            func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeCalendar(t, h, a, b, "Calendar/get") },
+	"Calendar/changes":        func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeCalendar(t, h, a, b, "Calendar/changes") },
+	"Calendar/set":            func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeCalendar(t, h, a, b, "Calendar/set") },
+	"CalendarEvent/between":   func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeCalendar(t, h, a, b, "CalendarEvent/between") },
+
 	// ---- Disposable* (#17): B's service, its key and B's addresses --------------
 	"DisposableService/get": func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeDisposable(t, h, a, b, "DisposableService/get") },
 	"DisposableService/set": func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeDisposable(t, h, a, b, "DisposableService/set") },

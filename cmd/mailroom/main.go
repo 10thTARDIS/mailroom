@@ -974,6 +974,7 @@ func buildAppHandler(ctx context.Context, st *store.Store, cfg *config.Config, o
 	opts = append(opts, api.WithAllowPrivateAccountHosts(cfg.AllowPrivateAccountHosts))
 	// Address books on other servers (#339, ADR-066).
 	opts = append(opts, api.WithAddressBooks(addressBookConnector(keys, cfg, oa.tokens)))
+	opts = append(opts, api.WithCalendars(calendarConnector(keys, cfg)))
 	opts = append(opts, api.WithDisposableAddresses(disposable.Sealer{Keys: keys}, disposable.NewConnector(cfg.PrivateDisposableHosts).Open))
 	if !cfg.WebhooksDisabled {
 		opts = append(opts, api.WithWebhooks(webhook.Sealer{Keys: keys}, webhook.NewSender(cfg.WebhookPrivateHosts)))
@@ -2353,6 +2354,11 @@ func startUserFanout(ctx context.Context, st *store.Store, blobs blob.BlobStore,
 	books := addressBookConnector(keys, cfg, oa.tokens)
 	tasks = append(tasks, func(ctx context.Context, userID ulid.ULID) {
 		books.NewRunner(st, logger).Run(ctx, userID)
+	})
+	// CALENDARS (#15, ADR-085) — likewise.
+	calendars := calendarConnector(keys, cfg)
+	tasks = append(tasks, func(ctx context.Context, userID ulid.ULID) {
+		calendars.NewRunner(st, logger).Run(ctx, userID)
 	})
 	// WEBHOOKS (#372, ADR-076) — returns on context cancellation. One dispatcher for all
 	// users: it holds the limit on open requests. A user with none costs one small read

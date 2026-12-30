@@ -40,7 +40,9 @@ material is a set of columns — `app.accounts.credentials_ct`,
 password and cards (`app.address_book_accounts.credentials_ct`,
 `app.address_book_cards.raw_ct`), webhook secrets and addresses
 (`app.webhooks.secret_ct`, `old_secret_ct`, `address_ct`), and the API keys of
-disposable address services (`app.disposable_services.key_ct`) — not a separate store, so the dump carries it. (See §6 for an important caveat about how 0.5
+disposable address services (`app.disposable_services.key_ct`), and calendar
+passwords, links and events (`app.calendar_accounts.secret_ct`,
+`app.calendar_objects.raw_ct`) — not a separate store, so the dump carries it. (See §6 for an important caveat about how 0.5
 derives its keys.)
 
 ### What is deliberately NOT in the artifact
