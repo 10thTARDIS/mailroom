@@ -21,7 +21,8 @@ import type { MessageKey } from "../../i18n";
 import { useRoute } from "../../routing";
 import { useApp, useMailState } from "../../state";
 import { EventDetails, calendarColors, longDay } from "../calendar/parts";
-import { useCalendarEvents } from "../calendar/useCalendarEvents";
+import { besideInbox, setBesideInbox } from "../calendar/BesideInbox";
+import { useCalendarEvents, useMinute } from "../calendar/useCalendarEvents";
 import { AgendaView, DayList, MonthView, WeekView } from "../calendar/views";
 import { calendarName, calendarRefusal, useCalendars } from "../settings/rows/CalendarsRow";
 
@@ -33,16 +34,6 @@ function lastView(): CalendarView {
   } catch {
     return "week";
   }
-}
-
-/** The minute it is, so that "today" and the line across it move by themselves. */
-function useMinute(): Date {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 60_000);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
 }
 
 function titleOf(view: CalendarView, day: Day, days: readonly Day[]): string {
@@ -77,6 +68,7 @@ export function CalendarRoute(): JSX.Element | null {
   const colors = useMemo(() => calendarColors(synced), [synced]);
   const placed = useMemo(() => place(shownEvents(got?.list ?? [], synced), days), [got, synced, days]);
 
+  const [beside, setBeside] = useState(besideInbox);
   const [open, setOpen] = useState<{ id: string; day: Day } | null>(null);
   const details = open === null ? undefined : placed.get(open.day)?.find((p) => p.event.id === open.id);
   const opener = useRef<HTMLElement | null>(null);
@@ -200,6 +192,17 @@ export function CalendarRoute(): JSX.Element | null {
               </label>
             ))}
           </fieldset>
+          <label className="checkbox cal-beside-choice">
+            <input
+              type="checkbox"
+              checked={beside}
+              onChange={(e) => {
+                setBesideInbox(e.target.checked);
+                setBeside(e.target.checked);
+              }}
+            />
+            <span>{t("calendar.beside.show")}</span>
+          </label>
           <a href={settingsHref}>{t("calendar.choose")}</a>
         </aside>
       ) : null}

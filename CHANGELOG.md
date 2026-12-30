@@ -13,6 +13,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 ### Your calendar beside your mail
 
 - **See the calendar you already have.** Connect it in Settings → **Accounts** → **Calendars**, with the server your phone uses or with a subscription link. **Calendar** in the sidebar then shows an agenda, a week or a month.
+- **The next 7 days are beside your Inbox** on a wide screen, while no message is open. You can hide them.
 - **It stays where it is.** Mailroom keeps an encrypted copy and checks for changes, every 15 minutes for a server and every hour for a link. Disconnecting removes the copy and nothing else.
 - **What to know first.** There are no reminders. We tested with a calendar server of our own, and not yet with iCloud, Fastmail or Nextcloud accounts.
 

@@ -114,6 +114,7 @@ If the server has an address on your own network, the person who runs Mailroom h
 - Under **Calendars**, choose which ones to show. Their colors come from the calendar's own server.
 - A dashed outline means that the event doesn't make you busy.
 - If Mailroom can't show everything in a calendar, it says which one.
+- On a wide screen, the next 7 days are also beside your Inbox while no message is open. Choose **Hide** to put them away. To get them back, tick the box under **Calendars** on the calendar page. Each device remembers its own choice.
 
 Mailroom shows repeating events. It has no reminders, so keep those in your calendar app.
 

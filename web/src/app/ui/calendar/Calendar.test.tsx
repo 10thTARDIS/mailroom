@@ -37,6 +37,7 @@ const app = { client, pushToast };
 vi.mock("../../state", () => ({ useApp: () => app, useMailState: () => useSyncExternalStore(store.subscribe, store.getState) }));
 
 import { CalendarRoute } from "../routes/CalendarRoute";
+import { BesideInbox } from "./BesideInbox";
 
 const calendar = (over: Partial<Calendar>): Calendar => ({
   id: "C1", calendarAccountId: "A1", name: "Home", color: "#ffee00", syncEnabled: true, isShown: true, isReadOnly: false,
@@ -159,7 +160,7 @@ describe("the calendar page", () => {
 
   it("hides a calendar, and doesn't ask again for its events", async () => {
     await show("#/calendar/week");
-    const boxes = [...host.querySelectorAll<HTMLInputElement>("input[type=checkbox]")];
+    const boxes = [...host.querySelectorAll<HTMLInputElement>(".cal-calendar input")];
     expect(boxes.map((b) => b.getAttribute("aria-label"))).toEqual(["Show Home", "Show Work"]);
     flushSync(() => boxes[1]!.click());
     await settle();
@@ -216,5 +217,63 @@ describe("the calendar page", () => {
     calendars = [calendar({ color: "url(https://example.com/x)" })];
     await show("#/calendar/week");
     expect(host.innerHTML).not.toContain("example.com/x");
+  });
+});
+
+describe("the coming days beside the Inbox", () => {
+  let wide = true;
+  beforeEach(() => {
+    wide = true;
+    vi.stubGlobal("matchMedia", () => ({ matches: wide, addEventListener: () => {}, removeEventListener: () => {} }));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  const render = async (covered = false): Promise<void> => {
+    flushSync(() => root.render(<BesideInbox covered={covered} />));
+    await settle();
+    await settle();
+  };
+
+  it("has the next seven days, and opens an event", async () => {
+    await render();
+    expect([...host.querySelectorAll("h2")].map(words)).toEqual(["Today, Tuesday, March 24", "Thursday, March 26", "Friday, March 27"]);
+    expect(client.calendarEvents).toHaveBeenCalledWith("2026-03-22T23:00:00Z", "2026-03-31T22:00:00Z", "Europe/Berlin");
+    open("Dentist");
+    expect(words(host.querySelector(".cal-details"))).toContain("Example Street 12");
+    expect(await axeViolations(host)).toEqual([]);
+  });
+
+  it("asks for nothing where it isn't shown", async () => {
+    await render(true);
+    wide = false;
+    flushSync(() => root.unmount());
+    root = createRoot(host);
+    await render();
+    expect(host.innerHTML).toBe("");
+    expect(client.calendars).not.toHaveBeenCalled();
+    wide = true;
+    calendars = [];
+    flushSync(() => root.unmount());
+    root = createRoot(host);
+    await render();
+    expect(host.innerHTML).toBe("");
+    expect(client.calendarEvents).not.toHaveBeenCalled();
+  });
+
+  it("stays hidden on this device until it is wanted again", async () => {
+    await render();
+    flushSync(() => host.querySelector<HTMLButtonElement>(".cal-beside-head button")!.click());
+    expect(host.innerHTML).toBe("");
+    flushSync(() => root.unmount());
+    root = createRoot(host);
+    await render();
+    expect(host.innerHTML).toBe("");
+    await show("#/calendar/week");
+    const box = host.querySelector<HTMLInputElement>(".cal-beside-choice input")!;
+    expect(box.checked).toBe(false);
+    flushSync(() => box.click());
+    flushSync(() => root.unmount());
+    root = createRoot(host);
+    await render();
+    expect(host.querySelector(".cal-beside")).not.toBeNull();
   });
 });

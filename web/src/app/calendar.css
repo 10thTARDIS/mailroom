@@ -253,6 +253,25 @@
 .cal-more { padding-inline: 6px; font-size: 0.8571rem; }
 .cal-dots { display: none; }
 
+/* THE COMING DAYS BESIDE THE INBOX. The panel is only in the page where there is room. */
+.content:has(> .cal-beside) { grid-template-columns: minmax(0, 1fr) 20rem; }
+.cal-beside {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 16px;
+  overflow: auto;
+  border-inline-start: 1px solid var(--border);
+}
+.cal-beside-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.cal-beside .cal-agenda { gap: 16px; }
+.cal-beside .cal-agenda .cal-event-time { min-inline-size: 0; }
+
 .cal-details {
   padding: 16px;
   border: 1px solid var(--border);

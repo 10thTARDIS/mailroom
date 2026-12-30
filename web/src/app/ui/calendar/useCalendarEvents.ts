@@ -54,3 +54,13 @@ export function useCalendarEvents(api: CalendarEventsApi, ready: boolean, days: 
   const mine = got?.key === key ? got : null;
   return { window: mine?.window ?? null, failed: mine?.failed ?? false, retry };
 }
+
+/** The minute it is, so that "today" and the line across it move by themselves. */
+export function useMinute(): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}
