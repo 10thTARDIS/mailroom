@@ -38,7 +38,7 @@ func (s *store) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodPut:
 		b, _ := io.ReadAll(r.Body)
-		if r.Header.Get("Content-Type") != contentTypeCard {
+		if r.Header.Get("Content-Type") != cards.contentType {
 			w.WriteHeader(http.StatusUnsupportedMediaType)
 			return
 		}

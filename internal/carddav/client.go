@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Package carddav is Mailroom's own small CardDAV client (ADR-066 §7, §8). The
+// Package carddav is Mailroom's own small CardDAV client (ADR-066 §7, §8), which also reads
+// and writes calendars (kind.go, ADR-085). The
 // libraries we tested lose the host of a redirected home set and follow a 301
 // by turning PROPFIND into GET, so requests, redirects and hrefs are handled
 // here, whole and as sent.
@@ -135,6 +136,7 @@ func (t *Transport) doer(host string) Doer {
 
 // Client is one user's connection to one server.
 type Client struct {
+	kind               *kind
 	t                  *Transport
 	server             *url.URL
 	username, password string
@@ -150,7 +152,7 @@ func NewClient(t *Transport, server, username, password string, allowedHosts []s
 	if err != nil {
 		return nil, err
 	}
-	c := &Client{t: t, server: u, username: username, password: password, allowed: map[string]bool{}}
+	c := &Client{kind: cards, t: t, server: u, username: username, password: password, allowed: map[string]bool{}}
 	for _, h := range allowedHosts {
 		if u, err := url.Parse("https://" + strings.TrimSpace(h)); err == nil && asciiHost(u) {
 			c.allowed[hostLabel(u)] = true

@@ -59,7 +59,8 @@ mkdir "$WORK/ca"
 start_radicale() {
 
 # The server's whole setup, run inside its container: a certificate for its
-# name, one user, two address books (one it may only read) and a calendar.
+# name, one user, address books (one it may only read), a calendar and a
+# list of tasks.
 cat > "$WORK/start.py" <<'PY'
 import json, os, subprocess, sys
 
@@ -70,7 +71,9 @@ for name, props in {
     "groups": {"tag": "VADDRESSBOOK", "D:displayname": "Groups"},
     "phone": {"tag": "VADDRESSBOOK", "D:displayname": "Phone"},
     "company": {"tag": "VADDRESSBOOK", "D:displayname": "Company"},
-    "calendar": {"tag": "VCALENDAR", "D:displayname": "Calendar"},
+    "calendar": {"tag": "VCALENDAR", "D:displayname": "Calendar", "ICAL:calendar-color": "#ff8800ff",
+                 "C:supported-calendar-component-set": "VEVENT,VTODO"},
+    "tasks": {"tag": "VCALENDAR", "D:displayname": "Tasks", "C:supported-calendar-component-set": "VTODO"},
 }.items():
     os.makedirs(f"{root}/{name}")
     with open(f"{root}/{name}/.Radicale.props", "w") as f:

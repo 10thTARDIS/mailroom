@@ -35,7 +35,11 @@ The first draft had only the agenda. The grids were chosen as well. They show th
 
 *Rejected:* a library for the rules. The one we looked at in ADR-033 has no ceiling on its work, and the rules people use are about 300 lines. The results are compared with another program's, for hundreds of rules.
 
-### 5. Not in this version
+### 5. One client for calendars and address books
+
+CalDAV is CardDAV with other names in it. So the client of ADR-066 does both, and where the password may go, what lies inside a collection and how much a server may send are decided once. A list of tasks is a calendar to a server, and is left out. A calendar has at most 20,000 entries.
+
+### 6. Not in this version
 
 Google Calendar, event reminders, tasks, inviting guests, booking pages, shared calendars with permissions, and finding a time that suits everybody.
 

@@ -33,7 +33,7 @@ const (
 
 var (
 	// ErrTooManyCards: the book is over the limit. Nothing of it is returned.
-	ErrTooManyCards = fmt.Errorf("carddav: the address book has more than %d cards", MaxCards)
+	ErrTooManyCards = errors.New("carddav: the address book or calendar has too many entries")
 	errOverlong     = fmt.Errorf("%w: an address, ETag or token that is far too long", ErrResponse)
 	// errCardMissing: the server left a card out of its answer, or sent it empty.
 	errCardMissing = fmt.Errorf("%w: a card with nothing in it", ErrResponse)
@@ -107,7 +107,7 @@ func refused(err error) bool {
 
 // collect runs sync-collection (RFC 6578) to its end.
 func (c *Client) collect(ctx context.Context, u *url.URL, token string) (Changes, error) {
-	found := newListing()
+	found := newListing(c.kind.most)
 	since := token
 	for range maxPages {
 		body := `<?xml version="1.0" encoding="utf-8"?>
@@ -154,7 +154,7 @@ func (c *Client) list(ctx context.Context, u *url.URL) (Changes, error) {
 	if err != nil {
 		return Changes{}, err
 	}
-	found := newListing()
+	found := newListing(c.kind.most)
 	if err := found.add(ms, at); err != nil {
 		return Changes{}, err
 	}
@@ -167,6 +167,7 @@ func (c *Client) list(ctx context.Context, u *url.URL) (Changes, error) {
 type listing struct {
 	order []string
 	cards map[string]listed
+	most  int
 	// self: the book itself was in the answer. cut: the last page was cut short.
 	self, cut bool
 }
@@ -176,7 +177,7 @@ type listed struct {
 	gone bool
 }
 
-func newListing() *listing { return &listing{cards: map[string]listed{}} }
+func newListing(most int) *listing { return &listing{most: most, cards: map[string]listed{}} }
 
 func (l *listing) add(ms *multistatus, book *url.URL) error {
 	l.cut = false
@@ -202,7 +203,7 @@ func (l *listing) add(ms *multistatus, book *url.URL) error {
 			return errOverlong
 		}
 		if _, ok := l.cards[key]; !ok {
-			if len(l.order) == MaxCards {
+			if len(l.order) == l.most {
 				return ErrTooManyCards
 			}
 			l.order = append(l.order, key)
@@ -285,7 +286,7 @@ func (c *Client) Card(ctx context.Context, card string) (Card, error) {
 	}
 	// Uncompressed: some servers give a compressed answer an ETag of its own,
 	// which If-Match would then not accept.
-	resp, err := c.do(ctx, http.MethodGet, u, map[string]string{"Accept": "text/vcard", "Accept-Encoding": "identity"}, nil)
+	resp, err := c.do(ctx, http.MethodGet, u, map[string]string{"Accept": c.kind.media, "Accept-Encoding": "identity"}, nil)
 	switch {
 	case errors.Is(err, ErrResponse):
 		out.Err = err // too large, or cut off
@@ -364,8 +365,7 @@ func (c *Client) Cards(ctx context.Context, book string, urls []string, each fun
 // multiget returns the cards the server gave in full, by pathKey.
 func (c *Client) multiget(ctx context.Context, book *url.URL, urls []string) (map[string]Card, error) {
 	var b strings.Builder
-	b.WriteString(`<?xml version="1.0" encoding="utf-8"?>
-<C:addressbook-multiget xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:carddav"><prop><getetag/><C:address-data/></prop>`)
+	b.WriteString(c.kind.multigetOpen)
 	for _, raw := range urls {
 		u, err := c.address(raw)
 		if err != nil {
@@ -373,7 +373,7 @@ func (c *Client) multiget(ctx context.Context, book *url.URL, urls []string) (ma
 		}
 		b.WriteString("<href>" + escape(u.EscapedPath()) + "</href>")
 	}
-	b.WriteString("</C:addressbook-multiget>")
+	b.WriteString(c.kind.multigetClose)
 	ms, at, err := c.about(ctx, "REPORT", book, "1", b.String())
 	if err != nil {
 		return nil, err
@@ -381,14 +381,15 @@ func (c *Client) multiget(ctx context.Context, book *url.URL, urls []string) (ma
 	got := map[string]Card{}
 	for _, r := range ms.Responses {
 		p := r.ok()
-		if strings.TrimSpace(p.AddressData) == "" {
+		data := c.kind.data(p)
+		if strings.TrimSpace(data) == "" {
 			continue
 		}
 		u, err := member(at, r.Href)
 		if err != nil || u == nil {
 			continue
 		}
-		raw := strings.ReplaceAll(strings.ReplaceAll(p.AddressData, "\r\n", "\n"), "\n", "\r\n")
+		raw := strings.ReplaceAll(strings.ReplaceAll(data, "\r\n", "\n"), "\n", "\r\n")
 		got[pathKey(u.String())] = Card{ETag: strings.TrimSpace(p.ETag), Raw: []byte(raw)}
 	}
 	return got, nil
