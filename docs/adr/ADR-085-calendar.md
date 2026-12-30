@@ -1,0 +1,45 @@
+# ADR-085: The calendar a person already has, beside their mail
+
+**Status:** Proposed (v2.8.0).
+
+## Context
+
+Mailroom shows invitations and answers them (ADR-033), and knows nothing about the calendar they are for. So it can't say whether somebody is free, and an accepted invitation has to be added by hand.
+
+The harms to avoid are **a changed or lost event** in a calendar other people rely on, **a second answer** to an organizer, and **a calendar that looks complete and isn't**.
+
+## Decision
+
+### 1. The person's calendar stays the original
+
+Mailroom connects to a CalDAV server, or reads a subscription link, and keeps a copy. A link can only be read. When an event changed on both sides, the server's version wins and the person is told. Nothing is added by itself: only an invitation they accept, or an event they add.
+
+A subscription link is a password: whoever has it can read the calendar. It is sealed and never logged.
+
+### 2. An agenda, a week grid and a month grid
+
+The first draft had only the agenda. The grids were chosen as well. They show the same events from the same request, so the three can't disagree.
+
+### 3. Repeating events are shown, and not edited
+
+"Only this one" and "this and all later ones" are where calendar programs do the most damage. Mailroom shows every occurrence and says where to change it.
+
+### 4. Occurrences are worked out in one place, with ceilings
+
+`internal/calendar` turns an event into its occurrences in a window. `internal/ical`, which reads invitations from anybody, still expands nothing. That part of ADR-033 stays.
+
+- All rules of one calendar object share one ceiling of days they may look at, and an event has at most 1,000 occurrences in a window.
+- Rules that repeat within a day, or by week number or day of the year, are not followed. The first occurrence is shown.
+- Whatever a ceiling or an unknown rule leaves out makes the result **incomplete**, and that is passed on, never dropped.
+- Occurrences follow the clock on the wall in the event's own zone. A time the clocks skip is read with the offset from before the change, and one that comes twice is the first (RFC 5545 section 3.3.5).
+
+*Rejected:* a library for the rules. The one we looked at in ADR-033 has no ceiling on its work, and the rules people use are about 300 lines. The results are compared with another program's, for hundreds of rules.
+
+### 5. Not in this version
+
+Google Calendar, event reminders, tasks, inviting guests, booking pages, shared calendars with permissions, and finding a time that suits everybody.
+
+## Consequences
+
+- What each service does is tested against servers in containers. Until somebody has used a real account, the guide says so.
+- Reading, writing and the one answer to an invitation get their own sections here as they are built.
