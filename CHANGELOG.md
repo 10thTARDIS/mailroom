@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### Fixes
+
+- **Invitations show the right time in more zones.** An invitation from a place that never changes its clocks, such as India or Japan, could show the time over there and not yours. The same went for places that have given up summer time.
+
 ## [2.7.0-beta.1] — 2026-12-30
 
 **The first look at Mailroom 2.7.** A bundle's mail can come in together at a time you choose, and you can give each shop or site an address of its own.
