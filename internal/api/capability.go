@@ -62,6 +62,8 @@ func capabilityObjects() map[string]any {
 		capWebhooks: webhooksCapability(),
 		// Taken out by the session builder for an API key.
 		capDisposable: disposableCapability(),
+		// The person's own calendars (ADR-085). Likewise.
+		capCalendars: calendarsCapability(),
 		// Whether this server can sign outbound mail at all is INSTANCE state (is
 		// a crypto process wired?), not something the code knows, so the session
 		// builder overwrites this entry — in BOTH the top-level and the
@@ -121,7 +123,9 @@ var capabilityStability = map[string]string{
 	capWebhooks: "experimental",
 	// New in 2.7.0.
 	capDisposable: "experimental",
-	capServer:     "stable",
+	// New in 2.8.0.
+	capCalendars: "experimental",
+	capServer:    "stable",
 }
 
 // capabilityRevision is each capability's additive revision (ADR-060 section
@@ -432,6 +436,13 @@ var methodCapabilities = map[string]string{
 	"DisposableAddress/get":   capDisposable,
 	"DisposableAddress/set":   capDisposable,
 	"DisposableAddress/relay": capDisposable,
+	"CalendarAccount/get":     capCalendars,
+	"CalendarAccount/changes": capCalendars,
+	"CalendarAccount/set":     capCalendars,
+	"Calendar/get":            capCalendars,
+	"Calendar/changes":        capCalendars,
+	"Calendar/set":            capCalendars,
+	"CalendarEvent/between":   capCalendars,
 	"Assist/turnOn":           capAssist,
 	"Assist/turnOff":          capAssist,
 	"Assist/summarize":        capAssist,
@@ -544,6 +555,11 @@ func (a *API) validateUsing(using []string) *requestError {
 	if a.webhooks == nil && slices.Contains(using, capWebhooks) {
 		e := newRequestError(errUnknownCapability, http.StatusBadRequest,
 			"this server does not support the capability "+capWebhooks)
+		return &e
+	}
+	if a.calendars == nil && slices.Contains(using, capCalendars) {
+		e := newRequestError(errUnknownCapability, http.StatusBadRequest,
+			"this server does not support the capability "+capCalendars)
 		return &e
 	}
 	if a.disposable == nil && slices.Contains(using, capDisposable) {

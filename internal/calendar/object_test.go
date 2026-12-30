@@ -81,6 +81,13 @@ func TestSplittingAFeed(t *testing.T) {
 		t.Errorf("the holiday is\n%s", b)
 	}
 
+	if got := feedName(crlf(feed)); got != "Team" {
+		t.Errorf("the feed is called %q", got)
+	}
+	if got := feedName(crlf(strings.Replace(feed, "X-WR-CALNAME:Team\n", "", 1))); got != "" {
+		t.Errorf("a feed without a name is called %q", got)
+	}
+
 	// Marks: a feed made anew with other DTSTAMPs, or in another order of events, is the same.
 	marks := func(s string) string {
 		t.Helper()
@@ -176,4 +183,57 @@ func TestTrim(t *testing.T) {
 	if got, _ := in(t, cal, "2026-01-05", "2026-01-06"); got != "2026-01-05T09:00" {
 		t.Errorf("found %q", got)
 	}
+}
+
+// Letters whose upper case is longer or shorter, and bytes that are no letters.
+func TestZoneOf(t *testing.T) {
+	for in, want := range map[string]string{
+		"DTSTART;TZID=Office:20260101T000000":                     "Office",
+		"DTSTART;tzid=\"Office: 2;\";X=1:20260101T000000":         "Office: 2;",
+		"DTSTART;X=" + strings.Repeat("\u0250", 50) + ";TZID=A:1": "A",
+		"DTSTART;X=" + strings.Repeat("\xff", 50) + ";TZID=A:1":   "A",
+		"DTSTART;X=" + strings.Repeat("\u017f", 50) + ";TZID=":    "",
+		"DTSTART;X=" + strings.Repeat("\u0250", 50) + ";TZI:1":    "",
+		"DTSTART;TZ\r\n ID=Office:1":                              "Office",
+		"SUMMARY:a;TZID=Office":                                   "",
+		"":                                                        "",
+	} {
+		if got := zoneOf([]byte(in)); got != want {
+			t.Errorf("%q is in %q, want %q", in, got, want)
+		}
+	}
+}
+
+// Nothing in a feed may stop the server.
+func FuzzSplit(f *testing.F) {
+	f.Add([]byte(feed))
+	f.Add([]byte("BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART;X=\u0250\u0250;TZID=A:20260101\nDTEND:99991231\nRRULE:FREQ=DAILY\nEND:VEVENT\nEND:VCALENDAR"))
+	f.Fuzz(func(t *testing.T, raw []byte) {
+		start := time.Now()
+		defer func() {
+			if took := time.Since(start); took > 2*time.Second {
+				t.Errorf("took %v", took)
+			}
+		}()
+		events, err := split(raw)
+		if err != nil {
+			return
+		}
+		feedName(raw)
+		for _, e := range events {
+			cal, err := ical.Parse(trim(e.raw()))
+			if err != nil {
+				continue
+			}
+			first, last, ok := Span(cal)
+			if ok && last != nil && last.Before(first) {
+				t.Errorf("a span from %v to %v", first, *last)
+			}
+			from := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+			if res := Occurrences(cal, from, from.AddDate(0, 0, 42), time.UTC); len(res.Occurrences) > 0 &&
+				(!ok || first.After(from.AddDate(0, 0, 42)) || last != nil && last.Before(from)) {
+				t.Errorf("happens outside of its span")
+			}
+		}
+	})
 }

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"runtime/debug"
 	"time"
 
 	"github.com/oklog/ulid/v2"
@@ -34,7 +35,10 @@ const (
 	DetailTooLarge    = "the calendar is larger than Mailroom can keep"
 	DetailLinkRefused = "the link no longer works"
 	DetailNotCalendar = "the link does not lead to a calendar"
+	DetailBroken      = "Mailroom could not read the calendar"
 )
+
+var errPanic = errors.New("calendar: the sync panicked")
 
 // Runner syncs one user's calendars on a schedule. It is not for concurrent use: each user has
 // their own.
@@ -163,6 +167,8 @@ func (r *Runner) account(ctx context.Context, user ulid.ULID, a store.CalendarAc
 			detail = DetailTooLarge
 		case errors.Is(err, ErrNotACalendar):
 			detail = DetailNotCalendar
+		case errors.Is(err, errPanic):
+			detail = DetailBroken
 		}
 		if detail == "" {
 			trouble = err
@@ -196,9 +202,17 @@ func (r *Runner) account(ctx context.Context, user ulid.ULID, a store.CalendarAc
 	})
 }
 
-func (r *Runner) one(ctx context.Context, user ulid.ULID, a store.CalendarAccount, c store.Calendar) (Report, error) {
+// one syncs one calendar. Anybody can write what is in it, so a panic over that is this
+// calendar's trouble, and not the end of the server.
+func (r *Runner) one(ctx context.Context, user ulid.ULID, a store.CalendarAccount, c store.Calendar) (rep Report, err error) {
 	ctx, cancel := context.WithTimeout(ctx, syncTimeout)
 	defer cancel()
+	defer func() {
+		if p := recover(); p != nil {
+			r.Log.ErrorContext(ctx, "calendar: sync panicked", "calendar", c.ID.String(), "panic", p, "stack", string(debug.Stack()))
+			err = errPanic
+		}
+	}()
 	return r.Sync(ctx, user, a, c)
 }
 

@@ -153,6 +153,13 @@ var crossUserProbedMethods = map[string]bool{
 	"AddressBook/lostEdits":        true,
 	"AddressBook/applyLostEdit":    true,
 	"AddressBook/dismissLostEdit":  true,
+	"CalendarAccount/get":          true,
+	"CalendarAccount/changes":      true,
+	"CalendarAccount/set":          true,
+	"Calendar/get":                 true,
+	"Calendar/changes":             true,
+	"Calendar/set":                 true,
+	"CalendarEvent/between":        true,
 
 	"Identity/get":     true,
 	"Identity/changes": true,

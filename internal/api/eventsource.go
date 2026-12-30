@@ -98,6 +98,10 @@ var eventSourceTypes = []store.ObjectType{
 	// SavedSearch (ADR-069): the blocks above the Inbox list are arranged on one
 	// device and drawn on all of them.
 	store.ObjectSavedSearch,
+	// CalendarAccount and Calendar (ADR-085). A calendar's row also stands for its events: a
+	// client that shows some asks for its stretch of time again.
+	store.ObjectCalendarAccount,
+	store.ObjectCalendar,
 }
 
 // EventSourceHandler implements GET /jmap/eventsource/ (RFC 8620 §7.3):

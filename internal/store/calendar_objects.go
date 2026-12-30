@@ -141,11 +141,20 @@ func (tx *UserTx) FinishCalendarSync(ctx context.Context, calendar ulid.ULID, to
 	})
 }
 
-// CalendarObjectsBetween returns the objects that can have something from from to to, the ones
-// that started first at the front, and whether there are more than limit. Which occurrences are
+// CalendarObjectsBetween returns the objects of the given calendars, or of all when calendars is
+// nil, that can have something from from to to, the ones that started first at the front, and
+// whether there are more than limit. Which occurrences are
 // really in that time is internal/calendar's to say.
-func (tx *UserTx) CalendarObjectsBetween(ctx context.Context, from, to time.Time, limit int) (out []CalendarObject, more bool, err error) {
-	out, err = tx.calendarObjects(ctx, `first_at <= $3 AND (last_at IS NULL OR last_at >= $2) ORDER BY first_at, id LIMIT $4`, from, to, limit+1)
+func (tx *UserTx) CalendarObjectsBetween(ctx context.Context, calendars []ulid.ULID, from, to time.Time, limit int) (out []CalendarObject, more bool, err error) {
+	var in []string // NULL for all
+	if calendars != nil {
+		in = make([]string, len(calendars))
+		for i, c := range calendars {
+			in[i] = c.String()
+		}
+	}
+	out, err = tx.calendarObjects(ctx, `first_at <= $3 AND (last_at IS NULL OR last_at >= $2)
+		  AND ($5::text[] IS NULL OR calendar_id = ANY($5::text[])) ORDER BY first_at, id LIMIT $4`, from, to, limit+1, in)
 	if len(out) > limit {
 		return out[:limit], true, err
 	}

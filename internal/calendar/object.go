@@ -272,15 +272,39 @@ func zoneOf(raw []byte) string {
 		return ""
 	}
 	head = unfolded(head)
-	i := bytes.Index(bytes.ToUpper(head), []byte(";TZID="))
-	if i < 0 {
+	// Compared in place: an upper-case copy can have another length.
+	const param = ";TZID="
+	i := 0
+	for ; i+len(param) <= len(head); i++ {
+		if head[i] == ';' && bytes.EqualFold(head[i:i+len(param)], []byte(param)) {
+			break
+		}
+	}
+	if i+len(param) > len(head) {
 		return ""
 	}
-	v := head[i+len(";TZID="):]
+	v := head[i+len(param):]
 	if len(v) > 0 && v[0] == '"' {
 		v, _, _ = bytes.Cut(v[1:], []byte(`"`))
 	} else if end := bytes.IndexAny(v, ";:"); end >= 0 {
 		v = v[:end]
 	}
 	return string(bytes.TrimSpace(v))
+}
+
+// feedName is what a feed calls itself (RFC 7986 section 5.1, and what came before it).
+func feedName(raw []byte) (name string) {
+	done := errors.New("done")
+	_ = lines(raw, func(l line) error {
+		switch n := l.name(); {
+		case n == "BEGIN" && l.block() != "VCALENDAR":
+			return done // the calendar's own lines come first
+		case (n == "NAME" || n == "X-WR-CALNAME") && len(l.raw) <= longLine:
+			_, v, _ := bytes.Cut(l.raw, []byte(":"))
+			name = ical.Text(&ical.Property{Value: string(bytes.TrimSpace(unfolded(v)))}, 200)
+			return done
+		}
+		return nil
+	})
+	return name
 }

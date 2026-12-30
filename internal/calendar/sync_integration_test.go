@@ -124,7 +124,7 @@ func (f *fixture) january() string {
 	from, to := at(f.t, "2026-01-01"), at(f.t, "2026-02-01")
 	var out []string
 	f.tx(func(tx *store.UserTx) error {
-		all, _, err := tx.CalendarObjectsBetween(f.ctx, from, to, 1000)
+		all, _, err := tx.CalendarObjectsBetween(f.ctx, nil, from, to, 1000)
 		for _, o := range all {
 			raw, err := seal.OpenEvent(o.ID, o.RawCT)
 			if err != nil {
@@ -316,6 +316,27 @@ func TestSyncingWithALink(t *testing.T) {
 	want("an emptied calendar", open+end, "etag:4", 0, 2, "")
 }
 
+// One event with a start or an end far out does not cost the others.
+func TestAnEventOfAllTimes(t *testing.T) {
+	f := newFixture(t, store.CalendarServer, "pw")
+	f.srv.put("a", `"1"`, "a1")
+	for name, when := range map[string]string{
+		"b": "DTSTART:00010101T000000Z\r\nDTEND:99991231T235959Z", "c": "DTSTART:99991231T000000Z\r\nDURATION:P99999W",
+		"d": "DTSTART:20260105T000000Z\r\nDTEND:99991231T235959Z\r\nRRULE:FREQ=DAILY;UNTIL=99991231T235959Z", "e": "DTSTART:20260105T000000Z\r\nDTEND:19000101T000000Z",
+	} {
+		f.srv.put(name, `"1"`, name)
+		c := f.srv.events[home+name]
+		c.Raw = []byte(strings.Replace(string(c.Raw), "DTSTART:20260105T090000Z", when, 1))
+		f.srv.events[home+name] = c
+	}
+	if r, err := f.sync(); err != nil || r.Saved != 5 || r.Unreadable != 0 {
+		t.Errorf("%+v, %v", r, err)
+	}
+	if got := f.january(); !strings.HasPrefix(got, "a1 d") || !strings.HasSuffix(got, " e") || strings.Count(got, "d") != 27 {
+		t.Errorf("January has %q", got)
+	}
+}
+
 func TestACalendarHasALimit(t *testing.T) {
 	f := newFixture(t, store.CalendarServer, "pw")
 	f.srv.put("a", `"1"`, "a1")
@@ -397,6 +418,15 @@ func TestTheSchedule(t *testing.T) {
 			step("a long wait", 5*time.Hour, 0, "ok", "error "+DetailTooMany)
 			fail = nil
 			step("fits again", time.Hour, 1, "ok", "ok")
+
+			// What is in a calendar can't stop the server.
+			good := r.Sync
+			r.Sync = func(context.Context, ulid.ULID, store.CalendarAccount, store.Calendar) (Report, error) {
+				panic("index out of range")
+			}
+			step("a panic", gap, 0, "ok", "error "+DetailBroken)
+			r.Sync = good
+			step("and later", 6*time.Hour, 1, "ok", "ok")
 
 			// After a restart, what is not due waits.
 			r.next = nil

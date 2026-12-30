@@ -63,22 +63,23 @@ const (
 	whyDevCheck   = "checking the user's own accounts for new mail, which the app's refresh does"
 	whyDevResolve = "retrying or dismissing the user's own stuck changes and messages not imported, as the health panel does"
 	// Denials: so a stolen phone cannot persist, exfiltrate or lock the owner out.
-	whyDevUnsub   = "a one-click unsubscribe, sent only when a person confirms it"
-	whyDevAIOff   = "turning AI help off only takes a permission away"
-	whyDevAIAsk   = "asking a language model the person agreed to in a browser, within their daily limit; it changes nothing"
-	whyDevAIOn    = "agreeing to send mail to a language model outlives the device and is decided in a browser"
-	whyDevKeys    = "key and grant management is for a person in a browser: a device must never mint, widen or approve another credential"
-	whyDevPrivate = "operations with your private keys are for a person in a browser"
-	whyDevCreds   = "accounts, identities and their credentials are for a person in a browser"
-	whyDevOutlive = "it would outlive the device: a forward, an auto-reply or a standing filter is decided in a browser"
-	whyDevBypass  = "it bypasses a safeguard (quarantine) and is a person's decision in a browser"
-	whyDevPush    = "browser push registration; an app registers for notifications with AppDevice/setPush"
-	whyDevSetup   = "day-one setup reorganises the whole mailbox"
-	whyDevSelf    = "an app may sign ITSELF out, and no other session"
-	whyDevHold    = "approving an agent's held send or delete is for a person in a browser: a thief could release it"
-	whyDevTrust   = "trusting or refusing a correspondent's key is a person's decision in a browser"
-	whyDevPrivacy = "loosening remote-content protection outlives the device"
-	whyDevMarkers = "merging or separating contacts can carry a block or VIP marker to another address, which a device may not set directly"
+	whyDevUnsub    = "a one-click unsubscribe, sent only when a person confirms it"
+	whyDevAIOff    = "turning AI help off only takes a permission away"
+	whyDevAIAsk    = "asking a language model the person agreed to in a browser, within their daily limit; it changes nothing"
+	whyDevAIOn     = "agreeing to send mail to a language model outlives the device and is decided in a browser"
+	whyDevKeys     = "key and grant management is for a person in a browser: a device must never mint, widen or approve another credential"
+	whyDevPrivate  = "operations with your private keys are for a person in a browser"
+	whyDevCreds    = "accounts, identities and their credentials are for a person in a browser"
+	whyDevOutlive  = "it would outlive the device: a forward, an auto-reply or a standing filter is decided in a browser"
+	whyDevBypass   = "it bypasses a safeguard (quarantine) and is a person's decision in a browser"
+	whyDevPush     = "browser push registration; an app registers for notifications with AppDevice/setPush"
+	whyDevSetup    = "day-one setup reorganises the whole mailbox"
+	whyDevSelf     = "an app may sign ITSELF out, and no other session"
+	whyDevHold     = "approving an agent's held send or delete is for a person in a browser: a thief could release it"
+	whyDevTrust    = "trusting or refusing a correspondent's key is a person's decision in a browser"
+	whyDevPrivacy  = "loosening remote-content protection outlives the device"
+	whyDevCalendar = "the app has no calendar in this release"
+	whyDevMarkers  = "merging or separating contacts can carry a block or VIP marker to another address, which a device may not set directly"
 )
 
 // devicePolicies is the device table: one line for EVERY method whose key line
@@ -152,6 +153,13 @@ var devicePolicies = map[string]deviceDecision{
 	"AddressBookAccount/get":       deviceDeny(whyDevCreds),
 	"AddressBookAccount/changes":   deviceDeny(whyDevCreds),
 	"AddressBookAccount/set":       deviceDeny(whyDevCreds),
+	"CalendarAccount/get":          deviceDeny(whyDevCreds),
+	"CalendarAccount/changes":      deviceDeny(whyDevCreds),
+	"CalendarAccount/set":          deviceDeny(whyDevCreds),
+	"Calendar/get":                 deviceDeny(whyDevCalendar),
+	"Calendar/changes":             deviceDeny(whyDevCalendar),
+	"Calendar/set":                 deviceDeny(whyDevCalendar),
+	"CalendarEvent/between":        deviceDeny(whyDevCalendar),
 
 	// --- Denied in increment 1 ------------------------------------------------
 	"ApiKey/get":              deviceDeny(whyDevKeys),

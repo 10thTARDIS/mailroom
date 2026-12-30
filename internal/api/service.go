@@ -317,6 +317,8 @@ const (
 	capWebhooks = "urn:mailroom:webhooks"
 	// capDisposable is disposable addresses (ADR-084). Absent from an API key's session.
 	capDisposable = "urn:mailroom:disposableaddresses"
+	// capCalendars is the person's own calendars (ADR-085). capCalendar is invitations.
+	capCalendars = "urn:mailroom:calendars"
 )
 
 // maxRequestBytes caps the POST /jmap body (advertised as maxSizeRequestObject).
@@ -404,6 +406,7 @@ type API struct {
 	// returns notImplemented rather than storing an unsealed secret.
 	accountSecrets AccountSecrets
 	addressBooks   AddressBookConnector
+	calendars      CalendarConnector
 	previews       addressBookPreviews
 	// accountDialer validates a new/changed account by dialing its IMAP server.
 	// Nil means "use onboarding's production sync.Dial"; tests inject a fake.
@@ -778,6 +781,13 @@ func New(st *store.Store, opts ...Option) *API {
 		"AddressBook/lostEdits":         a.addressBookLostEdits,
 		"AddressBook/applyLostEdit":     a.addressBookApplyLostEdit,
 		"AddressBook/dismissLostEdit":   a.addressBookDismissLostEdit,
+		"CalendarAccount/get":           a.calendarAccountGet,
+		"CalendarAccount/changes":       a.calendarAccountChanges,
+		"CalendarAccount/set":           a.calendarAccountSet,
+		"Calendar/get":                  a.calendarGet,
+		"Calendar/changes":              a.calendarChanges,
+		"Calendar/set":                  a.calendarSet,
+		"CalendarEvent/between":         a.calendarEventBetween,
 		"SenderStats/get":               a.senderStatsGet,
 		"FollowUp/get":                  a.followUpGet,
 		"FollowUp/set":                  a.followUpSet,

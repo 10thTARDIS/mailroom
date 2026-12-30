@@ -4,6 +4,7 @@ package calendar
 
 import (
 	"context"
+	"time"
 
 	"github.com/oklog/ulid/v2"
 
@@ -27,24 +28,47 @@ func (c *Connector) Discover(ctx context.Context, server, username, password str
 	return cl.Discover(ctx)
 }
 
-// Try reads a link once, to say at once whether it leads to a calendar.
-func (c *Connector) Try(ctx context.Context, link string) (events int, err error) {
+// Try reads a link once, to say at once whether it leads to a calendar, and what that calls
+// itself, which can be nothing.
+func (c *Connector) Try(ctx context.Context, link string) (name string, err error) {
 	feed, err := c.Transport.ReadLink(ctx, link, "")
 	if err != nil {
-		return 0, err
+		return "", err
 	}
-	all, err := split(feed.Body)
-	return len(all), err
+	if _, err := split(feed.Body); err != nil {
+		return "", err
+	}
+	return feedName(feed.Body), nil
+}
+
+// SealSecret seals the password or the link of an account.
+func (c *Connector) SealSecret(ctx context.Context, user, account ulid.ULID, secret string) ([]byte, error) {
+	seal, err := NewSealer(ctx, c.Keys, user)
+	if err != nil {
+		return nil, err
+	}
+	defer seal.Close()
+	return seal.SealSecret(account, secret)
+}
+
+// OpenSecret opens it.
+func (c *Connector) OpenSecret(ctx context.Context, user ulid.ULID, a store.CalendarAccount) (string, error) {
+	seal, err := NewSealer(ctx, c.Keys, user)
+	if err != nil {
+		return "", err
+	}
+	defer seal.Close()
+	return seal.OpenSecret(a.ID, a.SecretCT)
+}
+
+// Window is ReadWindow with this server's keys.
+func (c *Connector) Window(ctx context.Context, tx *store.UserTx, user ulid.ULID, calendars []ulid.ULID, from, to time.Time, reader *time.Location) (Window, error) {
+	return ReadWindow(ctx, tx, c.Keys, user, calendars, from, to, reader)
 }
 
 // Sync brings the copy of one calendar of a in line with where it comes from.
 func (c *Connector) Sync(ctx context.Context, st *store.Store, user ulid.ULID, a store.CalendarAccount, calendar store.Calendar) (Report, error) {
-	seal, err := NewSealer(ctx, c.Keys, user)
-	if err != nil {
-		return Report{}, err
-	}
-	secret, err := seal.OpenSecret(a.ID, a.SecretCT)
-	seal.Close()
+	secret, err := c.OpenSecret(ctx, user, a)
 	if err != nil {
 		return Report{}, err
 	}

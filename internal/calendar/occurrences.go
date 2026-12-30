@@ -13,7 +13,12 @@ import (
 // MaxOccurrences is how many occurrences of one event a window may have.
 const MaxOccurrences = 1000
 
-const maxText = 500
+const (
+	maxText = 500
+	// maxLength is how long one event can be. A Duration ends at 292 years, and what is added to
+	// it must still fit.
+	maxLength = 100 * 366 * 24 * time.Hour
+)
 
 // Occurrence is one time that an event happens.
 type Occurrence struct {
@@ -131,9 +136,9 @@ func length(c *ical.Component, start ical.Wall, zones *ical.Zones, reader *time.
 		d, _ = ical.ParseDuration(p.Value)
 	}
 	if start.IsDate {
-		return max(d.Truncate(24*time.Hour), 24*time.Hour)
+		return min(max(d.Truncate(24*time.Hour), 24*time.Hour), maxLength)
 	}
-	return max(d, 0)
+	return min(max(d, 0), maxLength)
 }
 
 // times gives the starts of an event that can touch the window, and maybe some around it.

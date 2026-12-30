@@ -216,7 +216,7 @@ func (s *syncRun) keep(ctx context.Context, href, etag string, raw []byte) error
 		o.ID = store.NewULID()
 	}
 	if cal, err := ical.Parse(raw); err == nil {
-		if first, last, ok := Span(cal); ok {
+		if first, last, ok := Span(cal); ok && (last == nil || !last.Before(first)) {
 			o.First, o.Last = &first, last
 		}
 		if events := cal.ChildrenNamed("VEVENT"); len(events) > 0 {

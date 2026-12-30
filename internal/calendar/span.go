@@ -38,6 +38,9 @@ func Span(cal *ical.Component) (first time.Time, last *time.Time, ok bool) {
 			continue
 		}
 		long := wallLength(c, start, zones)
+		if long > maxLength { // more than Occurrences follows, or than can be added up
+			long, endless = maxLength, true
+		}
 		cover(start.Time, start.Time.Add(long))
 		for _, p := range c.Props("RDATE") {
 			for _, w := range zones.List(p) {
@@ -68,7 +71,7 @@ func Span(cal *ical.Component) (first time.Time, last *time.Time, ok bool) {
 // wallLength is at least as long as the event is: its start and its end can be in two zones.
 func wallLength(c *ical.Component, start ical.Wall, zones *ical.Zones) time.Duration {
 	if end, ok := zones.Read(c.Prop("DTEND")); ok {
-		return max(end.Time.Sub(start.Time), 0) + 2*slack
+		return min(max(end.Time.Sub(start.Time), 0), 2*maxLength) + 2*slack
 	}
 	var d time.Duration
 	if p := c.Prop("DURATION"); p != nil {
