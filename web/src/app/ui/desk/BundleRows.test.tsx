@@ -145,7 +145,7 @@ describe("BundleHeldRow", () => {
     flushSync(() =>
       root.render(<BundleHeldRow sectionKey="s/B" name="Letters" held={12} until="2026-12-04T17:00:00Z" onShow={onShow} />),
     );
-    expect(host.textContent).toContain("12 messages in Letters wait until Friday");
+    expect(host.textContent).toContain("Letters: 12 messages wait until Friday");
     const b = host.querySelector("button") as HTMLButtonElement;
     expect(b.textContent).toBe("Show now");
     expect(host.querySelector(`#${b.getAttribute("aria-describedby")}`)?.textContent).toContain("Letters");
@@ -159,6 +159,6 @@ describe("BundleHeldRow", () => {
 
   it("doesn't name a time it doesn't have", () => {
     flushSync(() => root.render(<BundleHeldRow sectionKey="s/B" name="Letters" held={1} until={null} onShow={async () => true} />));
-    expect(host.textContent).toContain("1 message in Letters is waiting");
+    expect(host.textContent).toContain("Letters: 1 message is waiting");
   });
 });

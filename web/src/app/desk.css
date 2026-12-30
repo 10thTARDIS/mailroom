@@ -1988,7 +1988,6 @@ html[data-row-layout="multiLine"] .desk-preview {
   white-space: nowrap;
 }
 .bundle-held-text {
-  color: var(--fg-muted);
   font-size: 0.9286rem;
   overflow: hidden;
   display: -webkit-box;

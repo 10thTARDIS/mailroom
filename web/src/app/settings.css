@@ -922,6 +922,12 @@
   margin: 8px 0;
 }
 .quiet-hours-days legend { width: 100%; padding: 0; margin-bottom: 2px; }
+/* When a bundle's mail comes in (ADR-083): the same fields as quiet hours. */
+.bundle-time,
+.bundle-time fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.bundle-time { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 8px 0; }
+.bundle-time > legend { padding: 0; }
+.bundle-time .field { max-width: 100%; }
 
 /* Senders (#59) and the clean-up list (#53): one sender per line, name then
    address then what applies, with its buttons at the end — wrapping rather

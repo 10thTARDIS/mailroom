@@ -161,10 +161,11 @@ export function BundleHeldRow({
   return (
     <div className="bundle-head bundle-held">
       <span className="bundle-held-text" id={id}>
+        {/* On screen the tab or the heading above says which bundle. */}
+        <span className="visually-hidden">{name}: </span>
         {at === null
-          ? tCount("bundle.held", held, { name })
+          ? tCount("bundle.held", held)
           : tCount("bundle.heldUntil", held, {
-              name,
               when: formatDate(at, { weekday: "long", hour: "numeric", minute: "2-digit" }),
             })}
       </span>
