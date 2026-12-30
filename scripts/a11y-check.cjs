@@ -8747,6 +8747,20 @@ async function savedSearchSet(page, args) {
   return got[1];
 }
 
+/** The saved searches as the server has them. */
+async function savedSearches(page) {
+  return page.evaluate(async () => {
+    const sess = await (await fetch("/jmap/session", { credentials: "include" })).json();
+    const res = await fetch(sess.apiUrl, {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ using: ["urn:ietf:params:jmap:core", "urn:mailroom:savedsearches"], methodCalls: [["SavedSearch/get", { ids: null }, "s"]] }),
+    });
+    return (await res.json()).methodResponses[0][1].list;
+  });
+}
+
 let inboxSearchIds = [];
 
 /** Puts four saved searches in the Inbox, or takes them away. */
@@ -8792,6 +8806,14 @@ async function inboxSearchesAreKept(page) {
   await page.keyboard.press("Enter");
   const arranged = (b) => b.length === 4 && b[0].name === "Fixtures" && !b[0].open && b[1].name === "Compiler notes" && b[1].rows === 1;
   await untilBlocks(page, "moved and folded", arranged);
+  // The screen shows it before the server has it, and a reload cancels a request that is
+  // still on its way.
+  const stored = () => savedSearches(page).then((all) => all.map((v) => [v.name, v.inboxPosition, v.isInboxCollapsed]));
+  await until("INBOXSEARCHES moved and folded on the server", 20000, async () => {
+    const all = await stored();
+    const of = (name) => all.find((v) => v[0] === name) || [];
+    return of("Fixtures")[2] === true && of("Fixtures")[1] < of("Compiler notes")[1];
+  }, 21, async () => JSON.stringify(await stored()));
   await load(page, "#/inbox/all");
   await untilBlocks(page, "still moved and folded after a reload", arranged);
 
