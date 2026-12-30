@@ -141,11 +141,11 @@ func (tx *UserTx) FinishCalendarSync(ctx context.Context, calendar ulid.ULID, to
 	})
 }
 
-// CalendarObjectsBetween returns the objects of the given calendars, or of all when calendars is
-// nil, that can have something from from to to, the ones that started first at the front, and
-// whether there are more than limit. Which occurrences are
-// really in that time is internal/calendar's to say.
-func (tx *UserTx) CalendarObjectsBetween(ctx context.Context, calendars []ulid.ULID, from, to time.Time, limit int) (out []CalendarObject, more bool, err error) {
+// CalendarObjectsBetween gives each the objects of the given calendars, or of all when calendars
+// is nil, that can have something from from to to, the ones that started first at the front, until
+// it says false. They come one at a time, as all of them can be more than fits in memory. Which
+// occurrences are really in that time is internal/calendar's to say. each must not use tx.
+func (tx *UserTx) CalendarObjectsBetween(ctx context.Context, calendars []ulid.ULID, from, to time.Time, each func(CalendarObject) (bool, error)) error {
 	var in []string // NULL for all
 	if calendars != nil {
 		in = make([]string, len(calendars))
@@ -153,12 +153,25 @@ func (tx *UserTx) CalendarObjectsBetween(ctx context.Context, calendars []ulid.U
 			in[i] = c.String()
 		}
 	}
-	out, err = tx.calendarObjects(ctx, `first_at <= $3 AND (last_at IS NULL OR last_at >= $2)
-		  AND ($5::text[] IS NULL OR calendar_id = ANY($5::text[])) ORDER BY first_at, id LIMIT $4`, from, to, limit+1, in)
-	if len(out) > limit {
-		return out[:limit], true, err
+	rows, err := tx.tx.Query(ctx, calendarObjectColumns+` WHERE user_id = $1 AND first_at <= $3 AND (last_at IS NULL OR last_at >= $2)
+		  AND ($4::text[] IS NULL OR calendar_id = ANY($4::text[])) ORDER BY first_at, id`, tx.userID.String(), from, to, in)
+	if err != nil {
+		return fmt.Errorf("store: read calendar objects: %w", err)
 	}
-	return out, false, err
+	defer rows.Close()
+	for rows.Next() {
+		o, err := scanCalendarObject(rows)
+		if err != nil {
+			return fmt.Errorf("store: read calendar objects: %w", err)
+		}
+		if more, err := each(o); err != nil || !more {
+			return err
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("store: read calendar objects: %w", err)
+	}
+	return nil
 }
 
 // CalendarObjectsOfUID returns the copies of one event: the same one can be in several calendars.
@@ -175,23 +188,26 @@ func (tx *UserTx) GetCalendarObject(ctx context.Context, id ulid.ULID) (Calendar
 	return out[0], true, nil
 }
 
+const calendarObjectColumns = `SELECT id, calendar_id, href, uid, etag, raw_ct, first_at, last_at, NOT is_event FROM app.calendar_objects`
+
+func scanCalendarObject(row pgx.CollectableRow) (o CalendarObject, err error) {
+	var id, calendar string
+	if err = row.Scan(&id, &calendar, &o.Href, &o.UID, &o.ETag, &o.RawCT, &o.First, &o.Last, &o.NotEvent); err != nil {
+		return o, err
+	}
+	if o.ID, err = ulid.Parse(id); err == nil {
+		o.Calendar, err = ulid.Parse(calendar)
+	}
+	return o, err
+}
+
 // calendarObjects reads the objects that where picks. $1 is the user.
 func (tx *UserTx) calendarObjects(ctx context.Context, where string, args ...any) ([]CalendarObject, error) {
-	rows, err := tx.tx.Query(ctx, `SELECT id, calendar_id, href, uid, etag, raw_ct, first_at, last_at
-		  FROM app.calendar_objects WHERE user_id = $1 AND `+where, append([]any{tx.userID.String()}, args...)...)
+	rows, err := tx.tx.Query(ctx, calendarObjectColumns+` WHERE user_id = $1 AND `+where, append([]any{tx.userID.String()}, args...)...)
 	if err != nil {
 		return nil, fmt.Errorf("store: read calendar objects: %w", err)
 	}
-	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (o CalendarObject, err error) {
-		var id, calendar string
-		if err = row.Scan(&id, &calendar, &o.Href, &o.UID, &o.ETag, &o.RawCT, &o.First, &o.Last); err != nil {
-			return o, err
-		}
-		if o.ID, err = ulid.Parse(id); err == nil {
-			o.Calendar, err = ulid.Parse(calendar)
-		}
-		return o, err
-	})
+	out, err := pgx.CollectRows(rows, scanCalendarObject)
 	if err != nil {
 		return nil, fmt.Errorf("store: read calendar objects: %w", err)
 	}

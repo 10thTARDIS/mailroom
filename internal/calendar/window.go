@@ -18,11 +18,11 @@ import (
 const (
 	// MaxWindow is the longest time that can be asked for at once.
 	MaxWindow = 100 * 24 * time.Hour
-	// maxObjects and maxEvents bound an answer, and maxWindowWork the time it takes: a
-	// subscription can be made to be slow.
-	maxObjects    = 5000
-	maxEvents     = 5000
-	maxWindowWork = 5 * time.Second
+	// maxEvents bounds an answer, and the others what it takes to give it: a subscription can be
+	// made to be slow, or large.
+	maxEvents      = 5000
+	maxWindowBytes = 64 << 20
+	maxWindowWork  = 5 * time.Second
 )
 
 // Event is an occurrence with the calendar and the object that it is in.
@@ -45,42 +45,35 @@ func ReadWindow(ctx context.Context, tx *store.UserTx, keys crypto.KeyProvider, 
 	if !from.Before(to) || to.Sub(from) > MaxWindow {
 		return Window{}, fmt.Errorf("calendar: a window of %v", to.Sub(from))
 	}
-	objects, more, err := tx.CalendarObjectsBetween(ctx, calendars, from, to, maxObjects)
-	if err != nil {
-		return Window{}, err
-	}
-	out := Window{Incomplete: more}
-	if len(objects) == 0 {
-		return out, nil
-	}
 	seal, err := NewSealer(ctx, keys, user)
 	if err != nil {
 		return Window{}, err
 	}
 	defer seal.Close()
-	stop := time.Now().Add(maxWindowWork)
-	for _, o := range objects {
-		if err := ctx.Err(); err != nil {
-			return Window{}, err
-		}
-		if time.Now().After(stop) || len(out.Events) >= maxEvents {
+	var out Window
+	stop, bytes := time.Now().Add(maxWindowWork), 0
+	if err := tx.CalendarObjectsBetween(ctx, calendars, from, to, func(o store.CalendarObject) (bool, error) {
+		if bytes += len(o.RawCT); bytes > maxWindowBytes || len(out.Events) >= maxEvents || time.Now().After(stop) {
 			out.Incomplete = true
-			break
+			return false, nil
 		}
 		raw, err := seal.OpenEvent(o.ID, o.RawCT)
 		if err != nil {
-			return Window{}, err
+			return false, err
 		}
 		cal, err := ical.Parse(raw)
 		if err != nil { // it could be read when it was stored
 			out.Incomplete = true
-			continue
+			return true, nil
 		}
 		res := Occurrences(cal, from, to, reader)
 		out.Incomplete = out.Incomplete || res.Incomplete
 		for _, x := range res.Occurrences {
 			out.Events = append(out.Events, Event{Occurrence: x, Calendar: o.Calendar, Object: o.ID})
 		}
+		return true, nil
+	}); err != nil {
+		return Window{}, err
 	}
 	if len(out.Events) > maxEvents {
 		out.Events, out.Incomplete = out.Events[:maxEvents], true

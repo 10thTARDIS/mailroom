@@ -19,7 +19,6 @@ import (
 	"github.com/oklog/ulid/v2"
 
 	"mailroom/internal/carddav"
-	"mailroom/internal/ical"
 	"mailroom/internal/store"
 )
 
@@ -116,27 +115,11 @@ func (f *fixture) want(name string, saved, removed int, events string) {
 
 func (f *fixture) january() string {
 	f.t.Helper()
-	seal, err := NewSealer(f.ctx, fixedKey{}, f.user)
-	if err != nil {
-		f.t.Fatal(err)
-	}
-	defer seal.Close()
-	from, to := at(f.t, "2026-01-01"), at(f.t, "2026-02-01")
 	var out []string
 	f.tx(func(tx *store.UserTx) error {
-		all, _, err := tx.CalendarObjectsBetween(f.ctx, nil, from, to, 1000)
-		for _, o := range all {
-			raw, err := seal.OpenEvent(o.ID, o.RawCT)
-			if err != nil {
-				return err
-			}
-			cal, err := ical.Parse(raw)
-			if err != nil {
-				return err
-			}
-			for _, x := range Occurrences(cal, from, to, time.UTC).Occurrences {
-				out = append(out, x.Summary)
-			}
+		w, err := ReadWindow(f.ctx, tx, fixedKey{}, f.user, nil, at(f.t, "2026-01-01"), at(f.t, "2026-02-01"), time.UTC)
+		for _, e := range w.Events {
+			out = append(out, e.Summary)
 		}
 		return err
 	})
@@ -335,6 +318,27 @@ func TestAnEventOfAllTimes(t *testing.T) {
 	if got := f.january(); !strings.HasPrefix(got, "a1 d") || !strings.HasSuffix(got, " e") || strings.Count(got, "d") != 27 {
 		t.Errorf("January has %q", got)
 	}
+}
+
+// A calendar can hold far more than one answer may load.
+func TestAWindowHasALimit(t *testing.T) {
+	f := newFixture(t, store.CalendarServer, "pw")
+	for i := range 300 {
+		f.srv.put(fmt.Sprintf("%03d", i), `"1"`, "x")
+		c := f.srv.events[home+fmt.Sprintf("%03d", i)]
+		c.Raw = []byte(strings.Replace(string(c.Raw), "SUMMARY", strings.Repeat("X-A:"+strings.Repeat("a", 10_000)+"\r\n", 25)+"SUMMARY", 1))
+		f.srv.events[home+fmt.Sprintf("%03d", i)] = c
+	}
+	if r, err := f.sync(); err != nil || r.Saved != 300 {
+		t.Fatalf("%+v, %v", r, err)
+	}
+	f.tx(func(tx *store.UserTx) error {
+		w, err := ReadWindow(f.ctx, tx, fixedKey{}, f.user, nil, at(t, "2026-01-01"), at(t, "2026-02-01"), time.UTC)
+		if n := len(w.Events); !w.Incomplete || n < 200 || n > 268 {
+			t.Errorf("%d events, incomplete %v", n, w.Incomplete)
+		}
+		return err
+	})
 }
 
 func TestACalendarHasALimit(t *testing.T) {

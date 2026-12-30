@@ -62,11 +62,10 @@ func (f calendarFixture) between(from, to string) string {
 	f.t.Helper()
 	var out []string
 	f.in(func(tx *UserTx) error {
-		all, _, err := tx.CalendarObjectsBetween(f.ctx, nil, *day(f.t, from), *day(f.t, to), 100)
-		for _, o := range all {
+		return tx.CalendarObjectsBetween(f.ctx, nil, *day(f.t, from), *day(f.t, to), func(o CalendarObject) (bool, error) {
 			out = append(out, o.UID)
-		}
-		return err
+			return true, nil
+		})
 	})
 	return strings.Join(out, " ")
 }
@@ -255,15 +254,24 @@ func TestCalendarObjectsAndTheirChangeRows(t *testing.T) {
 		}
 	}
 	f.in(func(tx *UserTx) error {
-		some, more, err := tx.CalendarObjectsBetween(f.ctx, nil, *day(t, "2026-06-02"), *day(t, "2026-06-03"), 1)
-		if len(some) != 1 || !more {
-			t.Errorf("one of two: %d, more %v", len(some), more)
+		seen, stop := 0, errors.New("stop")
+		look := func(more bool, err error) error {
+			seen = 0
+			return tx.CalendarObjectsBetween(f.ctx, nil, *day(t, "2026-06-02"), *day(t, "2026-06-03"), func(CalendarObject) (bool, error) {
+				seen++
+				return more, err
+			})
 		}
-		all, more, _ := tx.CalendarObjectsBetween(f.ctx, nil, *day(t, "2026-06-02"), *day(t, "2026-06-03"), 2)
-		if len(all) != 2 || more {
-			t.Errorf("two of two: %d, more %v", len(all), more)
+		if err := look(false, nil); err != nil || seen != 1 {
+			t.Errorf("stopped at the first: %d, %v", seen, err)
 		}
-		return err
+		if err := look(true, stop); !errors.Is(err, stop) || seen != 1 {
+			t.Errorf("an error at the first: %d, %v", seen, err)
+		}
+		if err := look(true, nil); err != nil || seen != 2 {
+			t.Errorf("not stopped: %d, %v", seen, err)
+		}
+		return nil
 	})
 	if c := f.calendars(acct.ID)[homeCal]; c.Unreadable != 1 {
 		t.Errorf("unreadable = %d, want 1", c.Unreadable)
@@ -342,8 +350,11 @@ func TestCalendarObjectsOfAnotherUser(t *testing.T) {
 	mine := CalendarObject{ID: NewULID(), Href: homeCal + "1.ics", UID: "same", RawCT: []byte{1}, First: day(t, "2026-06-01"), Last: day(t, "2026-06-02")}
 	f.in(func(tx *UserTx) error { return tx.ChangeCalendarObjects(f.ctx, home, []CalendarObject{mine}, nil) })
 	if err := f.s.UserTx(f.ctx, f.bID, func(tx *UserTx) error {
-		if all, _, err := tx.CalendarObjectsBetween(f.ctx, nil, *day(t, "2026-06-01"), *day(t, "2026-06-02"), 10); err != nil || slices.ContainsFunc(all, func(o CalendarObject) bool { return o.ID == mine.ID }) {
-			t.Errorf("the other user's window: %+v, %v", all, err)
+		if err := tx.CalendarObjectsBetween(f.ctx, nil, *day(t, "2026-06-01"), *day(t, "2026-06-02"), func(o CalendarObject) (bool, error) {
+			t.Errorf("the other user's window has %+v", o)
+			return true, nil
+		}); err != nil {
+			t.Error(err)
 		}
 		if all, err := tx.CalendarObjectsOfUID(f.ctx, "same"); err != nil || len(all) != 0 {
 			t.Errorf("by UID: %+v, %v", all, err)
