@@ -220,6 +220,8 @@ var devicePolicies = map[string]deviceDecision{
 	"Contact/merge":              deviceDeny(whyDevMarkers),
 	"ContactFile/preview":        deviceDeny(whyDevMarkers),
 	"ContactFile/import":         deviceDeny(whyDevMarkers),
+	"RuleFile/preview":           deviceDeny(whyDevSetup),
+	"RuleFile/import":            deviceDeny(whyDevSetup),
 	"Contact/separate":           deviceDeny(whyDevMarkers),
 	"ContactGroup/set":           deviceDeny(whyDevMarkers),
 	"ContactGroup/get":           deviceAllow(whyDevRead),

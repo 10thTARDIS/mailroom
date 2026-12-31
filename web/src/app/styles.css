@@ -2598,8 +2598,18 @@ kbd {
    blast-radius panel does not fit the 420px used for short menus. */
 .sheet-wide { width: min(760px, calc(100vw - 32px)); max-height: 80vh; }
 
-.rule-list-header { padding: 10px 16px 0; }
+.rule-list-header { padding: 10px 16px 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .rule-list { list-style: none; margin: 0; padding: 0 8px; }
+/* Filters from Gmail (RuleFile.tsx). */
+.rule-file { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px 16px; overflow-wrap: anywhere; }
+.settings-page .rule-file { padding-inline: 0; }
+.rule-file h5 { font-size: 1rem; margin: 0; }
+.rule-file h6 { font-size: 0.9375rem; margin: 0; }
+.rule-file p { margin: 0; }
+.rule-file ul { margin: 0; padding-inline-start: 1.25rem; }
+.rule-file li { padding-block: 0.25rem; }
+.rule-file li > span { display: block; }
+.rule-file input[type="file"] { max-width: 100%; }
 .rule-list > li { border-bottom: 1px solid var(--border); }
 .rule-list > li:last-child { border-bottom: 0; }
 /* A disabled rule is dimmed, not hidden: it is still in the evaluation order,

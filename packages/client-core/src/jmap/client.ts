@@ -44,6 +44,7 @@ import type {
   AddressBook,
   AddressBookAccount,
   ContactFileAnswer,
+  RuleFileAnswer,
   AddressBookPreview,
   AddressBookQuestion,
   DeletedCard,
@@ -1724,6 +1725,16 @@ export class JmapClient {
         ...(start ? { refresh: true } : {}),
         ...(start && what === "import" ? { onePerson } : {}),
       });
+    } catch {
+      return null;
+    }
+  }
+
+  /** What the filters of a Gmail export would become, or with `import` become. Null
+   * when unreachable, or when the upload is gone. */
+  async ruleFile(what: "preview" | "import", blobId: Id): Promise<RuleFileAnswer | null> {
+    try {
+      return await this.call<RuleFileAnswer>(`RuleFile/${what}`, { accountId: this.accountId, blobId });
     } catch {
       return null;
     }

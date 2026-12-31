@@ -82,7 +82,7 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 | Spell check | Browser-native to start | shipped (v1.0.0) |
 | Grammar / style assist | T2 optional (ADR-068) | shipped (v2.4.0) |
 | Smart-reply / smart-compose | T2 optional (ADR-068). Suggested replies shipped; completing text while typing waits for a speed measurement | v2 (partial — suggested replies shipped in v2.4.0) — #358 |
-| Large-attachment handling (link instead of attach) | | v2.9 — #640 |
+| Large-attachment handling (link instead of attach) | Left out for now: people share a link from the file service they have, and Mailroom stores no files for others | later in 2.x, if at all — #640 |
 | Markdown compose | Own renderer, documented subset; source stays the text part (hostile-content §2.9) | shipped (v1.15.0) |
 | Dictation | Platform-native (native apps) | own schedule — #5 |
 
@@ -210,7 +210,7 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 | Conflict resolution | Intent-delta model (spec §4a) | shipped (v1.0.0) |
 | Backup / export (mbox / eml / maildir) | Export format defined v1.0; ships v1.x. **Narrower than planned: maildir + JSON sidecars only** — mbox deliberately rejected (see §8's export row) | shipped (v1.53.0) |
 | Bulk archive import (mbox/maildir/Takeout) | See §1 — day-one archive ingest | shipped (v1.0.0) |
-| Import from other clients (migration assistants) | Contacts from a vCard or CSV file, with a preview (ADR-086). The rest is to be decided | in progress (v2.9) — #641 |
+| Import from other clients (migration assistants) | Contacts from a vCard or CSV file (ADR-086), and filters from a Gmail export (ADR-087), each with a preview. Filters of other programs, signatures and mail archives are left out | v2.9 — #641 |
 
 ## 11. Clients & platforms
 
@@ -296,7 +296,7 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 - **[v0.4] 0.5 (daily-driver, single-operator):** single user, real accounts; read/search/label/reply/archive; no ML, no crypto, no multi-user UI — but multi-user data model, isolation, content-hash identity, and change log from day one. Dogfooding gate before everything below.
 - **v1.0 (MVP + intelligence):** multi-account sync + unified inbox + threading; **bulk archive import (mbox/maildir/Takeout)**; hybrid labels (IMAP-sync default, persisted keyword map); typo-tolerant full-text search (+ reindex op); alias-aware compose/reply + server-side From validation; delayed-submission engine (Undo Send); **outbound ledger + DSN pipeline**; T0 rules + T1 explainable priority inbox + label suggestions + online learning + **model snapshots/eval harness**; internal contacts; multi-user + isolation (with CI negative tests); security baseline incl. **index-volume encryption + restore drill**; Gmail-like web + PWA + web push (the triage filter is not built; see §9) + account health panel; **RFC 8620/8621-conformant documented API**.
 - **v1.x:** PGP (+S/MIME if cost accepted) + WKD key authority + Autocrypt + key pages; MCP server + scoped keys (hardened defaults); ManageSieve filter/vacation editing; **archive cleanup assistant**; live Gmail IMAP (operator OAuth); snooze/mute/pin; attachment-text search; saved searches; send-later UI; signatures/templates; unsubscribe detection; sender-auth display; image proxy; data export.
-- **v2:** optional LLM features; CardDAV contacts sync and Google contacts; bundles and digests; one-click unsubscribe; semantic search; saved searches in the Inbox; actionable notifications; webhooks; then scheduled bundles and disposable addresses (v2.7), the calendar (v2.8), large attachments as links and import helpers (v2.9).
+- **v2:** optional LLM features; CardDAV contacts sync and Google contacts; bundles and digests; one-click unsubscribe; semantic search; saved searches in the Inbox; actionable notifications; webhooks; then scheduled bundles and disposable addresses (v2.7), the calendar (v2.8), contacts and Gmail filters from a file (v2.9).
 - **v3:** shared mailboxes/delegation; S/MIME; hardware-key PGP; DNS OPENPGPKEY; SCIM; JMAP upstream.
 - **Own schedule:** the native iOS and Android apps (offline), and the desktop app (ADR-082).
 - **Not planned:** POP3, Exchange/EWS/ActiveSync, being a junk filter (ADR-064: Mailroom never replaces the provider's filter, but can add a junk placement of its own once junk learning has measured itself right), being a mail server, CLI client, full team-collaboration suite, full calendar app (all revisitable if demand appears).

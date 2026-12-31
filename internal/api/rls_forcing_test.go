@@ -61,14 +61,16 @@ var crossUserProbedMethods = map[string]bool{
 	"Label/changes": true,
 	"Label/set":     true,
 
-	"Rule/get":     true,
-	"Rule/query":   true,
-	"Rule/changes": true,
-	"Rule/set":     true,
-	"Rule/preview": true,
-	"Rule/induce":  true,
-	"Rule/tighten": true,
-	"Rule/apply":   true,
+	"Rule/get":         true,
+	"Rule/query":       true,
+	"Rule/changes":     true,
+	"Rule/set":         true,
+	"Rule/preview":     true,
+	"Rule/induce":      true,
+	"Rule/tighten":     true,
+	"Rule/apply":       true,
+	"RuleFile/preview": true,
+	"RuleFile/import":  true,
 
 	// #202: remembered "load this sender's images" grants. The leak that matters is
 	// A learning WHICH senders B trusts — a list of the correspondents someone has

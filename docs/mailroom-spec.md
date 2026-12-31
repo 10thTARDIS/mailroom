@@ -362,7 +362,7 @@ Per-account: sync lag seconds, IDLE connection state, action-queue depth, writeb
 
 **1.x — v1-line features:** PGP sign/verify/encrypt (server-side keys) + **WKD key authority** + Autocrypt + key pages (+ S/MIME if its cost is accepted, §9); **ManageSieve filter + vacation-responder editing**; **archive cleanup assistant** (triage-clustered bulk actions to tame large imports); **live Gmail IMAP via OAuth** (operator-owned OAuth client — see §18); snooze/mute/pin polish; attachment-text search; MCP server + scoped API keys (hardened defaults, §13a); per-identity signatures/templates; send-later UI; saved searches/smart folders; per-user data export (format already defined, §10).
 
-**2.x:** optional LLM (Ollama) features (summaries, translation, smart reply, NL search, task/date extraction; ADR-068); **CardDAV contacts sync** (Nextcloud/Apple/Google; ADR-066); one-click + bulk unsubscribe; semantic search; scheduled bundles and disposable addresses (v2.7); the calendar: CalDAV sync and a view beside mail (v2.8); large attachments as links and import helpers (v2.9).
+**2.x:** optional LLM (Ollama) features (summaries, translation, smart reply, NL search, task/date extraction; ADR-068); **CardDAV contacts sync** (Nextcloud/Apple/Google; ADR-066); one-click + bulk unsubscribe; semantic search; scheduled bundles and disposable addresses (v2.7); the calendar: CalDAV sync and a view beside mail (v2.8); contacts and Gmail filters from a file (v2.9).
 
 **3.x:** shared mailboxes/delegation; S/MIME; hardware-key PGP; DNS `OPENPGPKEY` publishing; SCIM; JMAP as an upstream protocol. The optional Python `mailroom-trainer` is not planned: no quality ceiling has been shown.
 

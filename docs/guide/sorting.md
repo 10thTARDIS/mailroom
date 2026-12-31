@@ -74,6 +74,25 @@ Rules run in order, lowest **Order** number first.
 - A rule limited to one kind of message applies to new mail only.
 - If you take a rule's label off messages, the rule shows "misfiled", with **Narrow it** to propose a tighter version.
 
+### Bring your filters from Gmail
+
+1. In Gmail, open **Settings** → **Filters and Blocked Addresses**, select your filters and choose **Export**. You get a file called `mailFilters.xml`.
+2. In Mailroom, open Settings → **Sorting** → **Rules**, choose **Add filters from Gmail…** and pick the file.
+3. Mailroom shows which filters become rules, what each rule does, and which filters can't be rules and why.
+4. Choose **Add … rules**.
+
+| In Gmail | In Mailroom |
+|---|---|
+| From, To, Subject | The same. Words are found as whole words. |
+| Has the words, with `from:`, `to:`, `cc:`, `subject:`, `list:` or `deliveredto:` | The same |
+| Skip the Inbox, Star it, Apply the label, Always mark it as important | The same. A label you don't have yet is made. |
+| Mark as read, Delete it, Forward it, Never send it to Spam, Never mark it as important, Categorize as | Left out of the rule. The rest of the filter is taken over, and Mailroom tells you. <!-- wording-ok: Gmail's own name --> |
+| Doesn't have, Has attachment, Size, and words in the message's text | The filter can't be a rule, because a rule without that part would act on more of your mail. |
+
+The rules work on new mail. For mail you already have, choose **Apply to existing mail** on a rule. You can add the same file again: you get no rule twice, and a rule you changed stays as it is. If you changed a rule's name as well as what it does, it is added once more.
+
+Your filters in Gmail keep running until you delete them there.
+
 ## Mail server rules
 
 Mail server rules run on your mail provider's server as each message arrives, so they keep working in your other mail apps and while Mailroom is not running. You set them up in Mailroom. Mailroom's own [rules](#rules) run only while Mailroom is syncing.

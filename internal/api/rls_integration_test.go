@@ -1046,6 +1046,8 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 	// B's file is full of other people's details, and importing deletes it.
 	"ContactFile/preview": probeContactFile("ContactFile/preview"),
 	"ContactFile/import":  probeContactFile("ContactFile/import"),
+	"RuleFile/preview":    probeRuleFile("RuleFile/preview"),
+	"RuleFile/import":     probeRuleFile("RuleFile/import"),
 	// B's card must not even be known to exist. That B is told of it shows that
 	// the probe could have found it.
 	"AddressBook/questions": func(t *testing.T, h *rlsHarness, a, b rlsUser) {

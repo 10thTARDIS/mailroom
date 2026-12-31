@@ -733,6 +733,8 @@ func New(st *store.Store, opts ...Option) *API {
 		"Rule/induce":                   a.ruleInduce,
 		"Rule/tighten":                  a.ruleTighten,
 		"Rule/apply":                    a.ruleApply,
+		"RuleFile/preview":              a.ruleFilePreview,
+		"RuleFile/import":               a.ruleFileImport,
 		"Triage/get":                    a.triageGet,
 		"Triage/set":                    a.triageSet,
 		"Triage/correct":                a.triageCorrect,
