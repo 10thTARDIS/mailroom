@@ -1238,6 +1238,46 @@ export interface AddressBookPreview {
   report: AddressBookReport | null;
 }
 
+/** What a file of contacts does, or did (`ContactFile/preview`, `ContactFile/import`). */
+export interface ContactFileReport {
+  entries: number;
+  newContacts: number;
+  updated: number;
+  alreadyHere: number;
+  ask: number;
+  /** The first of those: their addresses belong to several contacts. */
+  questions: ContactFileQuestion[];
+  self: number;
+  unreadable: number;
+  joined: number;
+  keepsName: number;
+  photos: number;
+  groups: string[];
+  groupsInBook: string[];
+  ownAddresses: number;
+  sharedAddresses: number;
+  badAddresses: number;
+  leftOut: number;
+  columnsNotUsed: string[];
+  unclearBirthdays: number;
+}
+
+export interface ContactFileQuestion {
+  /** Its place in the file. */
+  entry: number;
+  /** May be empty. */
+  name: string;
+  addresses: string[];
+  contactIds: Id[];
+}
+
+/** Ask again while it is `running`. */
+export interface ContactFileAnswer {
+  status: "running" | "done" | "failed";
+  reason: string | null;
+  report: ContactFileReport | null;
+}
+
 /** A card that could belong to more than one person, with those contacts. */
 export interface AddressBookQuestion {
   cardId: Id;

@@ -639,7 +639,7 @@ components:
             is switched back on (ADR-028 A10), so this is the backlog to expect
             on resume. Changes withheld by ingest-only mode, and applied, dead
             or discarded ones, are not counted.
-        urn:mailroom:contacts: { type: object, description: "Contacts (spec §10a). googleContacts (boolean): an address book can sign in with a connected Google mail account (ADR-081)." }
+        urn:mailroom:contacts: { type: object, description: "Contacts (spec §10a). googleContacts (boolean): an address book can sign in with a connected Google mail account (ADR-081). ContactFile/preview and ContactFile/import add contacts from an uploaded file (ADR-086)." }
         urn:mailroom:rules:
           type: object
           description: |

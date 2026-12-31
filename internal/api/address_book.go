@@ -50,6 +50,8 @@ type AddressBookConnector interface {
 	ApplyLostEdit(ctx context.Context, st *store.Store, userID, edit ulid.ULID) error
 	PreparePhoto(ctx context.Context, userID ulid.ULID, raw []byte) (p *store.SealedPhoto, digest string, err error)
 	OpenPhoto(ctx context.Context, userID, id ulid.ULID, ct []byte) ([]byte, error)
+	PreviewFile(ctx context.Context, st *store.Store, userID ulid.ULID, file []byte) (addressbook.FileReport, error)
+	ImportFile(ctx context.Context, st *store.Store, userID ulid.ULID, file []byte, onePerson map[int][]ulid.ULID) (addressbook.FileReport, error)
 }
 
 // WithAddressBooks enables connecting to address books. Without it

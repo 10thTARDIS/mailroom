@@ -337,6 +337,8 @@ var keyPolicies = map[string]keyPolicy{
 	"Email/dismissCategory":      notForKeys(whyNotOpened),
 	"Thread/set":                 notForKeys(whyNotOpened),
 	"Contact/merge":              notForKeys(whyNotOpened),
+	"ContactFile/preview":        notForKeys(whyNotOpened),
+	"ContactFile/import":         notForKeys(whyNotOpened),
 	"Contact/separate":           notForKeys(whyNotOpened),
 	"ContactGroup/get":           notForKeys(whyNotOpened),
 	"ContactGroup/query":         notForKeys(whyNotOpened),

@@ -3407,6 +3407,421 @@
         ],
         "additionalProperties": true
       }
+    },
+    "ContactFile/preview": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "blobId": {
+            "type": "string"
+          },
+          "refresh": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "blobId"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "blobId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "done",
+              "failed"
+            ]
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "report": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "entries": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "newContacts": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "updated": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "alreadyHere": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "ask": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "self": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "unreadable": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "joined": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "keepsName": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "photos": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "ownAddresses": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "sharedAddresses": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "badAddresses": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "leftOut": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "unclearBirthdays": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "groups": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "groupsInBook": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "columnsNotUsed": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "questions": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "entry": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "addresses": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "contactIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "entry",
+                        "name",
+                        "addresses",
+                        "contactIds"
+                      ],
+                      "additionalProperties": true
+                    }
+                  }
+                },
+                "required": [
+                  "entries",
+                  "newContacts",
+                  "updated",
+                  "alreadyHere",
+                  "ask",
+                  "self",
+                  "unreadable",
+                  "joined",
+                  "keepsName",
+                  "photos",
+                  "ownAddresses",
+                  "sharedAddresses",
+                  "badAddresses",
+                  "leftOut",
+                  "unclearBirthdays",
+                  "groups",
+                  "groupsInBook",
+                  "columnsNotUsed",
+                  "questions"
+                ],
+                "additionalProperties": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "accountId",
+          "blobId",
+          "status",
+          "reason",
+          "report"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "ContactFile/import": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "blobId": {
+            "type": "string"
+          },
+          "refresh": {
+            "type": "boolean"
+          },
+          "onePerson": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "blobId"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "blobId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "done",
+              "failed"
+            ]
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "report": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "entries": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "newContacts": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "updated": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "alreadyHere": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "ask": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "self": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "unreadable": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "joined": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "keepsName": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "photos": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "ownAddresses": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "sharedAddresses": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "badAddresses": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "leftOut": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "unclearBirthdays": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "groups": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "groupsInBook": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "columnsNotUsed": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "questions": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "entry": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "addresses": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "contactIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "entry",
+                        "name",
+                        "addresses",
+                        "contactIds"
+                      ],
+                      "additionalProperties": true
+                    }
+                  }
+                },
+                "required": [
+                  "entries",
+                  "newContacts",
+                  "updated",
+                  "alreadyHere",
+                  "ask",
+                  "self",
+                  "unreadable",
+                  "joined",
+                  "keepsName",
+                  "photos",
+                  "ownAddresses",
+                  "sharedAddresses",
+                  "badAddresses",
+                  "leftOut",
+                  "unclearBirthdays",
+                  "groups",
+                  "groupsInBook",
+                  "columnsNotUsed",
+                  "questions"
+                ],
+                "additionalProperties": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "accountId",
+          "blobId",
+          "status",
+          "reason",
+          "report"
+        ],
+        "additionalProperties": true
+      }
     }
   }
 }

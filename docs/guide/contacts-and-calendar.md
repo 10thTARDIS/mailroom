@@ -3,7 +3,7 @@
 
 How to manage the people you write to, answer meeting invitations, and set an automatic reply.
 
-**On this page:** [Contacts](#contacts) · [Groups](#contact-groups) · [Photos](#photos) · [VIPs and blocking](#vips-and-blocking) · [Connect an address book](#connect-an-address-book) · [Merge contacts](#merge-two-addresses-into-one-contact) · [Connect a calendar](#connect-a-calendar) · [See your calendar](#see-your-calendar) · [Add or change an event](#add-or-change-an-event) · [Meeting invitations](#meeting-invitations) · [Out of office](#out-of-office)
+**On this page:** [Contacts](#contacts) · [From a file](#bring-contacts-from-another-program) · [Groups](#contact-groups) · [Photos](#photos) · [VIPs and blocking](#vips-and-blocking) · [Connect an address book](#connect-an-address-book) · [Merge contacts](#merge-two-addresses-into-one-contact) · [Connect a calendar](#connect-a-calendar) · [See your calendar](#see-your-calendar) · [Add or change an event](#add-or-change-an-event) · [Meeting invitations](#meeting-invitations) · [Out of office](#out-of-office)
 
 ## Contacts
 
@@ -22,6 +22,17 @@ Open a contact to see their addresses, how often you have written, recent mail (
 - **Details** holds phone numbers, postal addresses, websites, a birthday and more. Choose **Add details** (or **Edit details**), add as many as you like, give each a label such as "work", and choose **Save details**.
 - **Notes** holds up to 4,000 characters, for you only.
 - **Remove from contacts…** hides them from the list. Nothing is deleted: mail, keys, notes and any block stay.
+
+### Bring contacts from another program
+
+Export your contacts there first, as a vCard file (`.vcf`) if it can. Google Contacts, Outlook and Thunderbird can also write CSV, which works when its column names are in English.
+
+1. On the Contacts page, choose **Add contacts from a file…** under the list, and pick the file.
+2. Mailroom shows what is in it: how many people are new, how many get something new, how many you have already, and what is left out and why.
+3. Someone in the file may have addresses of several of your contacts. Check those who are one person, and Mailroom joins those contacts.
+4. Choose **Add … people**.
+
+People are matched by email address and never by name. What a contact has already stays, and nothing is sent to an address book. You can add the same file again: nobody is added twice, unless you changed a contact that has no email address.
 
 ## Contact groups
 

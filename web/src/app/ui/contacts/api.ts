@@ -20,6 +20,7 @@ import type {
 import { useApp } from "../../state";
 import type { ContactBooksApi } from "./ContactBooks";
 import type { ContactGroupsApi } from "./ContactGroups";
+import type { ContactFileApi } from "./ContactFile";
 import type { LostEditsApi } from "./LostEdits";
 
 export type ContactOutcome<T = undefined> = { ok: true; value: T } | { ok: false; error: ContactError };
@@ -57,7 +58,7 @@ export interface RecentMail {
 /** How many recent messages the page shows. */
 export const RECENT_MAIL = 10;
 
-export interface ContactsApi extends LostEditsApi, ContactBooksApi, ContactGroupsApi {
+export interface ContactsApi extends LostEditsApi, ContactBooksApi, ContactGroupsApi, ContactFileApi {
   query(args: {
     filter: Record<string, unknown>;
     sort: { property: string; isAscending: boolean }[];
@@ -97,6 +98,14 @@ export function useContactsApi(): ContactsApi {
       updateContactGroup: (id, change) => client.updateContactGroup(id, change),
       deleteContactGroup: (id) => client.deleteContactGroup(id),
       addGroupToAddressBook: (book, group) => client.addGroupToAddressBook(book, group),
+      contactFile: (what, blobId, start, onePerson) => client.contactFile(what, blobId, start, onePerson),
+      uploadContactFile: async (file) => {
+        try {
+          return (await client.upload(file)).blobId;
+        } catch {
+          return null;
+        }
+      },
       lostEdits: (id, limit) => client.lostEdits(id, limit),
       applyLostEdit: (id) => client.applyLostEdit(id),
       dismissLostEdit: (id) => client.dismissLostEdit(id),

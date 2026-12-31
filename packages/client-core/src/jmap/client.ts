@@ -43,6 +43,7 @@ import type {
   SignedInDevice,
   AddressBook,
   AddressBookAccount,
+  ContactFileAnswer,
   AddressBookPreview,
   AddressBookQuestion,
   DeletedCard,
@@ -1708,6 +1709,21 @@ export class JmapClient {
   async previewAddressBook(id: Id, refresh = false): Promise<AddressBookPreview | null> {
     try {
       return await this.call<AddressBookPreview>("AddressBook/preview", { accountId: this.accountId, addressBookId: id, refresh });
+    } catch {
+      return null;
+    }
+  }
+
+  /** What a file of contacts would do, or with `import` does. `start` begins, and
+   * without it the call asks how it went. Null when unreachable. */
+  async contactFile(what: "preview" | "import", blobId: Id, start: boolean, onePerson: Record<number, Id[]> = {}): Promise<ContactFileAnswer | null> {
+    try {
+      return await this.call<ContactFileAnswer>(`ContactFile/${what}`, {
+        accountId: this.accountId,
+        blobId,
+        ...(start ? { refresh: true } : {}),
+        ...(start && what === "import" ? { onePerson } : {}),
+      });
     } catch {
       return null;
     }

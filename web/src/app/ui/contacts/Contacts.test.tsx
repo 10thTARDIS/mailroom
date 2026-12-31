@@ -127,6 +127,8 @@ function fakeApi(): ContactsApi {
     missingAddresses: async () => [],
     addCardAddresses: async () => null,
     detachCard: async () => ({ error: "stateMismatch" }),
+    uploadContactFile: async () => null,
+    contactFile: async () => null,
     lostEdits: async () => null,
     applyLostEdit: async () => null,
     dismissLostEdit: async () => null,
