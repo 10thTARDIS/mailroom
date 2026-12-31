@@ -408,6 +408,7 @@ type API struct {
 	addressBooks   AddressBookConnector
 	calendars      CalendarConnector
 	previews       addressBookPreviews
+	contactFiles   contactFileRuns
 	// accountDialer validates a new/changed account by dialing its IMAP server.
 	// Nil means "use onboarding's production sync.Dial"; tests inject a fake.
 	accountDialer onboarding.Dialer
@@ -769,6 +770,8 @@ func New(st *store.Store, opts ...Option) *API {
 		"AddressBook/changes":           a.addressBookChanges,
 		"AddressBook/set":               a.addressBookSet,
 		"AddressBook/preview":           a.addressBookPreview,
+		"ContactFile/preview":           a.contactFilePreview,
+		"ContactFile/import":            a.contactFileImport,
 		"AddressBook/questions":         a.addressBookQuestions,
 		"AddressBook/answer":            a.addressBookAnswer,
 		"AddressBook/addContact":        a.addressBookAddContact,

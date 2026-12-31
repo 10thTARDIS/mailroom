@@ -210,7 +210,7 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 | Conflict resolution | Intent-delta model (spec §4a) | shipped (v1.0.0) |
 | Backup / export (mbox / eml / maildir) | Export format defined v1.0; ships v1.x. **Narrower than planned: maildir + JSON sidecars only** — mbox deliberately rejected (see §8's export row) | shipped (v1.53.0) |
 | Bulk archive import (mbox/maildir/Takeout) | See §1 — day-one archive ingest | shipped (v1.0.0) |
-| Import from other clients (migration assistants) | | v2.9 — #641 |
+| Import from other clients (migration assistants) | Contacts from a vCard or CSV file, with a preview (ADR-086). The rest is to be decided | in progress (v2.9) — #641 |
 
 ## 11. Clients & platforms
 

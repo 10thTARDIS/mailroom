@@ -218,6 +218,8 @@ var devicePolicies = map[string]deviceDecision{
 	"Email/dismissCategory":      deviceAllow(whyDevOrg),
 	"Thread/set":                 deviceAllow(whyDevOrg),
 	"Contact/merge":              deviceDeny(whyDevMarkers),
+	"ContactFile/preview":        deviceDeny(whyDevMarkers),
+	"ContactFile/import":         deviceDeny(whyDevMarkers),
 	"Contact/separate":           deviceDeny(whyDevMarkers),
 	"ContactGroup/set":           deviceDeny(whyDevMarkers),
 	"ContactGroup/get":           deviceAllow(whyDevRead),

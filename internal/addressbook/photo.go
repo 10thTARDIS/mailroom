@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 
 	"github.com/oklog/ulid/v2"
@@ -128,4 +129,8 @@ func photoEdits(stored string, edits []store.CardEdit) (want string, seen []stri
 		}
 	}
 	return want, seen, at
+}
+
+func isBadPhoto(err error) bool {
+	return errors.Is(err, photo.ErrNotPhoto) || errors.Is(err, photo.ErrTooLarge)
 }

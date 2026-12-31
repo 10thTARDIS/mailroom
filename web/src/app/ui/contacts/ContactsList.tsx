@@ -30,6 +30,7 @@ import { t, tCount } from "../../i18n";
 import type { MessageKey } from "../../i18n";
 import type { ContactsApi } from "./api";
 import { AddManyToBook, takesContacts } from "./AddManyToBook";
+import { ContactFile } from "./ContactFile";
 import { AddToGroup, GroupBar, GroupPicker, useContactGroups } from "./ContactGroups";
 import { PhotoOrLetter } from "./Photo";
 import { contactErrorText } from "./text";
@@ -87,6 +88,7 @@ export function ContactsList({
   const [more, setMore] = useState(false);
   const [box, setBox] = useState(text);
   const [adding, setAdding] = useState(false);
+  const [fromFile, setFromFile] = useState(false);
   const [addAddress, setAddAddress] = useState("");
   const [addName, setAddName] = useState("");
   const [addBusy, setAddBusy] = useState(false);
@@ -560,6 +562,10 @@ export function ContactsList({
             ) : null}
           </form>
         ) : null}
+        <button type="button" className="button button-quiet" aria-expanded={fromFile} onClick={() => setFromFile((v) => !v)}>
+          {t("contacts.file.open")}
+        </button>
+        {fromFile ? <ContactFile api={api} onChanged={onChanged} /> : null}
       </div>
     </section>
   );

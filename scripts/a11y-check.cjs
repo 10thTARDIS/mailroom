@@ -5250,7 +5250,8 @@ const APIKEY_USING = [
   "urn:mailroom:apikeys",
 ];
 const SHOTS = process.env.A11Y_SHOTS === "1";
-// Set by hand to lint only the surfaces whose name starts with this, then stop.
+// Set by hand to lint only the surfaces whose name starts with this, then stop. With
+// "contacts" the Contacts page's own checks run, too.
 const ONLY_SURFACES = process.env.A11Y_SURFACES || null;
 if (SHOTS) fs.mkdirSync("/tmp/shots", { recursive: true });
 const apiKeyState = { pendingIds: [] };
@@ -6300,6 +6301,41 @@ async function chooseTheatreInMerge(page) {
     page.evaluate(() => document.querySelectorAll('.contact-merge [role="option"]').length > 0), 30);
 }
 
+// CONTACTS FROM A FILE (#641): choosing one, what it would do, and adding it, through
+// the real upload and import. One entry has the addresses of two contacts, so there is
+// a question, which stays unanswered.
+async function contactFileSurfaces(page) {
+  await openContactsList(page);
+  await page.evaluate(() => [...document.querySelectorAll(".contacts-add > button")].find((b) => /from a file/.test(b.textContent)).click());
+  await waitForSelectorD(page, '.contacts-file input[type="file"]', { timeout: 10000 });
+  await injectAxe(page);
+  await axeAA(page, "contacts-file", "light");
+  await page.evaluate(() => {
+    const csv = "First Name,Last Name,E-mail Address,E-mail 2 Address,Categories,Hobby\n" +
+      "Zelda,Fromafile,zelda@example.org,,Readers,chess\n" + "Two,Contacts,ada@example.com,updates@news.theatre.example.com,,\n";
+    const input = document.querySelector('.contacts-file input[type="file"]');
+    const data = new DataTransfer();
+    data.items.add(new File([csv], "people.csv", { type: "text/csv" }));
+    input.files = data.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  const says = (what, re) => until("contacts: " + what, 30000, () =>
+    page.evaluate((r) => new RegExp(r).test((document.querySelector(".contacts-file") || {}).textContent || ""), re), 30,
+    () => page.evaluate(() => ((document.querySelector(".contacts-file") || {}).textContent || "").slice(0, 600)));
+  await says("the file's preview counts a new contact and names the column it has no place for", "1 new contact.*Readers.*Hobby.*Two Contacts");
+  const focused = await page.evaluate(() => document.activeElement && document.activeElement.closest(".contacts-file h2") !== null);
+  if (!focused) throw new Fail(30, "CONTACTS the file's preview did not take the focus");
+  await injectAxe(page);
+  await axeAA(page, "contacts-file-preview", "light");
+  if (SHOTS) await page.screenshot({ path: "/tmp/shots/contacts-file.png", fullPage: true });
+  await page.evaluate(() => [...document.querySelectorAll(".contacts-file button")].find((b) => /^Add 1 person$/.test(b.textContent)).click());
+  await says("the file was added", "Added from people.csv");
+  await until("contacts: the new contact is listed", 15000, () =>
+    page.evaluate(() => [...document.querySelectorAll(".contacts-row-name")].some((n) => n.textContent === "Zelda Fromafile")), 30);
+  await injectAxe(page);
+  await axeAA(page, "contacts-file-done", "light");
+}
+
 async function contactsSurfaces(page, cdp) {
   const ids = await contactsFixture(page);
 
@@ -6343,6 +6379,8 @@ async function contactsSurfaces(page, cdp) {
     await page.evaluate(() => document.querySelectorAll(".contacts-filters button").forEach((b) => b.removeAttribute("aria-pressed")));
     return !pressedOk(await chips());
   });
+
+  await contactFileSurfaces(page);
 
   // ---- a contact's page -----------------------------------------------------
   await openContactPage(page, ids.ada);
@@ -6409,7 +6447,7 @@ async function contactsSurfaces(page, cdp) {
 
   tally.contacts = 1;
   console.log(
-    "contacts          list (search named, 4 filter toggles, Blocked senders by keyboard), page (notes named+described, VIP toggle), " +
+    "contacts          list (search named, 4 filter toggles, Blocked senders by keyboard), a file (choose, preview, added), page (notes named+described, VIP toggle), " +
       "merge dialog (named modal, combobox with active option, keyboard choice, trap over " + trap.count + " controls, Escape back to its opener); 3 controls tripped",
   );
   return ids;
@@ -13155,6 +13193,7 @@ async function main() {
     }
 
     if (ONLY_SURFACES !== null) {
+      if (ONLY_SURFACES === "contacts") await contactsSurfaces(page, cdp);
       console.log("A11Y_SURFACES=" + ONLY_SURFACES + ": stopping after " + tally.surfaces + " surfaces");
       printContrastReport();
       process.exit(0);

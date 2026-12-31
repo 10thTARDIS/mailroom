@@ -1,7 +1,7 @@
 ---
 urn: urn:mailroom:contacts
 stability: stable
-revision: 3
+revision: 4
 ---
 # Contacts (`urn:mailroom:contacts`)
 
@@ -23,6 +23,7 @@ cannot be destroyed by a client.
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
 | 2 | 2.3.0 | `details` on Contact, readable and settable: phones, postal addresses, links, birthday and more. `detailsMoved` in the responses of `Contact/merge` and `Contact/separate`. `create` in `Contact/set`. Contacts with no address, `mergedNoAddress` on Contact, `isMerged` on ContactAddress, and `mergedContactIds` and `mergedContacts` in `Contact/separate`. `inGroup` and `hasPhoto` in the filter of `Contact/query`. `photo`, settable, and `photoIsLink` on Contact. The AddressBookAccount, AddressBook and ContactGroup objects and their methods. |
 | 3 | 2.6.0 | `googleContacts`, and `mailAccountId` on AddressBookAccount: Google contacts through a connected Gmail account. |
+| 4 | 2.9.0 | `ContactFile/preview` and `ContactFile/import`: contacts from a file. |
 
 ## Capability object
 
@@ -33,7 +34,7 @@ cannot be destroyed by a client.
 | `stability` | String | `"stable"`. |
 
 ```json
-"urn:mailroom:contacts": { "googleContacts": false, "revision": 3, "stability": "stable" }
+"urn:mailroom:contacts": { "googleContacts": false, "revision": 4, "stability": "stable" }
 ```
 
 ## Methods
@@ -930,6 +931,69 @@ when there is no such lost edit (any more).
 
 **Who may call it**: a person.
 
+### ContactFile/preview
+
+What importing a file of contacts would do. The file is one that another program
+exported: vCards, or a table (CSV) with the English column names of Google Contacts,
+Outlook or Thunderbird. Upload it first, and name the upload here. What it holds
+decides how it is read, not its name or type.
+
+Nothing is changed. A large file takes a while, so the first call starts it and
+answers `running`; call again every second or so until it is `done` or `failed`. The
+same answer is given for 15 minutes, or until another file is asked about.
+
+**Arguments**: `accountId`, `blobId` (Id, required: an upload of this account) and
+`refresh` (Boolean: look again although there is an answer. Leave it out while asking
+for the answer).
+
+**Response**: `accountId`, `blobId`, `status` (`running`, `done` or `failed`),
+`reason` (String or null) and `report` (ContactFileReport or null).
+
+When it `failed`, `reason` is one of:
+
+| Reason | Meaning |
+|---|---|
+| `notContacts` | The file is neither vCards nor a table with contacts. |
+| `columns` | It is a table, and none of its columns that name a person is known. |
+| `tooLarge` | It is over 50 MB. |
+| `tooMany` | It has over 10,000 entries. |
+| `busy` | Another file of this account is being read, or too many of others are. Try again later. |
+| `unavailable` | This server can't import contacts. |
+| `failed` | Something went wrong in Mailroom. |
+
+**Errors**: `invalidArguments` (also when there is no such upload), `accountNotFound`,
+`serverFail`.
+
+**Who may call it**: a person.
+
+### ContactFile/import
+
+Adds the people in the file to the contacts and saves them. It is asked for like
+`ContactFile/preview`, whose report says what it does:
+
+- An entry belongs to the contact that has one of its email addresses, and never to one
+  that only has the same name. The contact gets what it doesn't have yet. What it has
+  stays, the name the person gave it included.
+- Without such a contact, the entry becomes a new one.
+- An entry whose addresses belong to several contacts is left out, unless `onePerson`
+  says that they are one person.
+- An address that another entry with another name had first stays with that one.
+- An entry that has nothing new changes nothing, so a file can be imported again.
+- Nothing is sent to an address book. A group that an address book has gets nobody from
+  the file, and a contact with a card there keeps its photo or lack of one.
+
+If it fails halfway, what it added stays, and importing again goes on from there. The
+upload is deleted after an import that left no question open.
+
+**Arguments**: as `ContactFile/preview`, and `onePerson` (Id[][Id], by the `entry` of a
+question: all of its `contactIds`. They are merged into the first one it lists, as
+`Contact/merge` does, and the entry belongs to it). It counts only in the call that
+starts the import.
+
+**Response** and **errors**: as `ContactFile/preview`. `report` is what was done.
+
+**Who may call it**: a person.
+
 ## Objects
 
 ### Contact
@@ -1099,6 +1163,34 @@ Since revision 2. Each card is counted in exactly one of the rows from
 | `ownAddresses` | Addresses left out because they are the person's own. |
 | `badAddresses` | Addresses left out because they can't be used. |
 | `leftOut` | Other values that a contact can't hold. |
+
+### ContactFileReport
+
+Since revision 4. Each entry of the file is counted in exactly one of `newContacts`,
+`updated`, `alreadyHere`, `ask`, `self` and `unreadable`. Properties without a type are
+UnsignedInts.
+
+| Property | Description |
+|---|---|
+| `entries` | Entries in the file. A group's own card is none. |
+| `newContacts` | Become a new contact. |
+| `updated` | Add something to a contact, or save it. |
+| `alreadyHere` | Have nothing that isn't there already. |
+| `ask` | Have addresses of several contacts, and are left out. |
+| `questions` | Object[]. The first 200 of those: `entry` (UnsignedInt: its place in the file, from 0), `name`, `addresses` (String[]) and `contactIds` (Id[]). |
+| `self` | Have only addresses of the person's own, and are left out. |
+| `unreadable` | Can't be read, or say nothing to tell a person by. |
+| `joined` | Contacts merged into another because `onePerson` said so. |
+| `keepsName` | Contacts that keep the name the person gave them, where the file has another. |
+| `photos` | Contacts that get a photo. |
+| `groups` | String[]. The groups that people are added to. Those that don't exist are made. |
+| `groupsInBook` | String[]. Groups of the file that an address book has, which are left as they are. |
+| `ownAddresses` | Addresses left out because they are the person's own. |
+| `sharedAddresses` | Addresses that stay with someone else in the file. |
+| `badAddresses` | Addresses left out because they can't be used. |
+| `leftOut` | Other values that a contact can't hold, or has one of already, such as a birthday. |
+| `columnsNotUsed` | String[]. Columns that hold something Mailroom has no place for or does not know, as the file names them: the first 50, and a long name is cut. |
+| `unclearBirthdays` | Birthdays left out because they could be two dates, or are no date that is known. |
 
 ### SenderStat
 

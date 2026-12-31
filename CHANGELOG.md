@@ -10,6 +10,15 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### Contacts from another program
+
+- **Bring your contacts from a file.** Export them in your old program, then choose **Add contacts from a file…** on the Contacts page. Mailroom reads vCard files (.vcf) and the CSV files of Google Contacts, Outlook and Thunderbird, with photos and groups where the file has them.
+- **You see what will happen first.** Mailroom tells you how many people are new, how many you have already, and what it can't bring over. Nothing is added until you say so.
+- **Nothing you have is replaced.** People are matched by email address. A contact you already have keeps its name and details, and gets only what is missing.
+- **You decide who is one person.** If someone in the file has addresses of several of your contacts, Mailroom asks before it joins them.
+- **You can add the same file again.** Nobody is added twice, unless you changed a contact that has no email address.
+- **What to know first.** CSV files need their English column names. If yours are in another language, export a vCard file. We tested with the column names these programs publish, and not yet with a file from today's Google Contacts.
+
 ## [2.8.0-beta.1] — 2026-12-30
 
 **The first look at Mailroom 2.8.** Mailroom shows the calendar you already have, beside your mail. You can add and change events, and an invitation you accept goes straight into it. It also has everything from 2.7.0-beta.1.

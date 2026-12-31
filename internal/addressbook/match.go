@@ -85,22 +85,7 @@ func Read(c carddav.Card) ReadCard {
 		return out
 	}
 	out.Person, out.ReadOnly = card.Person(), card.NotUnderstood != ""
-	seen := map[string]bool{}
-	for _, e := range out.Person.Emails {
-		a := store.NormalizeAddress(e.Value)
-		if seen[a] {
-			continue
-		}
-		seen[a] = true
-		parsed, err := mail.ParseAddress(a)
-		if err != nil || parsed.Address != a || store.AddressDomain(a) == "" || len(out.Addresses) == maxCardAddresses {
-			out.BadAddresses++
-			continue
-		}
-		out.Addresses = append(out.Addresses, a)
-	}
-	out.Name = store.CleanLearnedContactName(out.Person.Name)
-	out.Details, out.LeftOut = details(out.Person)
+	out.usePerson()
 	out.Groups = groups(card, &out)
 	if !out.Person.IsGroup {
 		data, link := card.Photo()
@@ -112,6 +97,26 @@ func Read(c carddav.Card) ReadCard {
 		out.Unreadable = "nothing in it to tell a person by"
 	}
 	return out
+}
+
+// usePerson works out what a contact can have of Person.
+func (c *ReadCard) usePerson() {
+	seen := map[string]bool{}
+	for _, e := range c.Person.Emails {
+		a := store.NormalizeAddress(e.Value)
+		if seen[a] {
+			continue
+		}
+		seen[a] = true
+		parsed, err := mail.ParseAddress(a)
+		if err != nil || parsed.Address != a || store.AddressDomain(a) == "" || len(c.Addresses) == maxCardAddresses {
+			c.BadAddresses++
+			continue
+		}
+		c.Addresses = append(c.Addresses, a)
+	}
+	c.Name = store.CleanLearnedContactName(c.Person.Name)
+	c.Details, c.LeftOut = details(c.Person)
 }
 
 // groups is what a card says of groups. What can't be stored stays in the card, and
