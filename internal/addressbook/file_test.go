@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unsafe"
 
 	"github.com/oklog/ulid/v2"
 
@@ -313,5 +314,29 @@ func TestFileReportIsBounded(t *testing.T) {
 	r.count(make([]fileEntry, len(plans)), plans, 0, nil)
 	if len(r.Questions) != MaxFileQuestions || r.Count(FileAsk) != len(plans) {
 		t.Errorf("%d questions of %d", len(r.Questions), r.Count(FileAsk))
+	}
+}
+
+// A report is kept after the file is let go, so none of its text may be the file's.
+func TestFileReportHoldsNoPartOfTheFile(t *testing.T) {
+	file := strings.Repeat("x", 100) + "team" + "ann" + "ann@example.com"
+	in := func(s string) bool {
+		at, from := uintptr(unsafe.Pointer(unsafe.StringData(s))), uintptr(unsafe.Pointer(unsafe.StringData(file)))
+		return at >= from && at < from+uintptr(len(file))
+	}
+	e := []fileEntry{{ReadCard: ReadCard{Name: file[104:107], Addresses: []string{file[107:]}}, groups: []string{file[100:104]}}}
+	if !in(e[0].Name) || !in(e[0].groups[0]) {
+		t.Fatal("control: the entry is no part of the file")
+	}
+	var r FileReport
+	r.count(e, []filePlan{{Case: FileAsk, Groups: e[0].groups}}, 0, nil)
+	held := []string{r.Groups[0], r.Questions[0].Name, r.Questions[0].Addresses[0]}
+	for key := range r.groups {
+		held = append(held, key)
+	}
+	for _, s := range held {
+		if in(s) {
+			t.Errorf("%q is a part of the file", s)
+		}
 	}
 }

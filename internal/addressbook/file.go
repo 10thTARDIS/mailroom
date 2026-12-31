@@ -325,9 +325,10 @@ func (r *FileReport) count(entries []fileEntry, plans []filePlan, first int, gro
 		r.groups = map[string]bool{}
 	}
 	add := func(list *[]string, name string) {
-		if key := vcard.GroupKey(name); !r.groups[key] {
-			r.groups[key] = true
-			*list = append(*list, strings.Clone(name))
+		if !r.groups[vcard.GroupKey(name)] {
+			name = strings.Clone(name) // before its key, which can be a part of it
+			r.groups[vcard.GroupKey(name)] = true
+			*list = append(*list, name)
 		}
 	}
 	for i, p := range plans {
