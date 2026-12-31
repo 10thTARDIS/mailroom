@@ -3061,7 +3061,7 @@ export const en = {
   "rules.loading": "Loading your rules…",
   "rules.loadFailed": "Couldn't load your rules. Reload to try again.",
   "rules.new": "New rule",
-  "rules.file.open": "Add filters from Gmail…",
+  "rules.file.heading": "Filters from Gmail",
   "rules.file.choose": "File with your Gmail filters",
   "rules.file.hint":
     "In Gmail, open Settings → Filters and Blocked Addresses, select your filters and choose Export. Then pick that file (mailFilters.xml) here. You see what each filter becomes before anything is added.",

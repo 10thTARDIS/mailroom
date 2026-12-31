@@ -77,7 +77,7 @@ Rules run in order, lowest **Order** number first.
 ### Bring your filters from Gmail
 
 1. In Gmail, open **Settings** → **Filters and Blocked Addresses**, select your filters and choose **Export**. You get a file called `mailFilters.xml`.
-2. In Mailroom, open Settings → **Sorting** → **Rules**, choose **Add filters from Gmail…** and pick the file.
+2. In Mailroom, open Settings → **Sorting** → **Rules** and pick the file under **Filters from Gmail**.
 3. Mailroom shows which filters become rules, what each rule does, and which filters can't be rules and why.
 4. Choose **Add … rules**.
 

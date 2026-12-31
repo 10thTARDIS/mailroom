@@ -80,7 +80,7 @@ describe("filters from Gmail", () => {
     for (const said of ["1 new rule", "From: a@example.com", "Apply label: Shops", "Made of 2 filters", "the rule won’t: mark as read, forward it", "New labels: Shops", "You have 1 of these rules already",
       "Gmail: subject sale", "It stays as it is", "1 filter that can’t be a rule", "Has the words: invoice", "Rules don’t look in the text of a message (invoice)", "Your filters in Gmail stay on"])
       expect(text()).toContain(said);
-    expect(document.activeElement?.tagName).toBe("H5");
+    expect(document.activeElement?.tagName).toBe("H6");
     expect(await axeViolations(host)).toEqual([]);
 
     answers = [done(rules, ["Shops"])];

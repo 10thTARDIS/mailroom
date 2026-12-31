@@ -1189,7 +1189,6 @@ function TightenPanel({
 export function RulesBody({ initialDraft }: { initialDraft?: RuleDraft }): JSX.Element {
   const { actions, client, pushToast } = useApp();
   const state = useMailState();
-  const [fromFile, setFromFile] = useState(false);
   const [rules, setRules] = useState<Rule[] | null>(null);
   const [failed, setFailed] = useState(false);
   // Opening straight into a draft is the "create a rule from this message" path.
@@ -1288,11 +1287,7 @@ export function RulesBody({ initialDraft }: { initialDraft?: RuleDraft }): JSX.E
             >
               + {t("rules.new")}
             </button>
-            <button type="button" className="button button-quiet" aria-expanded={fromFile} onClick={() => setFromFile(!fromFile)}>
-              {t("rules.file.open")}
-            </button>
           </div>
-          {fromFile ? <RuleFile client={client} onChanged={() => void reload()} /> : null}
 
           {failed ? <p className="empty">{t("rules.loadFailed")}</p> : null}
           {!failed && rules === null ? <p className="empty">{t("rules.loading")}</p> : null}
@@ -1436,6 +1431,7 @@ export function RulesBody({ initialDraft }: { initialDraft?: RuleDraft }): JSX.E
               </ul>
             </>
           ) : null}
+          <RuleFile client={client} onChanged={() => void reload()} />
         </>
       )}
     </>

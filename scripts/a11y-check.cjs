@@ -6341,9 +6341,7 @@ async function contactFileSurfaces(page) {
 // rules, through the real upload and import.
 async function ruleFileSurfaces(page) {
   await load(page, "#/settings/rules");
-  await waitForSelectorD(page, ".settings-page .rule-list-header button", { timeout: 30000 });
-  await page.evaluate(() => [...document.querySelectorAll(".rule-list-header button")].find((b) => /from Gmail/.test(b.textContent)).click());
-  await waitForSelectorD(page, '.rule-file input[type="file"]', { timeout: 10000 });
+  await waitForSelectorD(page, '.rule-file input[type="file"]', { timeout: 30000 });
   await injectAxe(page);
   await axeAA(page, "rules-file", "light");
   await page.evaluate(() => {
@@ -6362,7 +6360,7 @@ async function ruleFileSurfaces(page) {
     page.evaluate((r) => new RegExp(r).test((document.querySelector(".rule-file") || {}).textContent || ""), re), 30,
     () => page.evaluate(() => ((document.querySelector(".rule-file") || {}).textContent || "").slice(0, 600)));
   await says("the file's preview shows a rule, what it leaves out, and the filter that does not fit", "1 new rule.*shop@fromafilter.*mark as read.*New labels: From a filter.*1 filter that.*invoice");
-  const focused = await page.evaluate(() => document.activeElement && document.activeElement.closest(".rule-file h5") !== null);
+  const focused = await page.evaluate(() => document.activeElement && document.activeElement.closest(".rule-file h6") !== null);
   if (!focused) throw new Fail(30, "RULES the file's preview did not take the focus");
   await injectAxe(page);
   await axeAA(page, "rules-file-preview", "light");

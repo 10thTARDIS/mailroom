@@ -46,7 +46,17 @@ function why(r: RuleFileRule): string[] {
       : word("rules.file.why", reason, { detail: stripBidiControls(detail ?? "") }));
 }
 
-export function RuleFile({ client, onChanged }: { client: RuleFileClient; onChanged: () => void }): JSX.Element {
+/** Always on the page: nothing in Settings is behind an opener. */
+export function RuleFile(props: { client: RuleFileClient; onChanged: () => void }): JSX.Element {
+  return (
+    <div className="rule-file">
+      <h5>{t("rules.file.heading")}</h5>
+      <Steps {...props} />
+    </div>
+  );
+}
+
+function Steps({ client, onChanged }: { client: RuleFileClient; onChanged: () => void }): JSX.Element {
   const [step, setStep] = useState<Step>({ kind: "choose" });
   const file = useRef<File | null>(null);
   const blob = useRef<Id | null>(null);
@@ -102,7 +112,7 @@ export function RuleFile({ client, onChanged }: { client: RuleFileClient; onChan
 
   if (step.kind === "choose")
     return (
-      <div className="rule-file">
+      <div className="rule-file-step">
         <label className="field-label" htmlFor={id}>
           {t("rules.file.choose")}
         </label>
@@ -123,13 +133,13 @@ export function RuleFile({ client, onChanged }: { client: RuleFileClient; onChan
     );
   if (step.kind === "busy")
     return (
-      <p className="rule-file field-hint" role="status">
+      <p className="field-hint" role="status">
         {step.what === "import" ? t("rules.file.adding") : t("rules.file.reading", { name })}
       </p>
     );
   if (step.kind === "failed")
     return (
-      <div className="rule-file">
+      <div className="rule-file-step">
         <p className="field-error" role="alert">
           {word("rules.file.error", step.reason)}
         </p>
@@ -148,14 +158,14 @@ export function RuleFile({ client, onChanged }: { client: RuleFileClient; onChan
   const all = (state: RuleFileRule["state"]): RuleFileRule[] => report.rules.filter((r) => r.state === state);
   const [fresh, same, taken, unfit] = [all("new"), all("same"), all("taken"), all("unfit")];
   return (
-    <div className="rule-file" role="group" aria-labelledby={`${id}-title`}>
-      <h5 id={`${id}-title`} tabIndex={-1} ref={heading}>
+    <div className="rule-file-step" role="group" aria-labelledby={`${id}-title`}>
+      <h6 id={`${id}-title`} tabIndex={-1} ref={heading}>
         {t(step.kind === "done" ? "rules.file.done" : "rules.file.title", { name })}
-      </h5>
+      </h6>
       {fresh.length === 0 ? <p>{t(report.filters === 0 ? "rules.file.empty" : "rules.file.nothing")}</p> : null}
       {fresh.length > 0 ? (
         <>
-          <h6>{tCount("rules.file.new", fresh.length)}</h6>
+          <p className="rule-file-group">{tCount("rules.file.new", fresh.length)}</p>
           <ul>
             {fresh.map((r, i) => (
               <li key={i}>
@@ -172,7 +182,7 @@ export function RuleFile({ client, onChanged }: { client: RuleFileClient; onChan
       {same.length > 0 ? <p>{tCount("rules.file.same", same.length)}</p> : null}
       {taken.length > 0 ? (
         <>
-          <h6>{t("rules.file.taken")}</h6>
+          <p className="rule-file-group">{t("rules.file.taken")}</p>
           <p className="field-hint">{t("rules.file.taken.hint")}</p>
           <ul>
             {taken.map((r, i) => (
@@ -183,7 +193,7 @@ export function RuleFile({ client, onChanged }: { client: RuleFileClient; onChan
       ) : null}
       {unfit.length > 0 ? (
         <>
-          <h6>{tCount("rules.file.unfit", unfit.length)}</h6>
+          <p className="rule-file-group">{tCount("rules.file.unfit", unfit.length)}</p>
           <p className="field-hint">{t("rules.file.unfit.hint")}</p>
           <ul>
             {unfit.map((r, i) => (

@@ -94,6 +94,7 @@ registry.npmjs.org
 # The W3C SVG namespace URI: an XML namespace name, never fetched. It appears in
 # test bodies that prove the image proxy refuses SVG (internal/api/proxy_sniff_test.go).
 www.w3.org
+schemas.google.com       # an XML namespace in the filters Gmail exports (ADR-087); never opened
 
 # The XML namespace of a calendar's color (http://apple.com/ns/ical/), which most CalDAV
 # servers use: a name, never fetched.

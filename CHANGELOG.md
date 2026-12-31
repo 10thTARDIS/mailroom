@@ -21,7 +21,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### Filters from Gmail
 
-- **Bring your Gmail filters.** Export them in Gmail, then choose **Add filters from Gmail…** in Settings → **Sorting** → **Rules**. Each filter becomes a Mailroom rule, with its label, star and Skip the Inbox.
+- **Bring your Gmail filters.** Export them in Gmail, then choose that file in Settings → **Sorting** → **Rules**, under **Filters from Gmail**. Each filter becomes a Mailroom rule, with its label, star and Skip the Inbox.
 - **You see what each filter becomes first.** Nothing is added until you say so.
 - **Filters that don't fit are listed, with the reason.** Mailroom's rules can't look in the text of a message, check for attachments or leave mail out by a word. Leaving that part away would make a rule act on more of your mail, so such a filter isn't taken over.
 - **Some actions stay behind.** Marking as read, deleting and forwarding are left out of the rule, and Mailroom tells you which.
