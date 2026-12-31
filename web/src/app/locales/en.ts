@@ -3080,7 +3080,7 @@ export const en = {
   "rules.file.taken.hint": "You have a rule with the same name that does something else. It stays as it is.",
   "rules.file.unfit.one": "1 filter that can’t be a rule",
   "rules.file.unfit.other": "{count} filters that can’t be rules",
-  "rules.file.unfit.hint": "Mailroom has nothing like part of what they ask for. Without that part, a rule would act on more of your mail than the filter does.",
+  "rules.file.unfit.hint": "The reason is with each one. Mailroom doesn’t leave a condition out, because the rule would then act on more of your mail than the filter does.",
   "rules.file.empty": "There are no filters in this file.",
   "rules.file.nothing": "There is nothing to add from this file.",
   "rules.file.after": "The rules work on new mail. For mail you already have, choose Apply to existing mail on a rule. Your filters in Gmail stay on until you delete them there.",
