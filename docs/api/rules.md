@@ -1,7 +1,7 @@
 ---
 urn: urn:mailroom:rules
 stability: stable
-revision: 1
+revision: 2
 ---
 # Rules (`urn:mailroom:rules`)
 
@@ -22,6 +22,7 @@ closing a message's open "which category?" questions
 | Revision | Release | Added |
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
+| 2 | 2.9.0 | `RuleFile/preview` and `RuleFile/import`: the filters of a Gmail export. |
 
 ## Capability object
 
@@ -33,7 +34,7 @@ No capability-specific properties.
 | `stability` | String | `"stable"`. |
 
 ```json
-"urn:mailroom:rules": { "revision": 1, "stability": "stable" }
+"urn:mailroom:rules": { "revision": 2, "stability": "stable" }
 ```
 
 ## Methods
@@ -43,7 +44,8 @@ anything else is `accountNotFound`. Who may call each method, in short: **API
 keys may call none of them** (`Rule/set` and `Rule/apply` are session-only
 because a rule acts on mail without asking and a person writes it; the others
 are not opened to keys in this release). A key gets `forbidden`. **First-party
-app devices may call every method** in this capability.
+app devices may call every method** in this capability but `RuleFile/preview` and
+`RuleFile/import`.
 
 ### Rule/get
 
@@ -424,6 +426,94 @@ Example response:
 
 Session-only for API keys (`forbidden`); app devices may call it.
 
+### RuleFile/preview
+
+What the filters in a file from Gmail would become. In Gmail the file comes from
+Settings → Filters and blocked addresses → Export. Upload it first (`POST
+/jmap/upload/{accountId}/`). Nothing is written.
+
+A filter becomes a rule only when a rule can test everything the filter tests, because
+a rule with a condition missing would act on more mail. What a filter does and a rule
+can't is left out and named.
+
+**Arguments**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `accountId` | Id | no | |
+| `blobId` | Id | yes | The upload. At most 5 MB. |
+
+**Response**
+
+| Name | Type | Description |
+|---|---|---|
+| `accountId`, `blobId` | Id | |
+| `status` | String | `done` or `failed`. |
+| `reason` | String or null | Why it failed: `notFilters` (not a whole file of Gmail filters), `tooLarge`, `tooMany` (over 2,000 filters, or 20,000 conditions in all), `unavailable` (this server keeps no uploads). |
+| `report` | RuleFileReport or null | |
+
+**Errors**: `invalidArguments` (`blobId` names no upload of this account),
+`accountNotFound`, `serverFail`.
+
+Example request:
+
+```json
+["RuleFile/preview", { "blobId": "b1946ac92492d2347c6235b4d2611184b1946ac92492d2347c6235b4d2611184" }, "c1"]
+```
+
+Example response:
+
+```json
+["RuleFile/preview", {
+  "accountId": "01JEXAMPLEACCOUNT0000000000",
+  "blobId": "b1946ac92492d2347c6235b4d2611184b1946ac92492d2347c6235b4d2611184",
+  "status": "done", "reason": null,
+  "report": {
+    "filters": 2, "newLabels": ["Shops"],
+    "rules": [
+      { "state": "new", "name": "Gmail: from shop@example.com", "filters": 1,
+        "criteria": [{ "name": "from", "value": "shop@example.com" }],
+        "actions": [{ "type": "addLabel", "labelName": "Shops" }, { "type": "skipInbox", "labelName": null }],
+        "leftOut": ["shouldMarkAsRead"], "reasons": [] },
+      { "state": "unfit", "name": null, "filters": 1,
+        "criteria": [{ "name": "hasTheWord", "value": "invoice" }],
+        "actions": [], "leftOut": [], "reasons": [{ "reason": "text", "detail": "invoice" }] }
+    ]
+  }
+}, "c1"]
+```
+
+Not available to API keys (`forbidden`) or app devices.
+
+### RuleFile/import
+
+Makes the rules that `RuleFile/preview` lists as `new`, and the labels they need, all of
+them or none. The rules are turned on, have priority 100 and apply to new mail. The
+upload is then deleted, also when nothing was new. Importing the same filters again makes
+no rule twice.
+
+**Arguments**, **response** and **errors**: as `RuleFile/preview`. `report` is what was
+done.
+
+Example request:
+
+```json
+["RuleFile/import", { "blobId": "b1946ac92492d2347c6235b4d2611184b1946ac92492d2347c6235b4d2611184" }, "c1"]
+```
+
+Example response:
+
+```json
+["RuleFile/import", {
+  "accountId": "01JEXAMPLEACCOUNT0000000000",
+  "blobId": "b1946ac92492d2347c6235b4d2611184b1946ac92492d2347c6235b4d2611184",
+  "status": "done", "reason": null,
+  "report": { "filters": 0, "newLabels": [], "rules": [] }
+}, "c1"]
+```
+
+Session-only for API keys (`forbidden`); not available to app devices.
+
 ### Email/dismissCategory
 
 Closes a message's open "which category?" questions without filing it: removes
@@ -504,6 +594,32 @@ Condition[], nestable), **or** a leaf with `field`, `op`, and (per operator)
 
 (An `Action` also has a `mailbox` property, reserved for the unsupported
 `moveToMailbox`.)
+
+### RuleFileReport
+
+| Property | Type | Description |
+|---|---|---|
+| `filters` | UnsignedInt | How many filters the file has. |
+| `newLabels` | String[] | Labels that aren't there yet and that a new rule needs. |
+| `rules` | RuleFileRule[] | What the filters become. Filters with the same conditions become one rule. |
+
+### RuleFileRule
+
+| Property | Type | Description |
+|---|---|---|
+| `state` | String | `new`; `same` (a rule does exactly this already, whatever its name, turned on or off); `taken` (a rule of this name does something else, as when the person changed it: it stays as it is); `unfit` (it can't be a rule). |
+| `name` | String or null | The rule's name; `null` when `unfit`. |
+| `filters` | UnsignedInt | How many filters of the file it stands for. |
+| `criteria` | `{name, value}[]` | The filter's conditions as the file has them, cut at 200 characters: `from`, `to`, `subject`, `hasTheWord`, `doesNotHaveTheWord`, `hasAttachment`, `size`. |
+| `actions` | `{type, labelName}[]` | The rule's actions. `labelName` is for `addLabel`, else `null`. |
+| `leftOut` | String[] | What the filter does and the rule won't: `shouldTrash`, `shouldMarkAsRead`, `forwardTo`, `shouldNeverSpam`, `shouldNeverMarkAsImportant`, `smartLabelToApply`, `cannedResponse`. |
+| `reasons` | `{reason, detail}[]` | Why it is `unfit`, each reason once. `detail` is the word it is about, or `null`. |
+
+`reason` is one of `not` (it leaves mail out by a word), `text` (it looks in the message's
+text), `search` (a search operator that rules don't have), `attachment`, `size`, `me` (the
+word "me" for an address), `unclear` (it can be read in more than one way), `tooLong`,
+`empty` (no conditions), `unknown` (a property Mailroom doesn't know), `noAction` (nothing
+it does is something a rule can do).
 
 ### AreaFiling
 

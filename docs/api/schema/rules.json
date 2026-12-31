@@ -1262,6 +1262,326 @@
         ],
         "additionalProperties": true
       }
+    },
+    "RuleFile/preview": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "blobId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "blobId"
+        ]
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "blobId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "filters": {
+                "type": "integer"
+              },
+              "newLabels": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "rules": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "filters": {
+                      "type": "integer"
+                    },
+                    "criteria": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "value"
+                        ]
+                      }
+                    },
+                    "actions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string"
+                          },
+                          "labelName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "labelName"
+                        ]
+                      }
+                    },
+                    "leftOut": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "reason": {
+                            "type": "string"
+                          },
+                          "detail": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "reason",
+                          "detail"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "name",
+                    "filters",
+                    "criteria",
+                    "actions",
+                    "leftOut",
+                    "reasons"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "filters",
+              "newLabels",
+              "rules"
+            ]
+          }
+        },
+        "required": [
+          "accountId",
+          "blobId",
+          "status",
+          "reason",
+          "report"
+        ]
+      }
+    },
+    "RuleFile/import": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "blobId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "blobId"
+        ]
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "blobId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "filters": {
+                "type": "integer"
+              },
+              "newLabels": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "rules": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "filters": {
+                      "type": "integer"
+                    },
+                    "criteria": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "value"
+                        ]
+                      }
+                    },
+                    "actions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string"
+                          },
+                          "labelName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "labelName"
+                        ]
+                      }
+                    },
+                    "leftOut": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "reason": {
+                            "type": "string"
+                          },
+                          "detail": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "reason",
+                          "detail"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "name",
+                    "filters",
+                    "criteria",
+                    "actions",
+                    "leftOut",
+                    "reasons"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "filters",
+              "newLabels",
+              "rules"
+            ]
+          }
+        },
+        "required": [
+          "accountId",
+          "blobId",
+          "status",
+          "reason",
+          "report"
+        ]
+      }
     }
   }
 }

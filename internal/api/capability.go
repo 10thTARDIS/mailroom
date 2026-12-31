@@ -172,6 +172,8 @@ var capabilityRevision = map[string]int{
 	// AddressBookAccount, AddressBook and ContactGroup (2.3.0).
 	// 3: googleContacts, and AddressBookAccount.mailAccountId (2.6.0).
 	capContacts: 4,
+	// 2: RuleFile/preview and RuleFile/import, the filters of a Gmail export (2.9.0).
+	capRules: 2,
 	// 2: Email.fromVerified (2.3.0).
 	capSenderAuth: 2,
 	// 2: Unsubscribe/check and Unsubscribe/send, one-click unsubscribe (2.3.0).
@@ -264,14 +266,16 @@ var methodCapabilities = map[string]string{
 	"Label/changes": capLabels,
 	"Label/set":     capLabels,
 
-	"Rule/get":     capRules,
-	"Rule/query":   capRules,
-	"Rule/changes": capRules,
-	"Rule/set":     capRules,
-	"Rule/preview": capRules,
-	"Rule/induce":  capRules,
-	"Rule/tighten": capRules,
-	"Rule/apply":   capRules,
+	"Rule/get":         capRules,
+	"Rule/query":       capRules,
+	"Rule/changes":     capRules,
+	"Rule/set":         capRules,
+	"Rule/preview":     capRules,
+	"Rule/induce":      capRules,
+	"Rule/tighten":     capRules,
+	"Rule/apply":       capRules,
+	"RuleFile/preview": capRules,
+	"RuleFile/import":  capRules,
 	// The needs-a-category queue's other verb (#176): close a message's open
 	// questions without filing it. Gated on capRules, NOT capMail, because
 	// suggestions live under urn:mailroom:rules with Email.suggestedLabels —

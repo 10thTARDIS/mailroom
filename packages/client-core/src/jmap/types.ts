@@ -1278,6 +1278,35 @@ export interface ContactFileAnswer {
   report: ContactFileReport | null;
 }
 
+/** What the filters of a Gmail export become, or became (`RuleFile/preview`,
+ * `RuleFile/import`). */
+export interface RuleFileReport {
+  filters: number;
+  newLabels: string[];
+  rules: RuleFileRule[];
+}
+
+export interface RuleFileRule {
+  /** `taken`: a rule of this name does something else, and stays. */
+  state: "new" | "same" | "taken" | "unfit";
+  name: string | null;
+  /** How many of the file's filters it stands for. */
+  filters: number;
+  /** The filter's conditions, by the file's names. */
+  criteria: { name: string; value: string }[];
+  actions: { type: RuleActionType; labelName: string | null }[];
+  /** What the filter does and the rule won't, by the file's names. */
+  leftOut: string[];
+  /** Why it is `unfit`. */
+  reasons: { reason: string; detail: string | null }[];
+}
+
+export interface RuleFileAnswer {
+  status: "done" | "failed";
+  reason: string | null;
+  report: RuleFileReport | null;
+}
+
 /** A card that could belong to more than one person, with those contacts. */
 export interface AddressBookQuestion {
   cardId: Id;

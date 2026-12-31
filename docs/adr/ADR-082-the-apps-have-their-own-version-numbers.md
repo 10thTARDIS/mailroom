@@ -19,7 +19,7 @@ The spec gave the phone apps a place in 2.x and the desktop app a place in 3.x. 
 
 ### 2. A major version of the server is for a change of that size
 
-2.x takes whatever adds to Mailroom without changing how it already works. By that measure these move from 3.x to 2.x: disposable addresses (#17, v2.7), the calendar (#15, v2.8), and large attachments as links (#640) and import helpers (#641), both v2.9.
+2.x takes whatever adds to Mailroom without changing how it already works. By that measure these move from 3.x to 2.x: disposable addresses (#17, v2.7), the calendar (#15, v2.8), and large attachments as links (#640) and import helpers (#641), both v2.9. (Since 2026-12-31 large attachments are no longer in v2.9: #640 stays open without a version.)
 
 These stay in 3.x: shared mailboxes (#14), because sharing crosses the line that keeps each person's mail apart; S/MIME (#10), hardware keys and OPENPGPKEY records (#16), SCIM (#18) and JMAP as an upstream protocol (#20), because each is large for the number of people it helps. Real need brings any of them forward.
 

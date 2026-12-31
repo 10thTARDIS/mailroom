@@ -5251,7 +5251,8 @@ const APIKEY_USING = [
 ];
 const SHOTS = process.env.A11Y_SHOTS === "1";
 // Set by hand to lint only the surfaces whose name starts with this, then stop. With
-// "contacts" the Contacts page's own checks run, too.
+// "contacts" the Contacts page's own checks run, too, and with "settings-rules" those of
+// filters from a file.
 const ONLY_SURFACES = process.env.A11Y_SURFACES || null;
 if (SHOTS) fs.mkdirSync("/tmp/shots", { recursive: true });
 const apiKeyState = { pendingIds: [] };
@@ -6334,6 +6335,51 @@ async function contactFileSurfaces(page) {
     page.evaluate(() => [...document.querySelectorAll(".contacts-row-name")].some((n) => n.textContent === "Zelda Fromafile")), 30);
   await injectAxe(page);
   await axeAA(page, "contacts-file-done", "light");
+}
+
+// FILTERS FROM GMAIL (#641): choosing a file, what each filter becomes, and adding the
+// rules, through the real upload and import.
+async function ruleFileSurfaces(page) {
+  await load(page, "#/settings/rules");
+  await waitForSelectorD(page, '.rule-file input[type="file"]', { timeout: 30000 });
+  await injectAxe(page);
+  await axeAA(page, "rules-file", "light");
+  await page.evaluate(() => {
+    const filter = (props) => "<entry><category term='filter'></category><title>Mail Filter</title><content></content>" +
+      Object.entries(props).map(([k, v]) => "<apps:property name='" + k + "' value='" + v + "'/>").join("") + "</entry>";
+    const xml = "<?xml version='1.0' encoding='UTF-8'?><feed xmlns='http://www.w3.org/2005/Atom' xmlns:apps='http://schemas.google.com/apps/2006'>" +
+      filter({ from: "shop@fromafilter.example", label: "From a filter", shouldArchive: "true", shouldMarkAsRead: "true" }) +
+      filter({ hasTheWord: "invoice", shouldStar: "true" }) + "</feed>";
+    const input = document.querySelector('.rule-file input[type="file"]');
+    const data = new DataTransfer();
+    data.items.add(new File([xml], "mailFilters.xml", { type: "text/xml" }));
+    input.files = data.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  const says = (what, re) => until("rules: " + what, 30000, () =>
+    page.evaluate((r) => new RegExp(r).test((document.querySelector(".rule-file") || {}).textContent || ""), re), 30,
+    () => page.evaluate(() => ((document.querySelector(".rule-file") || {}).textContent || "").slice(0, 600)));
+  await says("the file's preview shows a rule, what it leaves out, and the filter that does not fit", "1 new rule.*shop@fromafilter.*mark as read.*New labels: From a filter.*1 filter that.*invoice");
+  const focused = await page.evaluate(() => document.activeElement && document.activeElement.closest(".rule-file h6") !== null);
+  if (!focused) throw new Fail(30, "RULES the file's preview did not take the focus");
+  await injectAxe(page);
+  await axeAA(page, "rules-file-preview", "light");
+  if (SHOTS) await page.screenshot({ path: "/tmp/shots/rules-file.png", fullPage: true });
+  await page.evaluate(() => [...document.querySelectorAll(".rule-file button")].find((b) => /^Add 1 rule$/.test(b.textContent)).click());
+  await says("the rules were added", "Added from mailFilters.xml");
+  await until("rules: the new rule is listed", 15000, () =>
+    page.evaluate(() => [...document.querySelectorAll(".rule-list .rule-name")].some((n) => n.textContent === "Gmail: from shop@fromafilter.example")), 30);
+  await injectAxe(page);
+  await axeAA(page, "rules-file-done", "light");
+  // The other lanes count the rules there are.
+  await page.evaluate(() => {
+    window.confirm = () => true;
+    const row = [...document.querySelectorAll(".rule-list > li")].find((li) => /fromafilter/.test(li.textContent));
+    [...row.querySelectorAll("button")].find((b) => /^Delete/.test(b.textContent.trim())).click();
+  });
+  await until("rules: the new rule is gone", 15000, () =>
+    page.evaluate(() => ![...document.querySelectorAll(".rule-list .rule-name")].some((n) => /fromafilter/.test(n.textContent))), 30);
+  console.log("filters from Gmail (choose, preview, added)");
 }
 
 async function contactsSurfaces(page, cdp) {
@@ -13194,6 +13240,7 @@ async function main() {
 
     if (ONLY_SURFACES !== null) {
       if (ONLY_SURFACES === "contacts") await contactsSurfaces(page, cdp);
+      if (ONLY_SURFACES === "settings-rules") await ruleFileSurfaces(page);
       console.log("A11Y_SURFACES=" + ONLY_SURFACES + ": stopping after " + tally.surfaces + " surfaces");
       printContrastReport();
       process.exit(0);
@@ -13238,6 +13285,7 @@ async function main() {
     await keyChangeSurfaces(page, cdp);
     // Contacts (#816) before the phone-width pass, which measures its views.
     const contactIds = await contactsSurfaces(page, cdp);
+    await ruleFileSurfaces(page);
     // API keys (#49) before the phone-width pass, which measures the row and
     // the approve dialog with the requests this step leaves waiting; they are
     // denied right after it, so nothing later carries the banner.

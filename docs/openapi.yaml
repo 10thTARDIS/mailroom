@@ -646,7 +646,8 @@ components:
             T0 rules engine (spec §8). No capability properties.
 
             Methods: Rule/get, Rule/query, Rule/changes, Rule/set,
-            Rule/preview and Rule/induce.
+            Rule/preview and Rule/induce. RuleFile/preview and RuleFile/import
+            make rules of the filters in an uploaded Gmail export (ADR-087).
 
             **Rule/preview** — the blast radius of a rule BEFORE it is saved.
             Takes a rule literal (no id; the rule need not exist), writes

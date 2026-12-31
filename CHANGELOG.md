@@ -19,6 +19,15 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 - **You can add the same file again.** Nobody is added twice, unless you changed a contact that has no email address.
 - **What to know first.** CSV files need their English column names. If yours are in another language, export a vCard file. We tested with the column names these programs publish, and not yet with a file from today's Google Contacts.
 
+### Filters from Gmail
+
+- **Bring your Gmail filters.** Export them in Gmail, then choose that file in Settings → **Sorting** → **Rules**, under **Filters from Gmail**. Each filter becomes a Mailroom rule, with its label, star and Skip the Inbox.
+- **You see what each filter becomes first.** Nothing is added until you say so.
+- **Filters that don't fit are listed, with the reason.** Mailroom's rules can't look in the text of a message, check for attachments or leave mail out by a word. Leaving that part away would make a rule act on more of your mail, so such a filter isn't taken over.
+- **Some actions stay behind.** Marking as read, deleting and forwarding are left out of the rule, and Mailroom tells you which.
+- **You can add the same file again.** You get no rule twice, and rules you changed stay as they are.
+- **What to know first.** The rules work on new mail. Your filters in Gmail keep running until you delete them there. We tested with files made after the format Gmail uses, and not yet with one from today's Gmail.
+
 ## [2.8.0-beta.1] — 2026-12-30
 
 **The first look at Mailroom 2.8.** Mailroom shows the calendar you already have, beside your mail. You can add and change events, and an invitation you accept goes straight into it. It also has everything from 2.7.0-beta.1.

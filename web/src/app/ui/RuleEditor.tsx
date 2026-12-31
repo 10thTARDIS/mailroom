@@ -39,6 +39,7 @@ import { findDuplicateRule, nameForDraft } from "@mailroom/client-core/mail";
 import type { DuplicateRule } from "@mailroom/client-core/mail";
 import { stripBidiControls } from "@mailroom/client-core/mail";
 import { useApp, useMailState } from "../state";
+import { RuleFile } from "./RuleFile";
 import { t } from "../i18n";
 import type { MessageKey } from "../i18n";
 
@@ -1186,7 +1187,7 @@ function TightenPanel({
  * straight to the form.
  */
 export function RulesBody({ initialDraft }: { initialDraft?: RuleDraft }): JSX.Element {
-  const { actions, pushToast } = useApp();
+  const { actions, client, pushToast } = useApp();
   const state = useMailState();
   const [rules, setRules] = useState<Rule[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -1430,6 +1431,7 @@ export function RulesBody({ initialDraft }: { initialDraft?: RuleDraft }): JSX.E
               </ul>
             </>
           ) : null}
+          <RuleFile client={client} onChanged={() => void reload()} />
         </>
       )}
     </>
