@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+## [2.9.0-beta.1] — 2026-12-31
+
+**The first look at Mailroom 2.9.** It helps you move in from another mail app: bring your contacts from a file, and your filters from Gmail. It also has everything from 2.8.0-beta.1 and 2.7.0-beta.1.
+
 ### Contacts from another program
 
 - **Bring your contacts from a file.** Export them in your old program, then choose **Add contacts from a file…** on the Contacts page. Mailroom reads vCard files (.vcf) and the CSV files of Google Contacts, Outlook and Thunderbird, with photos and groups where the file has them.
