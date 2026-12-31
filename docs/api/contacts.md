@@ -940,7 +940,7 @@ decides how it is read, not its name or type.
 
 Nothing is changed. A large file takes a while, so the first call starts it and
 answers `running`; call again every second or so until it is `done` or `failed`. The
-same answer is given for 15 minutes.
+same answer is given for 15 minutes, or until another file is asked about.
 
 **Arguments**: `accountId`, `blobId` (Id, required: an upload of this account) and
 `refresh` (Boolean: look again although there is an answer. Leave it out while asking
@@ -1189,7 +1189,7 @@ UnsignedInts.
 | `sharedAddresses` | Addresses that stay with someone else in the file. |
 | `badAddresses` | Addresses left out because they can't be used. |
 | `leftOut` | Other values that a contact can't hold, or has one of already, such as a birthday. |
-| `columnsNotUsed` | String[]. Columns that hold something Mailroom has no place for or does not know, as the file names them. |
+| `columnsNotUsed` | String[]. Columns that hold something Mailroom has no place for or does not know, as the file names them: the first 50, and a long name is cut. |
 | `unclearBirthdays` | Birthdays left out because they could be two dates, or are no date that is known. |
 
 ### SenderStat

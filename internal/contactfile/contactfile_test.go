@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/csv"
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -237,5 +238,32 @@ func TestRefusals(t *testing.T) {
 	}
 	if f := read(t, many[:len(many)-4]); len(f.Entries) != MaxEntries {
 		t.Errorf("%d entries at the limit", len(f.Entries))
+	}
+}
+
+// One group card can name thousands of people, so what each gets is bounded.
+func TestGroupCardsAreBounded(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("BEGIN:VCARD\nVERSION:3.0\nUID:a\nFN:Ann\nEND:VCARD\nBEGIN:VCARD\nVERSION:3.0\nUID:a\nFN:Another\nEND:VCARD\n")
+	for range maxGroups + 50 {
+		b.WriteString("BEGIN:VCARD\nVERSION:3.0\nFN:" + strings.Repeat("x", 2*maxGroupName) + "\nX-ADDRESSBOOKSERVER-KIND:group\nX-ADDRESSBOOKSERVER-MEMBER:a\nEND:VCARD\n")
+	}
+	f := read(t, []byte(b.String()))
+	if len(f.Entries) != 2 || len(f.Entries[0].Groups) != maxGroups || len(f.Entries[0].Groups[0]) != maxGroupName {
+		t.Errorf("%d entries, %d groups", len(f.Entries), len(f.Entries[0].Groups))
+	}
+	same(t, len(f.Entries[1].Groups), 0) // a UID means one card
+}
+
+func TestColumnsNotUsedAreBounded(t *testing.T) {
+	header, row := "Name", "Ann"
+	for i := range maxNotUsed + 50 {
+		header += "," + strings.Repeat("é", 2*maxColumnName) + strings.Repeat("z", i)
+		header += fmt.Sprint(",", i, strings.Repeat("é", 2*maxColumnName))
+		row += ",x,x"
+	}
+	f := read(t, []byte(header+"\n"+row+"\n"))
+	if len(f.NotUsed) != maxNotUsed || len([]rune(f.NotUsed[0])) != maxColumnName {
+		t.Errorf("%d columns", len(f.NotUsed))
 	}
 }

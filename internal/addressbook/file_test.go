@@ -267,3 +267,51 @@ func TestMatchFileDetailLimit(t *testing.T) {
 		t.Errorf("%+v", p)
 	}
 }
+
+// A file made to be slow has the same person thousands of times, a little different.
+func TestMatchFileManyWithOneName(t *testing.T) {
+	const n = 10_000
+	specs := make([]string, 0, n)
+	for i := range n {
+		specs = append(specs, fmt.Sprintf("Ann||1,2,3,x%d", i))
+	}
+	file := entriesOf(t, specs...)
+	w := newWorld()
+	start := time.Now()
+	w.apply((&fileMatcher{}).match(file, 0, w.known(), nil))
+	if len(w.contacts) != n {
+		t.Errorf("%d contacts", len(w.contacts))
+	}
+	// Each is still found again, by the one detail that is its own.
+	for i, p := range (&fileMatcher{}).match(file, 0, w.known(), nil) {
+		if p.Case != FileSame {
+			t.Fatalf("entry %d: %+v", i, p)
+		}
+	}
+	if d := time.Since(start); d > 20*time.Second {
+		t.Errorf("it took %v", d)
+	}
+}
+
+func TestFileReportIsBounded(t *testing.T) {
+	f := &contactfile.File{}
+	for i := range store.MaxContactGroups + 10 {
+		f.Entries = append(f.Entries, contactfile.Entry{Person: vcard.Person{Name: "Ann"}, Groups: []string{fmt.Sprint("g", i), "G0"}})
+	}
+	e := fileEntries(f)
+	var r FileReport
+	r.count(e, (&fileMatcher{}).match(e, 0, newWorld().known(), nil), 0, nil)
+	if len(r.Groups) != store.MaxContactGroups || r.LeftOut != 10 {
+		t.Errorf("%d groups, %d left out", len(r.Groups), r.LeftOut)
+	}
+
+	plans := make([]filePlan, MaxFileQuestions+10)
+	for i := range plans {
+		plans[i].Case = FileAsk
+	}
+	r = FileReport{}
+	r.count(make([]fileEntry, len(plans)), plans, 0, nil)
+	if len(r.Questions) != MaxFileQuestions || r.Count(FileAsk) != len(plans) {
+		t.Errorf("%d questions of %d", len(r.Questions), r.Count(FileAsk))
+	}
+}

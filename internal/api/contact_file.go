@@ -29,10 +29,8 @@ const (
 	contactFileTimeout = 30 * time.Minute
 	contactFileKeep    = 15 * time.Minute
 	// A file and what is read of it are held in memory.
-	maxContactFileRuns = 4
-	// maxContactFileQuestions is how many entries that need an answer are listed.
-	maxContactFileQuestions = 200
-	maxContactFileJoins     = 1000
+	maxContactFileRuns  = 4
+	maxContactFileJoins = 1000
 )
 
 type contactFileKey struct {
@@ -61,7 +59,8 @@ func (p *contactFileRuns) start(k contactFileKey, again bool, now time.Time) (fo
 	running, mine := 0, false
 	for key, v := range p.all {
 		switch {
-		case v.done && now.Sub(v.at) > contactFileKeep:
+		// Of each user's, only the last answer of each kind is kept.
+		case v.done && (now.Sub(v.at) > contactFileKeep || key.user == k.user && key.writes == k.writes && key != k):
 			delete(p.all, key)
 		case !v.done:
 			running++
@@ -242,7 +241,7 @@ func onePerson(in map[string][]string) (map[int][]ulid.ULID, bool) {
 
 func contactFileObject(r addressbook.FileReport) map[string]any {
 	questions := make([]map[string]any, 0, len(r.Questions))
-	for _, q := range r.Questions[:min(len(r.Questions), maxContactFileQuestions)] {
+	for _, q := range r.Questions {
 		ids := make([]string, len(q.Contacts))
 		for i, id := range q.Contacts {
 			ids[i] = id.String()

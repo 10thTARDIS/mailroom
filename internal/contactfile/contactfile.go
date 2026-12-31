@@ -21,6 +21,15 @@ const (
 	MaxBytes = 50 << 20
 	// MaxEntries is as many as an address book may have (ADR-066 section 6).
 	MaxEntries = 10_000
+	// maxGroups is how many groups an entry gets from group cards. It is one more than
+	// a contact's card can have, so that the reader sees that there were too many.
+	maxGroups = 101
+	// maxGroupName is in bytes, and far over what a group can be called. Every member
+	// has the name, so a long one would count many times.
+	maxGroupName = 4000
+	// maxNotUsed and maxColumnName bound what is said about columns.
+	maxNotUsed    = 50
+	maxColumnName = 100
 )
 
 var (
@@ -49,7 +58,8 @@ type File struct {
 	Format  string
 	Entries []Entry
 	// NotUsed are the columns of a table that hold something Mailroom has no place
-	// for, or that it does not know. They are named as the file has them.
+	// for, or that it does not know. They are named as the file has them, the first 50,
+	// and a long name is cut.
 	NotUsed []string
 	// UnclearBirthdays counts those that were left out: they could be two dates, such
 	// as 3/4/1990 in a file where nothing tells which, or are no date that is known.
@@ -109,22 +119,30 @@ func readCards(raw []byte) (*File, error) {
 }
 
 // membersToGroups gives the members of group cards the group's name, and takes the
-// group cards out: they are no people.
+// group cards out: they are no people. Of two cards with one UID the first is meant.
 func (f *File) membersToGroups() {
-	in := map[string][]string{}
-	people := f.Entries[:0:0]
+	at := map[string]int{}
+	people := make([]Entry, 0, len(f.Entries))
 	for _, e := range f.Entries {
-		if e.Card == nil || !e.Person.IsGroup {
-			people = append(people, e)
+		if e.Person.IsGroup {
 			continue
 		}
-		for _, uid := range e.Card.Members() {
-			in[uid] = append(in[uid], e.Person.Name)
-		}
-	}
-	for i, e := range people {
 		if key := vcard.MemberKey(e.Person.UID); key != "" {
-			people[i].Groups = append(e.Groups, in[key]...)
+			if _, there := at[key]; !there {
+				at[key] = len(people)
+			}
+		}
+		people = append(people, e)
+	}
+	for _, g := range f.Entries {
+		if g.Card == nil || !g.Person.IsGroup {
+			continue
+		}
+		name := g.Person.Name[:min(len(g.Person.Name), maxGroupName)]
+		for _, uid := range g.Card.Members() {
+			if i, ok := at[uid]; ok && len(people[i].Groups) < maxGroups {
+				people[i].Groups = append(people[i].Groups, name)
+			}
 		}
 	}
 	f.Entries = people

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 
 	"github.com/oklog/ulid/v2"
 
@@ -103,11 +104,11 @@ func (m *fileMatcher) match(entries []fileEntry, first int, known store.FileMatc
 		holder[a] = id
 	}
 	has := map[ulid.ULID]*fileHas{}
-	named := map[string][]ulid.ULID{}
+	named := fileNames{}
 	for id, c := range known.Contacts {
 		has[id] = hasOf(c)
 		if has[id].saved {
-			named[has[id].name] = append(named[has[id].name], id)
+			named.add(id, has[id])
 		}
 	}
 	for key, g := range known.Groups {
@@ -163,15 +164,12 @@ func (m *fileMatcher) match(entries []fileEntry, first int, known store.FileMatc
 				}
 				delete(has, from)
 			}
-			named[into.name] = append(named[into.name], found[0])
+			named.add(found[0], into)
 		}
 		if len(found) == 0 && len(addresses) == 0 {
 			// Nothing to match by. Only a contact that has all of it is the same.
-			for _, id := range named[e.Name] {
-				if h := has[id]; h != nil && !slices.ContainsFunc(e.Details, func(d store.ContactDetail) bool { return !h.details[detailKey(d)] }) {
-					found = append(found, id)
-					break
-				}
+			if id, ok := named.find(e, has); ok {
+				found = append(found, id)
 			}
 		}
 		if len(found) > 0 {
@@ -223,11 +221,51 @@ func (m *fileMatcher) match(entries []fileEntry, first int, known store.FileMatc
 		if !p.Make && (len(p.Join) > 0 || !h.saved || p.Name != "" || len(p.Addresses) > 0 || len(p.Details) > 0 || len(p.Groups) > 0 || p.Photo) {
 			p.Case = FileAdds
 		}
-		if h.saved = true; p.Make {
-			named[h.name] = append(named[h.name], p.Contact)
+		if h.saved = true; p.Case != FileSame {
+			named.add(p.Contact, h)
 		}
 	}
 	return out
+}
+
+// fileNames finds the contacts with a name, and with a name and a detail.
+type fileNames map[fileName][]ulid.ULID
+
+type fileName struct {
+	name   string
+	detail [2]string // zero for the name alone
+}
+
+func (n fileNames) add(id ulid.ULID, h *fileHas) {
+	put := func(k fileName) {
+		if l := n[k]; !slices.Contains(l[max(0, len(l)-1):], id) {
+			n[k] = append(l, id)
+		}
+	}
+	put(fileName{name: h.name})
+	for d := range h.details {
+		put(fileName{h.name, d})
+	}
+}
+
+// maxSameName bounds the contacts that are looked at for one entry. They all have its
+// name and one of its details, so only a file made for it has more.
+const maxSameName = 100
+
+// find is the contact that has the entry's name and all of its details.
+func (n fileNames) find(e fileEntry, has map[ulid.ULID]*fileHas) (ulid.ULID, bool) {
+	fewest := n[fileName{name: e.Name}]
+	for _, d := range e.Details {
+		if l := n[fileName{e.Name, detailKey(d)}]; len(l) < len(fewest) {
+			fewest = l
+		}
+	}
+	for _, id := range fewest[:min(len(fewest), maxSameName)] {
+		if h := has[id]; h != nil && !slices.ContainsFunc(e.Details, func(d store.ContactDetail) bool { return !h.details[detailKey(d)] }) {
+			return id, true
+		}
+	}
+	return ulid.ULID{}, false
 }
 
 func (h *fileHas) merge(o *fileHas) {
@@ -252,11 +290,15 @@ type FileQuestion struct {
 	Contacts  []ulid.ULID
 }
 
-// FileReport is what a file does, or did.
+// MaxFileQuestions is how many questions a report has. Cases counts them all.
+const MaxFileQuestions = 200
+
+// FileReport is what a file does, or did. It is kept for a while, so it holds no part
+// of the file but copies.
 type FileReport struct {
 	Entries int
 	Cases   [fileCaseCount]int
-	// Questions are the entries of FileAsk.
+	// Questions are the entries of FileAsk, the first MaxFileQuestions.
 	Questions []FileQuestion
 	// Joined are contacts that were merged because the user said so.
 	Joined int
@@ -271,15 +313,21 @@ type FileReport struct {
 	// NotUsed and UnclearBirthdays are contactfile.File's.
 	NotUsed          []string
 	UnclearBirthdays int
+
+	groups map[string]bool // those in Groups and GroupsInBook, by vcard.GroupKey
 }
 
 // Count is the number of entries in a case.
 func (r FileReport) Count(c FileCase) int { return r.Cases[c] }
 
 func (r *FileReport) count(entries []fileEntry, plans []filePlan, first int, groups map[string]store.ContactGroup) {
+	if r.groups == nil {
+		r.groups = map[string]bool{}
+	}
 	add := func(list *[]string, name string) {
-		if !slices.ContainsFunc(*list, func(have string) bool { return vcard.GroupKey(have) == vcard.GroupKey(name) }) {
-			*list = append(*list, name)
+		if key := vcard.GroupKey(name); !r.groups[key] {
+			r.groups[key] = true
+			*list = append(*list, strings.Clone(name))
 		}
 	}
 	for i, p := range plans {
@@ -297,8 +345,12 @@ func (r *FileReport) count(entries []fileEntry, plans []filePlan, first int, gro
 		if p.Photo {
 			r.Photos++
 		}
-		if p.Case == FileAsk {
-			r.Questions = append(r.Questions, FileQuestion{Entry: first + i, Name: e.Name, Addresses: e.Addresses, Contacts: p.Ask})
+		if p.Case == FileAsk && len(r.Questions) < MaxFileQuestions {
+			q := FileQuestion{Entry: first + i, Name: strings.Clone(e.Name), Contacts: p.Ask}
+			for _, a := range e.Addresses {
+				q.Addresses = append(q.Addresses, strings.Clone(a))
+			}
+			r.Questions = append(r.Questions, q)
 		}
 		for _, g := range p.Groups {
 			add(&r.Groups, g)
@@ -313,9 +365,11 @@ func (r *FileReport) count(entries []fileEntry, plans []filePlan, first int, gro
 	}
 }
 
-// fileEntries makes the entries of a file ready to match.
+// fileEntries makes the entries of a file ready to match. Of all of them together it
+// takes as many groups as a user can have.
 func fileEntries(f *contactfile.File) []fileEntry {
 	out := make([]fileEntry, len(f.Entries))
+	groups := map[string]bool{}
 	for i, in := range f.Entries {
 		e := &out[i]
 		if e.Unreadable = in.Unreadable; e.Unreadable != "" {
@@ -324,11 +378,14 @@ func fileEntries(f *contactfile.File) []fileEntry {
 		e.Person = in.Person
 		e.usePerson()
 		for _, g := range in.Groups {
-			if g, ok := store.CleanGroupName(g); ok && len(e.groups) < store.MaxCardGroups {
-				e.groups = append(e.groups, g)
-			} else {
+			g, ok := store.CleanGroupName(g)
+			key := vcard.GroupKey(g)
+			if !ok || len(e.groups) >= store.MaxCardGroups || !groups[key] && len(groups) >= store.MaxContactGroups {
 				e.LeftOut++
+				continue
 			}
+			groups[key] = true
+			e.groups = append(e.groups, g)
 		}
 		if in.Card != nil {
 			// The address of a picture is never opened.
@@ -341,7 +398,7 @@ func fileEntries(f *contactfile.File) []fileEntry {
 	return out
 }
 
-func matchFile(ctx context.Context, tx *store.UserTx, m *fileMatcher, entries []fileEntry, first int, join map[int][]ulid.ULID) ([]filePlan, store.FileMatching, error) {
+func knownOfFile(ctx context.Context, tx *store.UserTx, entries []fileEntry) (store.FileMatching, error) {
 	var addresses, names, values []string
 	for _, e := range entries {
 		addresses = append(addresses, e.Addresses...)
@@ -353,11 +410,7 @@ func matchFile(ctx context.Context, tx *store.UserTx, m *fileMatcher, entries []
 			values = append(values, d.Value)
 		}
 	}
-	known, err := tx.MatchFile(ctx, addresses, names, values)
-	if err != nil {
-		return nil, known, err
-	}
-	return m.match(entries, first, known, join), known, nil
+	return tx.MatchFile(ctx, addresses, names, values)
 }
 
 // PreviewFile says what importing a file would do. Nothing is written.
@@ -368,13 +421,15 @@ func (c *Connector) PreviewFile(ctx context.Context, st *store.Store, userID uli
 	}
 	r := FileReport{NotUsed: f.NotUsed, UnclearBirthdays: f.UnclearBirthdays}
 	entries := fileEntries(f)
-	return r, st.UserTx(ctx, userID, func(tx *store.UserTx) error {
-		plans, known, err := matchFile(ctx, tx, &fileMatcher{}, entries, 0, nil)
-		if err == nil {
-			r.count(entries, plans, 0, known.Groups)
-		}
+	var known store.FileMatching
+	if err := st.UserTx(ctx, userID, func(tx *store.UserTx) (err error) {
+		known, err = knownOfFile(ctx, tx, entries)
 		return err
-	})
+	}); err != nil {
+		return r, err
+	}
+	r.count(entries, (&fileMatcher{}).match(entries, 0, known, nil), 0, known.Groups)
+	return r, nil
 }
 
 // ImportFile adds the people of a file to the contacts. join has, by the number of an
@@ -396,9 +451,10 @@ func (c *Connector) ImportFile(ctx context.Context, st *store.Store, userID ulid
 			// What a try that failed learned of names is forgotten.
 			try := m.clone()
 			err = st.UserTx(ctx, userID, func(tx *store.UserTx) (err error) {
-				if plans, known, err = matchFile(ctx, tx, try, batch, first, join); err != nil {
+				if known, err = knownOfFile(ctx, tx, batch); err != nil {
 					return err
 				}
+				plans = try.match(batch, first, known, join)
 				return writeFile(ctx, tx, plans, known)
 			})
 			if err == nil {

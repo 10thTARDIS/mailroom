@@ -322,8 +322,9 @@ func readTable(raw []byte) (*File, error) {
 		rows = append(rows, out)
 	}
 	for i, not := range notUsed {
-		if h := strings.TrimSpace(header[i]); not && h != "" && !slices.Contains(f.NotUsed, h) {
-			f.NotUsed = append(f.NotUsed, h)
+		h := []rune(strings.TrimSpace(header[i]))
+		if name := string(h[:min(len(h), maxColumnName)]); not && name != "" && len(f.NotUsed) < maxNotUsed && !slices.Contains(f.NotUsed, name) {
+			f.NotUsed = append(f.NotUsed, name)
 		}
 	}
 	dayFirst, told := dateOrder(rows)
