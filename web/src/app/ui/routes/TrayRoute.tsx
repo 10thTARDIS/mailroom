@@ -208,9 +208,9 @@ export function TrayRoute(): JSX.Element {
     [state.areas],
   );
 
-  /** The dot appears only when it could distinguish anything: several accounts,
+  /** The bar appears only when it could distinguish anything: several accounts,
    * and a tray showing all of them. */
-  const showAccountDot = scope === null && accounts.length > 1;
+  const showAccountBar = scope === null && accounts.length > 1;
   const scopeName = scope === null ? null : accountsById.get(scope)?.name ?? scope;
 
   /** The same one decision the desk shows (ui/useHeaderState.ts): two pages,
@@ -713,7 +713,7 @@ export function TrayRoute(): JSX.Element {
     const thread = state.threads[email.threadId];
     const threadCount = thread && thread.emailIds.length > 1 ? thread.emailIds.length : null;
     const accountId = email.identityId ? state.identities[email.identityId]?.accountId : undefined;
-    const entry = showAccountDot && accountId ? accountsById.get(accountId) ?? null : null;
+    const entry = showAccountBar && accountId ? accountsById.get(accountId) ?? null : null;
     const account: RowAccount | null = entry
       ? { name: entry.name, tone: entry.tone, color: entry.color }
       : null;
@@ -787,10 +787,10 @@ export function TrayRoute(): JSX.Element {
         return {
           label: rowNameFor(email, {
             areaName: null,
-            // The same condition the DOT is drawn under (`showAccountDot`), so the
+            // The same condition the BAR is drawn under (`showAccountBar`), so the
             // word appears on exactly the rows that carry the color.
             accountName:
-              showAccountDot && accountId ? accountsById.get(accountId)?.name ?? null : null,
+              showAccountBar && accountId ? accountsById.get(accountId)?.name ?? null : null,
             threadCount: thread && thread.emailIds.length > 1 ? thread.emailIds.length : null,
             queued: state.overlay[item.id] !== undefined && state.queue.length > 0,
             now,

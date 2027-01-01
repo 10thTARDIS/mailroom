@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### Fixes
+
+- **A dot on a message now always means unread.** With several accounts, every message also had a dot in its account's color, and it could look just like the unread one. The account is now a colored bar at the left edge of the message. Point at it to see the account's name.
+
 ## [2.9.0-beta.1] — 2026-12-31
 
 **The first look at Mailroom 2.9.** It helps you move in from another mail app: bring your contacts from a file, and your filters from Gmail. It also has everything from 2.8.0-beta.1 and 2.7.0-beta.1.

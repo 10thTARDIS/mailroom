@@ -70,7 +70,7 @@ interface Drag {
   maxDy: number;
 }
 
-/** Which account tone a row's dot carries. Three, not one per account: color
+/** Which account tone a row's bar carries. Three, not one per account: color
  * is an identity CUE beside a name (tokens.css "never color alone"), and a
  * picker with a hue per account and nothing else is a matching game. */
 export type AccountTone = "1" | "2" | "off";
@@ -85,10 +85,10 @@ export interface RowAccount {
    * not a token. `Account.color` is a single stored `#RRGGBB` — it cannot be a
    * token, because a token resolves per theme and this value does not. The token
    * check scans CSS files, so a server value in a `style` prop is not a token
-   * violation; the CLASS is still rendered underneath it, so the dot has a color
+   * violation; the CLASS is still rendered underneath it, so the bar has a color
    * either way.
    *
-   * The dot keeps its `title`/`aria-label` regardless: this is a cue, never the
+   * The bar keeps its `title`/`aria-label` regardless: this is a cue, never the
    * carrier of the fact (tokens.css "never color alone").
    */
   color: string | null;
@@ -118,7 +118,7 @@ export function DeskRow({
    * noise, and a pill on a thread we have not loaded would be a guess. */
   threadCount: number | null;
   /** The account cue, or null when the desk is scoped to one account or the
-   * user only has one — a dot that is always the same color says nothing. */
+   * user only has one — a bar that is always the same color says nothing. */
   account: RowAccount | null;
   /**
    * This row's change has not reached the server yet (#375 increment 6): there
@@ -380,15 +380,18 @@ export function DeskRow({
         >
           {account ? (
             <span
-              className={`desk-acct-dot is-acct-${account.tone}`}
+              className={`desk-acct-bar is-acct-${account.tone}`}
               // `role="img"` because ARIA does not require an `aria-label` on a bare
               // `<span>` to be exposed at all — which made the account a fact
               // carried by hue alone. The row's own name says it too
-              // (ui/desk/rowName.ts); this is what makes the DOT sayable.
+              // (ui/desk/rowName.ts); this is what makes the BAR sayable.
+              //
+              // A BAR, NOT A DOT (#658): beside the unread dot, a second dot read as
+              // another state of the message. In a row, a dot means unread.
               role="img"
               title={account.name}
               aria-label={account.name}
-              style={account.color === null ? undefined : { background: account.color }}
+              style={account.color === null ? undefined : { color: account.color }}
             />
           ) : null}
           <RowPhoto email={email} />

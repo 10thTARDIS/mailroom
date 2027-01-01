@@ -400,7 +400,7 @@ export function DeskRoute(): JSX.Element {
   // -- accounts ---------------------------------------------------------------
 
   /**
-   * One entry per account — name, dot tone and state — from the ONE derivation
+   * One entry per account — name, color tone and state — from the ONE derivation
    * the rail's switcher also reads (ui/useAccounts.ts). A message showing one
    * name for its account while the switcher above it shows another would be the
    * same account described twice.
@@ -413,9 +413,9 @@ export function DeskRoute(): JSX.Element {
    */
   const { byId: accountsById, accounts } = useAccounts();
 
-  /** The dot appears only when it could distinguish anything: several accounts,
+  /** The bar appears only when it could distinguish anything: several accounts,
    * and a desk that is showing all of them. */
-  const showAccountDot = scope === null && accounts.length > 1;
+  const showAccountBar = scope === null && accounts.length > 1;
   const scopeName = scope === null ? null : accountsById.get(scope)?.name ?? scope;
 
   // -- loading ----------------------------------------------------------------
@@ -1209,11 +1209,11 @@ export function DeskRoute(): JSX.Element {
   const areaName = (areaId: Id | null): string =>
     areaId === null ? t("desk.section.needsSorting") : state.areas[areaId]?.name ?? "";
 
-  /** The account whose dot a row draws, or null when it draws none — several
-   * accounts and an unscoped desk (`showAccountDot`). One derivation, read by the
+  /** The account whose bar a row draws, or null when it draws none — several
+   * accounts and an unscoped desk (`showAccountBar`). One derivation, read by the
    * dot and by the row's name. */
   const accountNameOf = (email: EffectiveEmail): string | null => {
-    if (!showAccountDot) return null;
+    if (!showAccountBar) return null;
     const accountId = email.identityId ? state.identities[email.identityId]?.accountId : undefined;
     return accountId ? accountsById.get(accountId)?.name ?? null : null;
   };
@@ -1238,7 +1238,7 @@ export function DeskRoute(): JSX.Element {
     const thread = state.threads[email.threadId];
     const threadCount = thread && thread.emailIds.length > 1 ? thread.emailIds.length : null;
     const accountId = email.identityId ? state.identities[email.identityId]?.accountId : undefined;
-    const entry = showAccountDot && accountId ? accountsById.get(accountId) ?? null : null;
+    const entry = showAccountBar && accountId ? accountsById.get(accountId) ?? null : null;
     const account: RowAccount | null = entry
       ? { name: entry.name, tone: entry.tone, color: entry.color }
       : null;
@@ -1472,7 +1472,7 @@ export function DeskRoute(): JSX.Element {
         return {
           label: rowNameFor(email, {
             areaName: areaNameOfSection(item.section),
-            // The same condition the DOT is drawn under, so the word appears on
+            // The same condition the BAR is drawn under, so the word appears on
             // exactly the rows that carry the color and nowhere else.
             accountName: accountNameOf(email),
             threadCount: thread && thread.emailIds.length > 1 ? thread.emailIds.length : null,
