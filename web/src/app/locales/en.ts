@@ -1935,7 +1935,7 @@ export const en = {
   "settings.account.color.custom": "Any color",
   "settings.account.color.clear": "Clear",
   "settings.account.color.explain":
-    "The bar at the left edge of this account's mail when you look at several accounts together, and the dot beside its name in lists of accounts. Point at the bar to see the account's name.",
+    "The bar beside this account's mail when you look at several accounts together, and the dot beside its name where accounts are listed. Point at the bar to see the account's name.",
   "settings.account.colorFailed": "Couldn't change this account's color. Try again.",
 
   "settings.account.server": "Server",
