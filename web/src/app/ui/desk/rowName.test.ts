@@ -148,8 +148,8 @@ describe("rowNameFor — the same sentence, from a real row", () => {
     expect(rowNameFor(email(), CTX)).not.toContain("Starred");
   });
 
-  it("names the account only when the row draws its dot", () => {
-    // The dot is a color and nothing else, so the account is a word on exactly the
+  it("names the account only when the row draws its bar", () => {
+    // The bar is a color and nothing else, so the account is a word on exactly the
     // rows that carry one — and absent, not "unknown", on a single-account desk.
     expect(rowNameFor(email(), { ...CTX, accountName: "Personal" })).toContain(
       "Personal account",

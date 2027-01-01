@@ -175,7 +175,7 @@ export function rowNameFor(
   ctx: {
     /** The area whose section this row was drawn in, or null. */
     areaName: string | null;
-    /** The account whose dot this row draws, or null when it draws none. */
+    /** The account whose bar this row draws, or null when it draws none. */
     accountName: string | null;
     threadCount: number | null;
     queued: boolean;

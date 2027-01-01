@@ -729,6 +729,28 @@
 .desk-acct-dot.is-acct-2 { background: var(--acct-2); }
 .desk-acct-dot.is-acct-off { background: var(--acct-off); }
 
+/* IN A ROW, THE ACCOUNT IS A BAR (#658), because a dot there means unread. It stands in
+   the row's own padding and takes no room from the sender. The mark of the open message
+   has the first 3px and the cursor's outline the first 2, so the bar starts after both.
+   The box is as wide as the padding, which gives the tooltip something to hit. */
+.desk-row { position: relative; }
+.desk-acct-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 12px;
+}
+.desk-acct-bar::before {
+  content: "";
+  position: absolute;
+  inset: 20% auto 20% 5px;
+  width: 3px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.desk-acct-bar.is-acct-1 { color: var(--acct-1); }
+.desk-acct-bar.is-acct-2 { color: var(--acct-2); }
+.desk-acct-bar.is-acct-off { color: var(--acct-off); }
+
 /* ⚠ `align-items: center`, NOT `baseline` — FOUND BY LOOKING AT A SCREENSHOT
    (#514's rendering check), not by reading the CSS. In a flex container with a
    fixed height, baseline alignment lines the items up with EACH OTHER and then

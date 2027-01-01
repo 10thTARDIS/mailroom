@@ -18,6 +18,8 @@ Inside a tab, read from top to bottom:
 2. **The line** is a bar across the list. It says what is below it, for example "the line · 2 in the drawer · archives after 7 days".
 3. **The drawer** is below the line: the area's Not important mail, shown a little quieter.
 
+**What the marks mean.** A dot before the sender means the message is unread. If you have several accounts and look at all of them together, a colored bar at the left edge shows which account a message came to. Point at it to see the account's name. You choose the color in Settings → **Accounts**, under **Color**.
+
 It is one list, so the arrow keys and `j` / `k` continue across the line into the drawer.
 
 The **All** tab shows every area's Important mail, grouped under each area's name, then one line, then every area's drawer. The area names are headings only: nothing on the page folds or hides.
